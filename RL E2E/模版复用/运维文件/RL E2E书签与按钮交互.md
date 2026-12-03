@@ -1,0 +1,6 @@
+# DCom Merch Operation Dashboard
+## Merchandise Performance Overview
+六元按钮涉及到的选择和书签态：
+每个Sales和Inventory下都有一个日期文本组，Trend下独立出一个文本框：Division x Category，Table下独立出一个空白:Division x Category，Category按钮选择的时候需要隐藏该模块的全局"文本框："。
+![1796292291639](image/RLE2E书签与按钮交互/1796292291639.png)
+![1796292886911](image/RLE2E书签与按钮交互/1796292886911.png)
