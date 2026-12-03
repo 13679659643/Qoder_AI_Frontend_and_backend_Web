@@ -319,11 +319,15 @@ KPIs Current Base Value =
         )
 
     VAR __TotalNewCustCnt = 
-        COUNTROWS(
-        EXCEPT (
-        SUMMARIZE ( __NewCust_Step1, [user_id] ), -- 去重到用户级
-        SUMMARIZE ( __OldCust_Step2, [user_id] )
-    ))
+        IF(
+            __IsDayOrWeek,
+            BLANK(),
+            COUNTROWS(
+                EXCEPT (
+                SUMMARIZE ( __NewCust_Step1, [user_id] ), -- 去重到用户级
+                SUMMARIZE ( __OldCust_Step2, [user_id] )
+        ))
+        )
 
     // ═══════════════════════════════════════
     // 第二品类：a05_e2e_paid_media_product_data_d
@@ -545,7 +549,11 @@ KPIs vsLP Base Value =
             "user_id", [user_id],
             "shop_info_id", [shop_info_id]
         )
-    VAR __TotalNewCustCnt = COUNTROWS(EXCEPT(__NewCust_Step1, __OldCust_Step2))
+    VAR __TotalNewCustCnt = IF(
+        __IsDayOrWeek,
+        BLANK(),
+        COUNTROWS(EXCEPT(__NewCust_Step1, __OldCust_Step2))
+    )
 
     // ═══════════════════════════════════════
     // 第二品类：a05_e2e_paid_media_product_data_d（去年同期）
@@ -664,7 +672,7 @@ KPIs Target Base Value =
         && NOT ISBLANK(__YearPartMax)
         && __YearPartMin = __YearPartMax
     // ── 多选判定：非单选（Year 多选也有值）──
-    VAR __IsYearMultiSelection =       
+    VAR __IsYearMultiSelection =   
         __IsYear
         && NOT ISBLANK(__YearPartMin)
         && NOT ISBLANK(__YearPartMax)
