@@ -2,7 +2,7 @@
 -- 测试 SQL 1/3: 主视图表格（子模块一 Label / 子模块三 Product Type 等，
 --                六种行维度切换一次输出）
 -- 所属模块: RL E2E Merch Dashboard - Dimension Cross Analysis - Label & Product Type Inventory Structure
--- 关联方案: Label_&_Product_Type_table.md（§4.1~§4.18 主视图度量值）
+-- 关联方案: Label_&_Product_Type_table.md（§4.1~§4.18、§4.39~§4.42 主视图度量值）
 -- 语法: MySQL 8.0+（CTE / 窗口函数）
 -- 结构: 单段独立执行；Row_Dimension 列区分六种行维度，对数时按 PBI
 --       当前所切行维度筛选该列（如行切到 Label → 只看 Row_Dimension='label'）
@@ -45,10 +45,15 @@
 --   7. vs LP 输出原始差值（×10000 转 bp 在 PBI Display 层实现，如 -0.0152
 --      → PBI 显示 -152bp）
 --   8. 输出列顺序对齐方案 §6.1 值列顺序：SLS Amt% → EOH Amt% →
---      SLS Amt% vs LP → EOH Amt% vs LP → SLS Unit → EOH Unit → YTD ST% → MD
+--      SLS Amt% vs LP → EOH Amt% vs LP → SLS Amt → EOH Amt → SLS Unit →
+--      EOH Unit → YTD ST% → MD
 --   9. YTD ST% 分子全渠道（对齐方案 v1.3）：DAX 内整表 REMOVEFILTERS 两张渠道维度表
 --      （Slicer_Platform_Selection / Slicer_Store_Name），即使页面选了渠道切片器也不收窄；
 --      本文件所有聚合本就不带渠道条件，无需改动，仅对数时知悉 YTD_ST_Pct 不随渠道变化
+--  10. SLS_Amt / EOH_Amt 为绝对金额列（对齐方案 v1.4 §4.39~§4.42）：SQL 输出 CNY 原值，
+--      PBI 模型值 = 原值 ÷ 当前 Currency_ExchangeRate（RMB 汇率 = 1 时直接对比）；
+--      SLS_Amt 为 This Period 区间汇总（受渠道筛选影响），EOH_Amt 为期末快照日单日
+--      （inv 表无渠道字段，不受渠道筛选影响）
 -- ======================================================================
 
 WITH
@@ -238,6 +243,8 @@ SELECT
       - sls_amt_last / NULLIF(st.total_sls_amt_last, 0)           AS SLS_Amt_Pct_vs_LP,   -- vs LP（原始差值，-0.0152 → PBI 显示 -152bp）
     eoh_amt_this  / NULLIF(it.total_eoh_amt_this, 0)
       - eoh_amt_last  / NULLIF(it.total_eoh_amt_last, 0)          AS EOH_Amt_Pct_vs_LP,   -- vs LP（双期各自快照日）
+    sls_amt_this                                                  AS SLS_Amt,         -- 主视图 SLS Amt（This Period 区间金额，CNY 原值；PBI = 原值 ÷ 汇率）
+    eoh_amt_this                                                  AS EOH_Amt,         -- 主视图 EOH Amt（期末快照日单日金额，CNY 原值；PBI = 原值 ÷ 汇率）
     sls_unit                                                      AS SLS_Unit,
     eoh_unit                                                      AS EOH_Unit,
     ytd_qty

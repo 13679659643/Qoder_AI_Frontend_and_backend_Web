@@ -1,6 +1,6 @@
 # Label & Product Type Inventory Structure 表格解决方案
 
-> **版本**: v1.3（YTD ST% 改为全渠道口径：分子（sales 侧）整表 REMOVEFILTERS Slicer_Platform_Selection / Slicer_Store_Name，与无渠道维度的分母库存对齐，度量名称不变；核对 ALLSELECTED：六 / 五个商品维度表均为整表写法，无列级残留，详见 §4.15 / 注意事项 1、14）。v1.2（MD 口径变更（业务确认）：MD 分子由 md_net_sales_amt 改为 net_sales_amt，MD = 1 − sum(net_sales_amt) / sum(msrp_net_sales_amt)，时间范围仍为 This Period，详见 §4.17 / 指标清单 #8）。v1.1（商品维度 category → ax_class 字段替换（度量名称不变，仅改度量内字段引用与描述）；占比分母 ALLSELECTED 由列级改为六个商品维度表【整表】移除——按列排序 auto-existence 隐藏筛选传播，详见 §4.1 / §3.2）
+> **版本**: v1.4（主视图新增 SLS Amt / EOH Amt 两个绝对金额指标（currency：Value 层 ÷ 汇率、Display 层拼接币种符号），时间口径同 SLS Unit / EOH Unit——SLS Amt 取 This Period 区间 sum(net_sales_amt)、EOH Amt 取期末快照日单日 sum(msrp_inv_amt)，无占比分母，详见 §4.39~§4.42）。v1.3（YTD ST% 改为全渠道口径：分子（sales 侧）整表 REMOVEFILTERS Slicer_Platform_Selection / Slicer_Store_Name，与无渠道维度的分母库存对齐，度量名称不变；核对 ALLSELECTED：六 / 五个商品维度表均为整表写法，无列级残留，详见 §4.15 / 注意事项 1、14）。v1.2（MD 口径变更（业务确认）：MD 分子由 md_net_sales_amt 改为 net_sales_amt，MD = 1 − sum(net_sales_amt) / sum(msrp_net_sales_amt)，时间范围仍为 This Period，详见 §4.17 / 指标清单 #8）。v1.1（商品维度 category → ax_class 字段替换（度量名称不变，仅改度量内字段引用与描述）；占比分母 ALLSELECTED 由列级改为六个商品维度表【整表】移除——按列排序 auto-existence 隐藏筛选传播，详见 §4.1 / §3.2）
 > **模块**: RL E2E Merch Dashboard - Dimension Cross Analysis Tab - Label & Product Type Inventory Structure
 > **关联口径**: 口径文档/口径Markdown格式/Dimension Cross Analysis.md - 子模块一~子模块四（§1~§16）
 > **数据底表（销售类）**: a02_e2e_product_performance_sales_summary_d
@@ -35,43 +35,45 @@
 
 - **行字段全部取自 Slicer_ 维度表**（非事实表字段）：Slicer_ 维度表与两张事实表均为一对多关联，行维度筛选经模型关系自动传导到 sales 与 inv 两表，库存类指标无需 TREATAS 桥接
 - **Slicer_Label[label] 与事实表 [brand] 关联**：Label 维度值域取自 sales 表 `brand` 字段的 distinct 值（口径中的 "Label / Brand" 维度即 brand 字段，数据字典已由 label 统一更新为 brand）
-- **主视图总计行（若开启）**：行维度值不传递，占比分子分母同范围（SLS Amt% = 100%），数量类为全量合计，YTD ST% / MD 为全量分子分母重算，均为汇总语义下的正确行为
+- **主视图总计行（若开启）**：行维度值不传递，占比分子分母同范围（SLS Amt% = 100%），数量类（SLS Unit / EOH Unit）与金额类（SLS Amt / EOH Amt）为全量合计，YTD ST% / MD 为全量分子分母重算，均为汇总语义下的正确行为
 
 ### 1.3 主视图指标清单（子模块一 / 子模块三共享）
 
-| 序号 | 指标           | 口径章节        | 时间口径                      | 计算公式                                                                                           | 数据类型 / 格式           |
-| ---- | -------------- | --------------- | ----------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------- |
-| 1    | SLS Amt%       | §1 / §9       | This Period（区间）           | 分子：行维度下 sum(net_sales_amt)；分母：ALLSELECTED 六维度 sum(net_sales_amt)                     | percent_0dp → `#,##0%` |
-| 2    | EOH Amt%       | §2 / §10      | End Period（期末时点）        | 分子：行维度下 sum(msrp_inv_amt)；分母：ALLSELECTED 六维度 sum(msrp_inv_amt)                       | percent_0dp → `#,##0%` |
-| 3    | SLS Amt% vs LP | §1 / §9 附属  | This − Last（差值）          | SLS Amt%（this period）− SLS Amt%（last period），原始差值，×10000 转 bp 在 Display 层           | delta_bp → `#,##0bp`   |
-| 4    | EOH Amt% vs LP | §2 / §10 附属 | 快照日 this − 快照日 LP      | EOH Amt%（this 快照日）− EOH Amt%（LP 快照日），原始差值，×10000 转 bp 在 Display 层             | delta_bp → `#,##0bp`   |
-| 5    | SLS Unit       | §3 / §11      | This Period（区间）           | 行维度下 sum(net_sales_qty)                                                                        | integer → `#,##0`      |
-| 6    | EOH Unit       | §4 / §12      | End Period（期末时点）        | 行维度下 sum(inv_qty)                                                                              | integer → `#,##0`      |
-| 7    | YTD ST%        | §5 / §13      | YTD 区间 + 期末时点（跨双表） | sales.net_sales_qty / (sales.net_sales_qty + inv.inv_qty)，sales 侧为 YTD 区间（全渠道，v1.3），inv 侧为快照日单日 | percent_0dp → `#,##0%` |
-| 8    | MD             | §6 / §14      | This Period（区间）           | 1 − sum(net_sales_amt) / sum(msrp_net_sales_amt)                                               | percent_0dp → `#,##0%` |
+| 序号 | 指标           | 口径章节        | 时间口径                      | 计算公式                                                                                                           | 数据类型 / 格式                  |
+| ---- | -------------- | --------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
+| 1    | SLS Amt%       | §1 / §9       | This Period（区间）           | 分子：行维度下 sum(net_sales_amt)；分母：ALLSELECTED 六维度 sum(net_sales_amt)                                     | percent_0dp → `#,##0%`        |
+| 2    | EOH Amt%       | §2 / §10      | End Period（期末时点）        | 分子：行维度下 sum(msrp_inv_amt)；分母：ALLSELECTED 六维度 sum(msrp_inv_amt)                                       | percent_0dp → `#,##0%`        |
+| 3    | SLS Amt% vs LP | §1 / §9 附属  | This − Last（差值）          | SLS Amt%（this period）− SLS Amt%（last period），原始差值，×10000 转 bp 在 Display 层                           | delta_bp → `#,##0bp`          |
+| 4    | EOH Amt% vs LP | §2 / §10 附属 | 快照日 this − 快照日 LP      | EOH Amt%（this 快照日）− EOH Amt%（LP 快照日），原始差值，×10000 转 bp 在 Display 层                             | delta_bp → `#,##0bp`          |
+| 5    | SLS Unit       | §3 / §11      | This Period（区间）           | 行维度下 sum(net_sales_qty)                                                                                        | integer → `#,##0`             |
+| 6    | EOH Unit       | §4 / §12      | End Period（期末时点）        | 行维度下 sum(inv_qty)                                                                                              | integer → `#,##0`             |
+| 7    | YTD ST%        | §5 / §13      | YTD 区间 + 期末时点（跨双表） | sales.net_sales_qty / (sales.net_sales_qty + inv.inv_qty)，sales 侧为 YTD 区间（全渠道，v1.3），inv 侧为快照日单日 | percent_0dp → `#,##0%`        |
+| 8    | MD             | §6 / §14      | This Period（区间）           | 1 − sum(net_sales_amt) / sum(msrp_net_sales_amt)                                                                  | percent_0dp → `#,##0%`        |
+| 9    | SLS Amt        | §1 / §9       | This Period（区间）           | 行维度下 sum(net_sales_amt)（当前币种，Value ÷ 汇率）                                                             | currency → 币种符号 + `#,##0` |
+| 10   | EOH Amt        | §2 / §10      | End Period（期末时点）        | 行维度下 sum(msrp_inv_amt)（当前币种，Value ÷ 汇率）                                                              | currency → 币种符号 + `#,##0` |
 
 ### 1.4 交叉视图指标清单（子模块二 / 子模块四独立）
 
 | 序号 | 指标                            | 口径章节  | 时间口径               | 计算公式                                                                                                                                  | 数据类型 / 格式                  |
 | ---- | ------------------------------- | --------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| 9    | Cross Label SLS Amt%            | §7       | This Period（区间）    | 分子：该 label × 交叉维度下 sum(net_sales_amt)；分母：该 label 内合计（ALLSELECTED 五交叉维度，保留 label）                              | percent_0dp → `#,##0%`        |
-| 10   | Cross Label EOH Amt%            | §8       | End Period（期末时点） | 分子：该 label × 交叉维度下 sum(msrp_inv_amt)；分母：该 label 内合计（同上，快照日）                                                     | percent_0dp → `#,##0%`        |
-| 11   | Cross PT SLS Amt%               | §15      | This Period（区间）    | 分子：该 product_type × 交叉维度下 sum(net_sales_amt)；分母：该 product_type 内合计（ALLSELECTED 五交叉维度含 label，保留 product_type） | percent_0dp → `#,##0%`        |
-| 12   | Cross PT EOH Amt%               | §16      | End Period（期末时点） | 分子：该 product_type × 交叉维度下 sum(msrp_inv_amt)；分母：该 product_type 内合计（同上，快照日）                                       | percent_0dp → `#,##0%`        |
-| 13   | Cross Label SLS Amt（金额附属） | §7 附属  | This Period（区间）    | 该 label × 交叉维度下 sum(net_sales_amt)，与 SLS Amt% 分子同口径                                                                         | currency → 币种符号 + `#,##0` |
-| 14   | Cross Label EOH Amt（金额附属） | §8 附属  | End Period（期末时点） | 该 label × 交叉维度下 sum(msrp_inv_amt)，快照日单日，与 EOH Amt% 分子同口径                                                              | currency → 币种符号 + `#,##0` |
-| 15   | Cross PT SLS Amt（金额附属）    | §15 附属 | This Period（区间）    | 该 product_type × 交叉维度下 sum(net_sales_amt)，与 SLS Amt% 分子同口径                                                                  | currency → 币种符号 + `#,##0` |
-| 16   | Cross PT EOH Amt（金额附属）    | §16 附属 | End Period（期末时点） | 该 product_type × 交叉维度下 sum(msrp_inv_amt)，快照日单日，与 EOH Amt% 分子同口径                                                       | currency → 币种符号 + `#,##0` |
+| 11   | Cross Label SLS Amt%            | §7       | This Period（区间）    | 分子：该 label × 交叉维度下 sum(net_sales_amt)；分母：该 label 内合计（ALLSELECTED 五交叉维度，保留 label）                              | percent_0dp → `#,##0%`        |
+| 12   | Cross Label EOH Amt%            | §8       | End Period（期末时点） | 分子：该 label × 交叉维度下 sum(msrp_inv_amt)；分母：该 label 内合计（同上，快照日）                                                     | percent_0dp → `#,##0%`        |
+| 13   | Cross PT SLS Amt%               | §15      | This Period（区间）    | 分子：该 product_type × 交叉维度下 sum(net_sales_amt)；分母：该 product_type 内合计（ALLSELECTED 五交叉维度含 label，保留 product_type） | percent_0dp → `#,##0%`        |
+| 14   | Cross PT EOH Amt%               | §16      | End Period（期末时点） | 分子：该 product_type × 交叉维度下 sum(msrp_inv_amt)；分母：该 product_type 内合计（同上，快照日）                                       | percent_0dp → `#,##0%`        |
+| 15   | Cross Label SLS Amt（金额附属） | §7 附属  | This Period（区间）    | 该 label × 交叉维度下 sum(net_sales_amt)，与 SLS Amt% 分子同口径                                                                         | currency → 币种符号 + `#,##0` |
+| 16   | Cross Label EOH Amt（金额附属） | §8 附属  | End Period（期末时点） | 该 label × 交叉维度下 sum(msrp_inv_amt)，快照日单日，与 EOH Amt% 分子同口径                                                              | currency → 币种符号 + `#,##0` |
+| 17   | Cross PT SLS Amt（金额附属）    | §15 附属 | This Period（区间）    | 该 product_type × 交叉维度下 sum(net_sales_amt)，与 SLS Amt% 分子同口径                                                                  | currency → 币种符号 + `#,##0` |
+| 18   | Cross PT EOH Amt（金额附属）    | §16 附属 | End Period（期末时点） | 该 product_type × 交叉维度下 sum(msrp_inv_amt)，快照日单日，与 EOH Amt% 分子同口径                                                       | currency → 币种符号 + `#,##0` |
 
 ### 1.5 时间口径
 
-| 口径                                    | 时间范围                                                                                                                                     | 适用指标                                              |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| This Period（区间类）                   | data_date ∈ [Slicer_Time_Frame_Min_This[TimeFrame_Min], Slicer_Time_Frame_Max_This[TimeFrame_Max]]                                          | SLS Amt%、SLS Unit、MD 及占比分子分母                 |
-| Last Period（vs LP 基线，区间类）       | data_date ∈ [Slicer_Time_Frame_Min_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]]                                          | LP SLS Amt%（vs LP 附属的 LP 侧）                     |
-| End Period（期末时点类）                | end period 范围 [Slicer_Time_Frame_Max_This[TimeFrame_Min], Slicer_Time_Frame_Max_This[TimeFrame_Max]] 内**最后一个有数据的快照日**    | EOH Amt%、EOH Unit 及其占比分子分母、YTD ST% 库存分母 |
-| End Period LP（期末时点类，vs LP 基线） | end period LP 范围 [Slicer_Time_Frame_Max_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]] 内**最后一个有数据的快照日** | LP EOH Amt%（vs LP 附属的 LP 侧）                     |
-| YTD（财年区间类）                       | data_date ∈ [Slicer_Time_Frame_Max_This[Fiscal_Year_First_Day], Slicer_Time_Frame_Max_This[TimeFrame_Max]]                                  | YTD ST% 销售侧                                        |
+| 口径                                    | 时间范围                                                                                                                                     | 适用指标                                                       |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| This Period（区间类）                   | data_date ∈ [Slicer_Time_Frame_Min_This[TimeFrame_Min], Slicer_Time_Frame_Max_This[TimeFrame_Max]]                                          | SLS Amt%、SLS Unit、SLS Amt、MD 及占比分子分母                 |
+| Last Period（vs LP 基线，区间类）       | data_date ∈ [Slicer_Time_Frame_Min_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]]                                          | LP SLS Amt%（vs LP 附属的 LP 侧）                              |
+| End Period（期末时点类）                | end period 范围 [Slicer_Time_Frame_Max_This[TimeFrame_Min], Slicer_Time_Frame_Max_This[TimeFrame_Max]] 内**最后一个有数据的快照日**    | EOH Amt%、EOH Unit、EOH Amt 及其占比分子分母、YTD ST% 库存分母 |
+| End Period LP（期末时点类，vs LP 基线） | end period LP 范围 [Slicer_Time_Frame_Max_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]] 内**最后一个有数据的快照日** | LP EOH Amt%（vs LP 附属的 LP 侧）                              |
+| YTD（财年区间类）                       | data_date ∈ [Slicer_Time_Frame_Max_This[Fiscal_Year_First_Day], Slicer_Time_Frame_Max_This[TimeFrame_Max]]                                  | YTD ST% 销售侧                                                 |
 
 说明：
 
@@ -81,13 +83,14 @@
 
 ### 1.6 币种口径
 
-- 主视图指标（占比类 SLS Amt% / EOH Amt% 及 vs LP、数量类 SLS Unit / EOH Unit、比率类 YTD ST% / MD）不涉及金额展示，无需币种换算：占比分子分母为同表同币种金额字段（底表金额均存储 CNY），换算与否比值不变
+- 主视图占比 / 数量 / 比率类指标（SLS Amt% / EOH Amt% 及 vs LP、SLS Unit / EOH Unit、YTD ST% / MD）不涉及金额展示，无需币种换算：占比分子分母为同表同币种金额字段（底表金额均存储 CNY），换算与否比值不变
+- 主视图新增的 SLS Amt / EOH Amt 为绝对金额类（currency）：与交叉视图金额类附属同口径，货币符号由币种切片器（Slicer_Currency_Selection）决定，千分位整数；数据底表金额仅存储 CNY，Value 层完成汇率换算（原始值 ÷ Currency_ExchangeRate，RMB 汇率 = 1 时换算前后值相同），Display 层仅拼接币种符号
 - 交叉视图金额类附属指标（Cross Label / Cross PT 的 SLS Amt、EOH Amt）为 currency 类型：货币符号由币种切片器（Slicer_Currency_Selection）决定，千分位整数；数据底表金额仅存储 CNY，Value 层完成汇率换算（原始值 ÷ Currency_ExchangeRate，RMB 汇率 = 1 时换算前后值相同），Display 层仅拼接币种符号
 
 ### 1.7 占比分母的两种范围模式
 
-| 视图                    | 分母范围                                                 | 分母机制                                                                                                                                                                                                 |
-| ----------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 视图                    | 分母范围                                                 | 分母机制                                                                                                                                                                                                     |
+| ----------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 主视图（子模块一/三）   | 各维度值占 **total**（外部筛选上下文下的全量合计） | `ALLSELECTED` 六个商品维度表【整表】：移除视觉对象内部的行维度筛选，保留外部切片器筛选；一次只有一个维度表在行上，其余五个整表 ALLSELECTED 为无操作，实现六维度切换一套逻辑通吃                            |
 | 交叉视图（子模块二/四） | 各交叉维度值占 **单个柱形**（该基数维度值内合计）  | `ALLSELECTED` 五个交叉维度表【整表】：移除视觉对象内部的图例维度筛选，保留外部切片器筛选；x 轴基数维度筛选不被触及（等价于移除全部视觉对象字段筛选后重新保留当前柱形的基数维度值），分母自然限定在该柱形内 |
 
@@ -114,14 +117,14 @@ Value（口径计算，保留原始小数）
 ←  交叉视图占比分母：ALLSELECTED 五个交叉维度表字段（移除图例筛选，保留 x 轴基数维度与外部切片器）
 ←  期末快照日先经 REMOVEFILTERS(整表) 确定性取值，不随行上下文 / 切片器漂移
 ←  LP 中间度量值（LP SLS Amt% / LP EOH Amt%）供 vs LP 派生引用
-←  交叉视图金额类附属 Value 层完成币种汇率换算（原始 CNY ÷ Currency_ExchangeRate）
+←  金额类指标（主视图 SLS Amt / EOH Amt + 交叉视图金额类附属）Value 层完成币种汇率换算（原始 CNY ÷ Currency_ExchangeRate）
 ↓
 vs LP Value（差值，原始小数）
 ←  This 期占比 − LP 期占比；任一期 BLANK 时返回 BLANK
 ↓
 Display（格式化显示）
 ←  percent_0dp: FORMAT(#,##0%)；integer: FORMAT(#,##0)
-←  currency: 币种符号 & FORMAT(#,##0)（仅交叉视图金额类附属）
+←  currency: 币种符号 & FORMAT(#,##0)（主视图 SLS Amt / EOH Amt + 交叉视图金额类附属）
 ←  delta_bp: 值 ×10000 转 bp（FORMAT(#,##0) & "bp"，负数自带负号，零值 0bp）
 ←  BLANK 统一显示 "-"
 ```
@@ -1273,6 +1276,7 @@ Label & PT Table Cross PT EOH Amt Display =
 ```
 
 ### 4.35 Label & Product Dimensions IsEmpty
+
 ```dax
 Label & Product Dimensions IsEmpty =
 // ========================================
@@ -1290,10 +1294,10 @@ Label & Product Dimensions IsEmpty =
         0,
         1
     )
-
 ```
 
 ### 4.36 Label & Product Dimensions Cross IsEmpty
+
 ```dax
 Label & Product Dimensions Cross IsEmpty =
 // ========================================
@@ -1309,12 +1313,12 @@ Label & Product Dimensions Cross IsEmpty =
         0,
         1
     )
-
 ```
 
 ### 4.37 Label & Product Dimensions Table IsEmpty
+
 ```dax
-Label & Product Dimensions Table IsEmpty =
+Label & Product Dimensions Table IsEmpty = 
 // ========================================
 // 度量值: Label & Product Dimensions Table IsEmpty
 // 中文名: 行非空判定
@@ -1325,15 +1329,17 @@ Label & Product Dimensions Table IsEmpty =
     IF(
         ISBLANK([Label & PT Table SLS Unit Value]) &&
         ISBLANK([Label & PT Table EOH Unit Value]) &&
+        ISBLANK([Label & PT Table SLS Amt Value]) &&
+        ISBLANK([Label & PT Table EOH Amt Value]) &&
         ISBLANK([Label & PT Table YTD ST% Value]) &&
         ISBLANK([Label & PT Table MD Value]),
         0,
         1
     )
-
 ```
 
 ### 4.38 PT & Product Dimensions Cross IsEmpty
+
 ```dax
 PT & Product Dimensions Cross IsEmpty =
 // ========================================
@@ -1349,8 +1355,131 @@ PT & Product Dimensions Cross IsEmpty =
         0,
         1
     )
-
 ```
+
+### 4.39 Label & PT Table SLS Amt Value（当期净销售金额）
+
+```dax
+Label & PT Table SLS Amt Value =
+// ========================================
+// 度量值: Label & PT Table SLS Amt Value
+// 中文名: 当期净销售金额（当前币种）
+// Display Folder: Label & Product Type Inventory Structure\Base Metrics
+// 用途: 当前行商品维度值 This Period 净销售金额绝对值，主视图六维度行切换共享
+//       （时间口径与结构同 SLS Unit，仅聚合字段为金额）
+// 依赖: Slicer_Time_Frame_Min_This[TimeFrame_Min] / Slicer_Time_Frame_Max_This[TimeFrame_Max]
+//       Slicer_Currency_Selection[Currency_ExchangeRate]
+// 口径: 时间范围看 this period；行维度下 sum(net_sales_amt)
+// 数据底表: a02_e2e_product_performance_sales_summary_d
+// 说明: 绝对金额指标（无占比分母）；受渠道筛选影响（sales 侧）
+// 币种: 数据底表仅存 CNY，Value 层换算为当前币种金额（原始值 ÷ 汇率）；
+//       RMB 汇率 = 1 时换算前后值相同
+// ========================================
+
+// ── This Period 时间区间 ──
+VAR __PeriodMin = SELECTEDVALUE(Slicer_Time_Frame_Min_This[TimeFrame_Min])
+VAR __PeriodMax = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
+
+// ── 币种汇率（RMB = 1；USD 动态取自数仓汇率表）──
+VAR __ExchangeRate = SELECTEDVALUE(Slicer_Currency_Selection[Currency_ExchangeRate], 1)
+
+// ── 当前行维度值 This Period 净销售金额（原始 CNY，行筛选经维度表关系自动传导）──
+VAR __BaseValue =
+    CALCULATE(
+        SUM('a02_e2e_product_performance_sales_summary_d'[net_sales_amt]),
+        'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin,
+        'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax
+    )
+
+RETURN
+    DIVIDE(__BaseValue, __ExchangeRate)   // BLANK ÷ 汇率 = BLANK（当期无销售数据返回空）
+```
+
+### 4.40 Label & PT Table SLS Amt Display（当期净销售金额显示）
+
+```dax
+Label & PT Table SLS Amt Display =
+// ========================================
+// 度量值: Label & PT Table SLS Amt Display
+// 中文名: 当期净销售金额显示
+// Display Folder: Label & Product Type Inventory Structure\Formatting
+// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；BLANK 显示 "-"
+// 依赖: [Label & PT Table SLS Amt Value], Slicer_Currency_Selection[Currency_Symbol]
+// 数据格式: 币种符号 & #,##0（如 ¥1,000 / $1,000）
+// ========================================
+    VAR __Value = [Label & PT Table SLS Amt Value]
+    VAR __CurrencySymbol = SELECTEDVALUE(Slicer_Currency_Selection[Currency_Symbol], "¥")
+    RETURN
+        IF(
+            ISBLANK(__Value),
+            "-",
+            __CurrencySymbol & FORMAT(__Value, "#,##0")
+        )
+```
+
+### 4.41 Label & PT Table EOH Amt Value（当期期末库存金额）
+
+```dax
+Label & PT Table EOH Amt Value =
+// ========================================
+// 度量值: Label & PT Table EOH Amt Value
+// 中文名: 当期期末库存金额（当前币种）
+// Display Folder: Label & Product Type Inventory Structure\Base Metrics
+// 用途: 当前行商品维度值期末库存金额绝对值（快照日时点），主视图六维度行切换共享
+//       （时间口径与结构同 EOH Unit，仅聚合字段为金额）
+// 依赖: Slicer_Time_Frame_Max_This[TimeFrame_Min] / [TimeFrame_Max]
+//       Slicer_Currency_Selection[Currency_ExchangeRate]
+// 口径: 时间范围看 this period 最后一天（实现为 end period 范围内最后一个
+//       有数据的快照日）；行维度下 sum(msrp_inv_amt)
+// 数据底表: a02_e2e_product_performance_inv_summary_d
+// 说明: 绝对金额指标（无占比分母）；inv 表无 platform / shop_name 字段，
+//       本指标不受渠道筛选影响；期末时点只取快照日单日，对区间求和会重复计数库存
+// 币种: 数据底表仅存 CNY，Value 层换算为当前币种金额（原始值 ÷ 汇率）
+// ========================================
+
+// ── End Period 时间范围（期末时点类）──
+VAR __EndPeriodMin = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Min])
+VAR __EndPeriodMax = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
+
+// ── 期末日期：end period 最后一天 = Max_This 表 TimeFrame_Max（直接单日过滤）──
+VAR __EndPeriodDate = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
+
+// ── 币种汇率（RMB = 1；USD 动态取自数仓汇率表）──
+VAR __ExchangeRate = SELECTEDVALUE(Slicer_Currency_Selection[Currency_ExchangeRate], 1)
+
+// ── 当前行维度值期末库存金额（原始 CNY，快照日单日值）──
+VAR __BaseValue =
+    CALCULATE(
+        SUM('a02_e2e_product_performance_inv_summary_d'[msrp_inv_amt]),
+        'a02_e2e_product_performance_inv_summary_d'[data_date] = __EndPeriodDate
+    )
+
+RETURN
+    DIVIDE(__BaseValue, __ExchangeRate)   // BLANK ÷ 汇率 = BLANK（快照日无库存数据返回空）
+```
+
+### 4.42 Label & PT Table EOH Amt Display（当期期末库存金额显示）
+
+```dax
+Label & PT Table EOH Amt Display =
+// ========================================
+// 度量值: Label & PT Table EOH Amt Display
+// 中文名: 当期期末库存金额显示
+// Display Folder: Label & Product Type Inventory Structure\Formatting
+// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；BLANK 显示 "-"
+// 依赖: [Label & PT Table EOH Amt Value], Slicer_Currency_Selection[Currency_Symbol]
+// 数据格式: 币种符号 & #,##0（如 ¥1,000 / $1,000）
+// ========================================
+    VAR __Value = [Label & PT Table EOH Amt Value]
+    VAR __CurrencySymbol = SELECTEDVALUE(Slicer_Currency_Selection[Currency_Symbol], "¥")
+    RETURN
+        IF(
+            ISBLANK(__Value),
+            "-",
+            __CurrencySymbol & FORMAT(__Value, "#,##0")
+        )
+```
+
 ---
 
 ## 5. 度量值清单
@@ -1375,6 +1504,8 @@ PT & Product Dimensions Cross IsEmpty =
 | 16 | Label & PT Table Cross Label EOH Amt Value / Display  | currency（金额附属）  | 交叉柱形图（Label 基数），备用        |
 | 17 | Label & PT Table Cross PT SLS Amt Value / Display     | currency（金额附属）  | 交叉柱形图（Super Season 基数），备用 |
 | 18 | Label & PT Table Cross PT EOH Amt Value / Display     | currency（金额附属）  | 交叉柱形图（Super Season 基数），备用 |
+| 19 | Label & PT Table SLS Amt Value / Display              | currency              | 主视图表格                            |
+| 20 | Label & PT Table EOH Amt Value / Display              | currency              | 主视图表格                            |
 
 - 全部度量值存放于 `_Measures` 隐藏表；Display Folder：`Label & Product Type Inventory Structure\Base Metrics`（Value 层）与 `Label & Product Type Inventory Structure\Formatting`（Display 层）
 
@@ -1384,14 +1515,14 @@ PT & Product Dimensions Cross IsEmpty =
 
 ### 6.1 主视图表格（子模块一 / 子模块三，共享度量值）
 
-| 配置项             | 内容                                                                                                                                                              |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 视觉对象类型       | 表格                                                                                                                                                              |
-| 行                 | Slicer_ 六维度字段之一（六选一，切换时替换行区域字段；子模块一切 Label，子模块三切 Product Type，其余维度两视图均可切）                                           |
-| 值列（按口径顺序） | SLS Amt% Display → EOH Amt% Display → SLS Amt% vs LP Display → EOH Amt% vs LP Display → SLS Unit Display → EOH Unit Display → YTD ST% Display → MD Display |
-| 列标题             | 按口径指标名（SLS Amt% / EOH Amt% / SLS Amt% vs LP / EOH Amt% vs LP / SLS Unit / EOH Unit / YTD ST% / MD）                                                        |
-| 排序               | 口径未定义排序规则，默认按行维度值排序；如需按值排序可对相应值列排序                                                                                              |
-| 总计               | 若开启，行为见 §1.2（汇总语义正确）                                                                                                                              |
+| 配置项             | 内容                                                                                                                                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 视觉对象类型       | 表格                                                                                                                                                                                                    |
+| 行                 | Slicer_ 六维度字段之一（六选一，切换时替换行区域字段；子模块一切 Label，子模块三切 Product Type，其余维度两视图均可切）                                                                                 |
+| 值列（按口径顺序） | SLS Amt% Display → EOH Amt% Display → SLS Amt% vs LP Display → EOH Amt% vs LP Display → SLS Amt Display → EOH Amt Display → SLS Unit Display → EOH Unit Display → YTD ST% Display → MD Display |
+| 列标题             | 按口径指标名（SLS Amt% / EOH Amt% / SLS Amt% vs LP / EOH Amt% vs LP / SLS Amt / EOH Amt / SLS Unit / EOH Unit / YTD ST% / MD）                                                                          |
+| 排序               | 口径未定义排序规则，默认按行维度值排序；如需按值排序可对相应值列排序                                                                                                                                    |
+| 总计               | 若开启，行为见 §1.2（汇总语义正确）                                                                                                                                                                    |
 
 ### 6.2 交叉柱形图（子模块二，Label 基数）
 
@@ -1418,12 +1549,12 @@ PT & Product Dimensions Cross IsEmpty =
 
 ### 6.4 切片器
 
-| 切片器                                              | 类型                      | 作用                                                                                   |
-| --------------------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------- |
-| Slicer_Time_Frame                                   | 主时间筛选器              | 驱动 Min_This / Max_This / Min_Last / Max_Last 断开维度表，经 SELECTEDVALUE 读入度量值 |
-| Slicer_Platform_Selection / Slicer_Store_Name       | 一对多关联（仅 sales 表） | 渠道筛选自动传递销售侧指标；例外：YTD ST% 分子整表 REMOVEFILTERS 两张维度表 = 全渠道（v1.3）                                                             |
-| 商品维度切片器（Slicer_Label / Slicer_Division 等） | 一对多关联（双表）        | 外部筛选自动传递；占比分母经 ALLSELECTED 保留该外部筛选                                |
-| Slicer_Currency_Selection                           | 断开维度                  | 本板块无金额展示指标，不影响任何指标值                                                 |
+| 切片器                                              | 类型                      | 作用                                                                                                          |
+| --------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Slicer_Time_Frame                                   | 主时间筛选器              | 驱动 Min_This / Max_This / Min_Last / Max_Last 断开维度表，经 SELECTEDVALUE 读入度量值                        |
+| Slicer_Platform_Selection / Slicer_Store_Name       | 一对多关联（仅 sales 表） | 渠道筛选自动传递销售侧指标；例外：YTD ST% 分子整表 REMOVEFILTERS 两张维度表 = 全渠道（v1.3）                  |
+| 商品维度切片器（Slicer_Label / Slicer_Division 等） | 一对多关联（双表）        | 外部筛选自动传递；占比分母经 ALLSELECTED 保留该外部筛选                                                       |
+| Slicer_Currency_Selection                           | 断开维度                  | 决定金额类指标币种：主视图 SLS Amt / EOH Amt 与交叉视图金额类附属，Value 层按汇率换算、Display 层拼接币种符号 |
 
 ---
 
@@ -1560,7 +1691,7 @@ GROUP BY brand, product_type
 8. **MD 空值保护**：吊牌金额（msrp_net_sales_amt）空或 0 时返回 BLANK（显示 "-"），避免 1 − BLANK() = 1（即 100% 折扣）失真；**v1.2 起 MD 分子改用 net_sales_amt（销售额口径，业务确认变更），原 md_net_sales_amt 分子口径废止**（底表字段本身保留，另处沿用）
 9. **vs LP 空值规则**：任一期占比为 BLANK 时差值返回 BLANK（显示 "-"），避免单侧缺失产生失真差值；×10000 转 bp 在 Display 层实现，Value 层差值保持原始小数可复用
 10. **主视图总计行**：占比类总计 = 100%（分子分母同范围）、数量类总计 = 全量合计、YTD ST% / MD 总计 = 全量分子分母重算，均为汇总语义下的正确行为
-11. **币种**：主视图占比 / 数量 / 比率类指标分子分母同表同币种（底表 CNY），不受币种切片器影响，无需汇率换算；交叉视图金额类附属（Cross Label / Cross PT 的 SLS Amt、EOH Amt）按 currency 口径处理——Value 层 ÷ Currency_ExchangeRate 换算为当前币种（RMB 汇率 = 1 时换算前后值相同），Display 层拼接 Currency_Symbol（`#,##0`）
+11. **币种**：主视图占比 / 数量 / 比率类指标分子分母同表同币种（底表 CNY），不受币种切片器影响，无需汇率换算；金额类指标（主视图 SLS Amt / EOH Amt 与交叉视图金额类附属 Cross Label / Cross PT 的 SLS Amt、EOH Amt）按 currency 口径处理——Value 层 ÷ Currency_ExchangeRate 换算为当前币种（RMB 汇率 = 1 时换算前后值相同），Display 层拼接 Currency_Symbol（`#,##0`）
 12. **口径与语法**：口径文档中定义的所有指标必须遵守其数据类型与数据格式，与解决方案存在争议时一切以口径文档为准；DAX 文本常量使用双引号，单引号仅用于表名，列名使用方括号，例如：`[md_type] = "FP"`
 13. **金额附属口径**：交叉视图金额类附属与对应占比主指标的分子同维度同时间口径（SLS Amt = SLS Amt% 分子，This Period 区间；EOH Amt = EOH Amt% 分子，快照日单日），仅为金额绝对值，不涉及占比分母；SLS Amt 受渠道筛选影响（sales 侧），EOH Amt 不受（inv 表无渠道字段）
 14. **YTD ST% 全渠道（v1.3）**：`Label & PT Table YTD ST% Value` 的分子 `__SLSQty_YTD` 不再受渠道切片器筛选，CALCULATE 内追加 `REMOVEFILTERS('Slicer_Platform_Selection')` + `REMOVEFILTERS('Slicer_Store_Name')`（整表）；分母 `__InvQty_End` 不变；度量名称不变。三条结论：① `REMOVEFILTERS` 渠道维度表整表即可切断切片器对 sales 的筛选（sales 的渠道过滤是维度表筛选经 1:N 关系传播的结果），**不需要也不应该加 `REMOVEFILTERS(sales)`**——整表移除会误删行维度经关系传播的筛选；② 必须整表而非列级（维度表有按列排序字段，排序列隐藏筛选会独自存活）；③ 前提是渠道筛选只来自这两张维度表且关系单向，若有筛选器直接使用事实表 platform / shop_name 字段，需补事实表列级 REMOVEFILTERS。预期：切换渠道切片器，SLS Amt% / SLS Unit 变化，YTD ST% 不变；测试 SQL 1/3 主视图的 YTD 段本就不带渠道条件，无需改 SQL 逻辑

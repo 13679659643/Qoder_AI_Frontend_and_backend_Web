@@ -39,6 +39,20 @@
 
 ## [Dimension Cross Analysis] 模块
 
+## [2026-12-04 09:49] DAX 新建 + 测试 SQL 修改 — Label & PT Table 主视图新增 SLS Amt / EOH Amt 绝对金额指标
+
+- **模块**: Dimension Cross Analysis - Label & Product Type Inventory Structure
+- **任务**: 主视图表格新增两个绝对金额指标——SLS Amt（This Period 区间销售金额）、EOH Amt（期末快照日库存金额），处理方式同 SLS Unit / EOH Unit（时间口径一致，仅聚合字段为金额），按 currency 口径换算
+- **操作**: 修改
+- **变更内容**:
+  - 新增 4 个度量值（§4.39~§4.42）：`Label & PT Table SLS Amt` / `Label & PT Table EOH Amt` 各 Value / Display；主视图六维度行切换共享，无占比分母
+  - SLS Amt：This Period（Min_This / Max_This 区间）行维度下 `sum(net_sales_amt)`；EOH Amt：end period 最后快照日单日行维度下 `sum(msrp_inv_amt)`（单日过滤，不可区间求和）
+  - 币种（对齐交叉视图金额附属）：Value 层 ÷ `Currency_ExchangeRate` 换算为当前币种（RMB 汇率 = 1 时值不变），Display 层拼接 `Currency_Symbol` + `#,##0`；BLANK 显示 "-"
+  - 文档同步：版本头 v1.4；§1.3 主视图指标清单新增序号 9/10；§1.4 交叉视图序号顺延为 11~18；§1.6 币种口径新增主视图金额类说明；§3.1 分层图金额换算 / currency 格式化范围；§5 度量值清单新增 19/20；§6.1 值列顺序与列标题插入 SLS Amt / EOH Amt；§6.4 币种切片器说明；§8 注意事项 11
+  - 测试 SQL（test_Label_&_Product_Type_table_1_主视图.sql）：新增 `SLS_Amt` / `EOH_Amt` 输出列（复用 trade_agg.sls_amt_this / inv_agg.eoh_amt_this），列顺序对齐 §6.1；文件头关联章节（§4.1~§4.18、§4.39~§4.42）与口径说明同步（新增第 10 条：金额列为 CNY 原值，PBI = 原值 ÷ 汇率）
+- **关联文件**: Dimension Cross Analysis/1 Label & Product Type Inventory Structure/Label_&_Product_Type_table.md；同目录 test_Label_&_Product_Type_table_1_主视图.sql
+- **备注**: SLS Amt 受渠道筛选影响（sales 侧），EOH Amt 不受（inv 表无 platform / shop_name 字段）；仅主视图表格新增，交叉视图度量值（§4.19~§4.34）不变
+
 ## [2026-10-31 10:30] DAX 修改 — 库存类指标期末时点口径对齐（end period 最后一天直读日期表，废除范围内最后快照日回退）
 
 - **模块**: Dimension Cross Analysis - Platform Merchandising Performance / Top & OPP SKUs Analysis / Handbags Sales Performance / Handbags Sales Analysis by Dimension
@@ -378,6 +392,48 @@
 - **备注**: 测试 SQL 本轮未要求，还原要点见方案 §7（inv_agg/grp_avg/trade_agg 三 CTE + 四条件 + 资格集合内 DENSE_RANK）；纯库存无销售 SKU 天然排除（WC 分母 0 → BLANK 不成立，如需纳入需业务确认兑底规则）；Qualify 与 Rank 判定同构双写需同步维护（注 3）
 
 ## [SKU Sales Tracking] 模块
+
+## [2026-12-04 11:40] DAX 改名 — Top Size IsVisible 辅助度量更名为 Row IsVisible（v1.6）
+
+- **模块**: SKU Sales Tracking - Top Size Sales Performance
+- **任务**: 判定已于 v1.5 升级为三列联合判定，原度量名仍暗示单列（SLS Amt% / EOH Amt%），按用户确认改名对齐语义
+- **操作**: 修改（度量改名 + 文档引用同步）
+- **变更内容**:
+  - `Top Size Sales SLS Amt% IsVisible` → `Top Size Sales Row IsVisible`
+  - `Top Size Inventory EOH Amt% IsVisible` → `Top Size Inventory Row IsVisible`
+  - 判定逻辑、阈值、Display Folder（Rank）、BLANK / ABS 语义全部不变
+  - 文档同步：版本头 v1.6、§1.3 辅助度量说明、§3.2 筛选器表与 Inventory 对照行、§4.21 / §4.22 标题与代码首行（含改名说明注释）、§5 清单 19/20、§7.1 / §7.2 视觉级筛选器行、注意事项 18
+- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
+- **备注**: **PBI 侧动作**——8 张表格（Sales×4 / Inventory×4）的 `IsVisible = 1` 视觉筛选器按旧度量名绑定，改名后需删除旧筛选项并按新度量名重新挂载；两个辅助度量无其他引用（无度量依赖），测试 SQL 与其他指标均不受影响
+
+## [2026-12-04 11:05] DAX 修改 — Top Size Sales Performance IsVisible 升级为三列联合判定（v1.5）
+
+- **模块**: SKU Sales Tracking - Top Size Sales Performance
+- **任务**: 修正 v1.4 IsVisible 判定不足——当期 SLS Amt% 显示 0.0%、但 LP SLS Amt% 显示 0.1%（或 vs LP 显示非 0bp）的行被误隐藏；LP 占比与 vs LP 需一并纳入判定
+- **操作**: 修改
+- **变更内容**:
+  - `Top Size Sales SLS Amt% IsVisible`（§4.21）：判定由 `ISBLANK(当期) || ABS(当期) < 0.0005` 改为**三列联合判定**——`COALESCE(ABS(当期),0) < 0.0005 && COALESCE(ABS(LP),0) < 0.0005 && COALESCE(ABS(vs LP),0) < 0.00005` 时返回 0（隐藏），任一列按显示精度非 0 返回 1（保留）
+  - `Top Size Inventory EOH Amt% IsVisible`（§4.22）：同构改造，引用 EOH Amt% / LP EOH Amt% / vs LP
+  - 阈值：占比列 1 位小数（#,##0.0%）→ 0.0005（0.05%）；vs LP 列整数 bp（#,##0bp）→ 0.00005（0.5bp，×10000 后四舍五入显示 0bp）；占比列若改 0 位小数则占比阈值改 0.005（vs LP 阈值不变）
+  - 语义：BLANK 按 0 参与判定（显示 "-"）；当期 0.0% 但 LP 0.1% 的行保留；当期与 LP 均 0.0% 但 vs LP 非 0bp（如 10bp）的行保留；三列均显示 0（0.0% / 0.0% / 0bp）才隐藏
+  - 文档同步：版本头 v1.5、§1.3 辅助度量说明、§3.1 分层图 IsVisible 层、§3.2 筛选器表、§4.21~§4.22 代码与注释、§5 清单 19/20、§7.1/§7.2 视觉级筛选器行、注意事项 6 补注 + 注意事项 18 重写
+- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
+- **备注**: 不改任何占比口径与分母；测试 SQL 未修改（仍输出全量行，对数时按三列显示精度忽略三列均为 0 的行）；度量名称未变，PBI 中现有 `IsVisible = 1` 视觉筛选器无需重新连线，仅需刷新度量公式
+
+## [2026-12-04 10:16] DAX 新建（视觉筛选辅助） — Top Size Sales Performance 隐藏四舍五入显示 0.0% 的行（v1.4）
+
+- **模块**: SKU Sales Tracking - Top Size Sales Performance
+- **任务**: 8 张表格（Sales ×4 / Inventory ×4）末尾各追加一条视觉级筛选器，隐藏占比四舍五入后显示 0.0% 的微小行；不改任何占比口径与测试 SQL
+- **操作**: 修改（新增度量 + 视觉筛选器配置文档）
+- **变更内容**:
+  - 新增 2 个辅助度量（§4.21 / §4.22）：`Top Size Sales SLS Amt% IsVisible` / `Top Size Inventory EOH Amt% IsVisible`，判定式 `IF(ISBLANK(Value) || ABS(Value) < 0.0005, 0, 1)`；1 = 显示、0 = 隐藏（Display Folder 归 Rank）
+  - 阈值 `0.0005 = 0.05%`，对应占比列 1 位小数显示（0.0%）；采用 ABS 判定——仅绝对值极小才隐藏，退货等较大负占比仍正常显示；BLANK 行返回 0（与既有「Value 不为空」语义一致）
+  - 视觉筛选器：Sales 表格 1~4 挂 `Sales SLS Amt% IsVisible = 1`，Inventory 表格 1~4 挂 `Inventory EOH Amt% IsVisible = 1`（各表末尾追加，保留原有 Rank = N 与 Value 不为空筛选器）
+  - 口径影响：分母不变、被隐藏行金额仍留在分母，故组内显示行占比合计略低于 100%（1 位小数下通常仍呈现 100.0% / 99.9%）；测试 SQL 继续输出全部行，对数时忽略 `ABS(占比) < 0.0005` 的行即可
+  - 文档同步：版本头 v1.4、§1.3 辅助度量说明、§3.1 分层图 IsVisible 层、§3.2 筛选器表新增一行、§4.21~§4.22 代码、§5 清单 19/20、§6 血缘图筛选说明、§7.1/§7.2 视觉级筛选器行、注意事项 6 补注 + 新增 18
+  - 占比列格式同步（业务确认实际 UI 为 1 位小数）：`#,##0%` → `#,##0.0%`——§1.3 指标清单（类型标记 percent_0dp → percent_1dp）、§3.1 分层图、§4.9/§4.10/§4.12/§4.13 Display 代码与注释、§5 清单元格式、§7.1/§7.2 列格式；注意事项 18 与 §4.21/§4.22 注释中的「0 位小数（#,##0%）」改为条件说明（若改 0 位则阈值 0.005）
+- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
+- **备注**: 测试 SQL 未修改（保留全量行）；该筛选器与「Value 不为空」功能重叠，可保留亦可由 IsVisible 单独替代；口径文档 SKU Sales Tracking.md 仍以 percent_0dp / #,##0% 定义（本轮未改），如需全量同步另行确认
 
 ## [2026-10-29 11:30] DAX 修改 — Top_Size_Sales Performance_table v1.1 Sort Key 简化（取消 L1 优先级 / L4 决胜，组内改 size_rank 业务尺码序）
 

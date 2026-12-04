@@ -1,7 +1,7 @@
 # Top Size Sales Performance 表格解决方案
 
-> **版本**: v1.3（RANK() 替代 RANKX()：使用 RANK() + ORDERBY 多键排序，解决 v1.2 中 tiebreaker 跨上下文不一致导致 rank 显示值波动的问题；代码更简洁）
-> **上一版本**: v1.2
+> **版本**: v1.6（视觉筛选辅助度量**改名**，语义对齐三列联合判定：`Top Size Sales SLS Amt% IsVisible` → `Top Size Sales Row IsVisible`，`Top Size Inventory EOH Amt% IsVisible` → `Top Size Inventory Row IsVisible`；判定逻辑与阈值不变，仅名称与全部引用同步，详见 §4.21~§4.22；**PBI 侧需将 8 张表格的 IsVisible 视觉筛选器重新绑定新度量名**）。v1.5（IsVisible 升级为**三列联合判定**：当期占比 / LP 占比 / vs LP 任一列按显示精度非 0 即保留——修正 v1.4 误隐藏「当期 `0.0%` 但 LP `0.1%`」「当期与 LP 均 `0.0%` 但 vs LP 显示非 `0bp`（如 `10bp`）」的行；仅三列分别显示 `0.0%` / `0.0%` / `0bp` 时才隐藏。阈值：占比列 1 位小数 → `0.0005`（0.05%），vs LP 整数 bp → `0.00005`（0.5bp）；BLANK 按 0 参与判定。详见 §4.21~§4.22 / 注意事项 18）。v1.4（新增 2 个视觉筛选辅助度量 `Top Size Sales SLS Amt% IsVisible` / `Top Size Inventory EOH Amt% IsVisible`：以 `ABS(占比) < 0.0005`（0.05%，对应 1 位小数显示 0.0%）判定，Sales / Inventory 8 张表末尾各追加一条 `IsVisible = 1` 视觉级筛选器，隐藏四舍五入后显示 0.0% 的微小行；不改任何占比口径与测试 SQL，被隐藏行的金额仍留在分母，组内显示行合计略低于 100%，详见 §4.21~§4.22 / 注意事项 18；占比列格式由 `#,##0%` 同步为 `#,##0.0%`（1 位小数），类型标记 percent_0dp → percent_1dp）。v1.3（RANK() 替代 RANKX()：使用 RANK() + ORDERBY 多键排序，解决 v1.2 中 tiebreaker 跨上下文不一致导致 rank 显示值波动的问题；代码更简洁）
+> **上一版本**: v1.5
 > **模块**: RL E2E Merch Dashboard - SKU Sales Tracking Tab - Top Size Sales Performance
 > **关联口径**: 口径文档/口径Markdown格式/SKU Sales Tracking.md - 子模块一【Sales】（§1）+ 子模块二【Inventory】（§2）
 > **数据底表（销售类）**: s02_trade_sku_data_d
@@ -37,12 +37,14 @@ Top Size Sales Performance 是 SKU Sales Tracking Tab 的第一个子模块，�
 
 | 视图      | 指标        | 计算公式                                                                                                                       | 时间口径                     | 数据类型 / 格式                       |
 | --------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- | ------------------------------------- |
-| Sales     | SLS Amt%    | 分子：该 ax_class + size category + size 下`sum(net_sales_amt)`；分母：该 ax_class + size category 下 `sum(net_sales_amt)` | This Period（区间）          | percent_0dp →`#,##0%`              |
-| Sales     | LP SLS Amt% | 分子同 SLS Amt%（last period）；分母：该 ax_class + size category 层级 last period 汇总，且仅含 This Period 有销售金额的 size（可见 size 集合）                                                                                        | Last Period（区间）          | percent_0dp →`#,##0%`              |
+| Sales     | SLS Amt%    | 分子：该 ax_class + size category + size 下`sum(net_sales_amt)`；分母：该 ax_class + size category 下 `sum(net_sales_amt)` | This Period（区间）          | percent_1dp →`#,##0.0%`              |
+| Sales     | LP SLS Amt% | 分子同 SLS Amt%（last period）；分母：该 ax_class + size category 层级 last period 汇总，且仅含 This Period 有销售金额的 size（可见 size 集合）                                                                                        | Last Period（区间）          | percent_1dp →`#,##0.0%`              |
 | Sales     | vs LP       | SLS Amt% - LP SLS Amt%（差值，展示时 ×10000 转 bp）                                                                           | —                           | integer_bp →`#,##0bp;-#,##0bp;0bp` |
-| Inventory | EOH Amt%    | 分子：该 ax_class + size category + size 下`sum(msrp_inv_amt)`；分母：该 ax_class + size category 下 `sum(msrp_inv_amt)`   | This Period 最后一天（时点） | percent_0dp →`#,##0%`              |
-| Inventory | LP EOH Amt% | 分子同 EOH Amt%（last period 最后一天）；分母：该 ax_class + size category 层级 last period 最后一天汇总，且仅含 This Period 有库存金额的 size（可见 size 集合）                                                          | Last Period 最后一天（时点） | percent_0dp →`#,##0%`              |
+| Inventory | EOH Amt%    | 分子：该 ax_class + size category + size 下`sum(msrp_inv_amt)`；分母：该 ax_class + size category 下 `sum(msrp_inv_amt)`   | This Period 最后一天（时点） | percent_1dp →`#,##0.0%`              |
+| Inventory | LP EOH Amt% | 分子同 EOH Amt%（last period 最后一天）；分母：该 ax_class + size category 层级 last period 最后一天汇总，且仅含 This Period 有库存金额的 size（可见 size 集合）                                                          | Last Period 最后一天（时点） | percent_1dp →`#,##0.0%`              |
 | Inventory | vs LP       | EOH Amt% - LP EOH Amt%（差值，展示时 ×10000 转 bp）                                                                           | —                           | integer_bp →`#,##0bp;-#,##0bp;0bp` |
+
+> 另有两个**视觉筛选辅助度量**（非展示指标，不进值区域）：`Top Size Sales Row IsVisible` / `Top Size Inventory Row IsVisible`——**三列联合判定**：当期占比与 LP 占比均 `ABS < 0.0005`（0.05%，1 位小数显示 0.0%）且 vs LP `ABS < 0.00005`（0.5bp，整数 bp 显示 0bp）时返回 0（隐藏），任一列按显示精度非 0 即返回 1（保留，如当期 `0.0%` 但 LP `0.1%`、或 vs LP 显示 `10bp`）；用于在 8 张表格末尾各追加一条视觉级筛选器，隐藏三列均显示为 0 的行（含微小负值）。不改任何占比口径，详见 §3.2 / §4.21~§4.22 / 注意事项 18。
 
 ### 1.4 时间口径
 
@@ -83,19 +85,25 @@ Value（口径计算，保留小数原值）
     ←  分子 / 分母时间范围显式筛选 + 分母 REMOVEFILTERS(sku_size)
     ↓
 Display（格式化显示）
-    ←  percent_0dp: FORMAT(#,##0%)；integer_bp: ×10000 转 bp
+    ←  percent_1dp: FORMAT(#,##0.0%)；integer_bp: ×10000 转 bp
+    ↓
+IsVisible（视觉级筛选辅助，v1.5）
+    ←  三列联合判定：当期占比 / LP 占比 < 0.0005（0.05%）且 vs LP < 0.00005（0.5bp）→ 返回 0
+    ←  任一列按显示精度非 0（当期 0.0% 但 LP 0.1%、或 vs LP 10bp）即返回 1（保留）
+    ←  不改占比口径与分母：隐藏行金额仍留在分母，组内显示行合计略低于 100%
 ```
 
 ### 3.2 Top4 行筛选机制
 
 每个表格视觉对象配置两条视觉级筛选器（以 Sales 表格 1 为例）：
 
-| 筛选器                        | 条件   | 作用                                                                 |
-| ----------------------------- | ------ | -------------------------------------------------------------------- |
-| Top Size Sales Category Rank  | 为 1   | 固定显示 Top1 ax_class 的行（表格 2 为 2，依次类推）                 |
-| Top Size Sales SLS Amt% Value | 不为空 | 仅显示 This Period 有销售数据的 ax_class + size category + size 组合 |
+| 筛选器                          | 条件   | 作用                                                                 |
+| ------------------------------- | ------ | -------------------------------------------------------------------- |
+| Top Size Sales Category Rank    | 为 1   | 固定显示 Top1 ax_class 的行（表格 2 为 2，依次类推）                 |
+| Top Size Sales SLS Amt% Value   | 不为空 | 仅显示 This Period 有销售数据的 ax_class + size category + size 组合 |
+| Top Size Sales Row IsVisible | 为 1 | 三列联合判定隐藏：当期 / LP 占比均显示 0.0% 且 vs LP 显示 0bp 才隐藏（阈值 0.0005 / 0.00005；当期 0.0% 但 LP 0.1%、或 vs LP 非 0bp 的行保留） |
 
-（Inventory 表格对应使用 Top Size Inventory Category Rank 与 Top Size Inventory EOH Amt% Value）
+（Inventory 表格对应使用 Top Size Inventory Category Rank、Top Size Inventory EOH Amt% Value 与 Top Size Inventory Row IsVisible）
 
 Rank 度量值在 ax_class / size category / size 任意层级行均返回所属 ax_class 的排名：表格行字段为层级展开时，ax_class 筛选在 size category 行与 size 行上依然存在，`SELECTEDVALUE(ax_class)` 逐行可取值，保证 size 行同样被正确筛选。
 
@@ -567,7 +575,7 @@ Top Size Sales SLS Amt% Display =
 // 度量值: Top Size Sales SLS Amt% Display
 // 中文名: 销售金额占比（This Period）显示
 // Display Folder: Top Size Sales Performance\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_1dp 格式化（百分比保留 1 位小数，不含正号）；BLANK 显示 "-"
 // 依赖: [Top Size Sales SLS Amt% Value]
 // ========================================
     VAR __Value = [Top Size Sales SLS Amt% Value]
@@ -575,7 +583,7 @@ Top Size Sales SLS Amt% Display =
         IF(
             ISBLANK(__Value),
             "-",
-            FORMAT(__Value, "#,##0%")
+            FORMAT(__Value, "#,##0.0%")
         )
 ```
 
@@ -587,7 +595,7 @@ Top Size Sales LP SLS Amt% Display =
 // 度量值: Top Size Sales LP SLS Amt% Display
 // 中文名: 销售金额占比（Last Period）显示
 // Display Folder: Top Size Sales Performance\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_1dp 格式化（百分比保留 1 位小数，不含正号）；BLANK 显示 "-"
 // 依赖: [Top Size Sales LP SLS Amt% Value]
 // ========================================
     VAR __Value = [Top Size Sales LP SLS Amt% Value]
@@ -595,7 +603,7 @@ Top Size Sales LP SLS Amt% Display =
         IF(
             ISBLANK(__Value),
             "-",
-            FORMAT(__Value, "#,##0%")
+            FORMAT(__Value, "#,##0.0%")
         )
 ```
 
@@ -628,7 +636,7 @@ Top Size Inventory EOH Amt% Display =
 // 度量值: Top Size Inventory EOH Amt% Display
 // 中文名: 期末库存金额占比（This Period）显示
 // Display Folder: Top Size Sales Performance\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_1dp 格式化（百分比保留 1 位小数，不含正号）；BLANK 显示 "-"
 // 依赖: [Top Size Inventory EOH Amt% Value]
 // ========================================
     VAR __Value = [Top Size Inventory EOH Amt% Value]
@@ -636,7 +644,7 @@ Top Size Inventory EOH Amt% Display =
         IF(
             ISBLANK(__Value),
             "-",
-            FORMAT(__Value, "#,##0%")
+            FORMAT(__Value, "#,##0.0%")
         )
 ```
 
@@ -648,7 +656,7 @@ Top Size Inventory LP EOH Amt% Display =
 // 度量值: Top Size Inventory LP EOH Amt% Display
 // 中文名: 期末库存金额占比（Last Period）显示
 // Display Folder: Top Size Sales Performance\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_1dp 格式化（百分比保留 1 位小数，不含正号）；BLANK 显示 "-"
 // 依赖: [Top Size Inventory LP EOH Amt% Value]
 // ========================================
     VAR __Value = [Top Size Inventory LP EOH Amt% Value]
@@ -656,7 +664,7 @@ Top Size Inventory LP EOH Amt% Display =
         IF(
             ISBLANK(__Value),
             "-",
-            FORMAT(__Value, "#,##0%")
+            FORMAT(__Value, "#,##0.0%")
         )
 ```
 
@@ -967,6 +975,91 @@ Top Size Inventory IsEmpty =
     )
 ```
 
+### 4.21 Top Size Sales Row IsVisible（三列均显示 0 时隐藏）
+
+```dax
+Top Size Sales Row IsVisible =
+// ========================================
+// 度量值: Top Size Sales Row IsVisible
+// 中文名: Sales 行可见性（三列按显示精度均为 0 时隐藏）
+// Display Folder: Top Size Sales Performance\Rank
+// 用途: 视觉级筛选辅助——「SLS Amt% / LP SLS Amt% / vs LP」三列按各自
+//       显示精度全部为 0 时返回 0（隐藏），任一列显示非 0 返回 1（保留）；
+//       用于 Sales 表格 1~4 末尾追加「IsVisible = 1」视觉级筛选器
+// 命名: v1.6 由 Top Size Sales SLS Amt% IsVisible 改名（三列联合判定，
+//       不再针对单列；判定逻辑与阈值未变）
+// 依赖: [Top Size Sales SLS Amt% Value]
+//       [Top Size Sales LP SLS Amt% Value]
+//       [Top Size Sales SLS Amt% vs LP Value]
+// 阈值: 占比列 1 位小数（#,##0.0%）→ 0.0005 = 0.05%（四舍五入后显示 0.0%）；
+//       vs LP 列整数 bp（#,##0bp）→ 0.00005 = 0.5bp（×10000 后四舍五入显示 0bp）；
+//       若占比列改为 0 位小数（#,##0%），占比阈值需改为 0.005（vs LP 阈值不变）
+// 说明: 三列联合判定（v1.5）——修正 v1.4 误隐藏：
+//       ① 当期显示 0.0% 但 LP 显示 0.1%（承载上期信息）→ 保留；
+//       ② 当期与 LP 均显示 0.0% 但 vs LP 显示非 0bp（如 10bp）→ 保留；
+//       ③ 仅三列分别显示 0.0% / 0.0% / 0bp 时才隐藏；
+//       BLANK 按 0 参与判定（对应显示 "-"）；
+//       ABS 处理：较大负占比（如退货 -5%）绝对值大，正常保留；
+//       不改占比口径与分母：被隐藏行金额仍留在分组分母中，
+//       故组内显示行占比合计会略低于 100%（差 = 被隐藏行真实占比之和）
+// ========================================
+    VAR __ThisPct = [Top Size Sales SLS Amt% Value]
+    VAR __LastPct = [Top Size Sales LP SLS Amt% Value]
+    VAR __Diff    = [Top Size Sales SLS Amt% vs LP Value]
+
+    RETURN
+        IF(
+            COALESCE(ABS(__ThisPct), 0) < 0.0005 &&
+            COALESCE(ABS(__LastPct), 0) < 0.0005 &&
+            COALESCE(ABS(__Diff), 0)    < 0.00005,
+            0,
+            1
+        )
+```
+
+### 4.22 Top Size Inventory Row IsVisible（三列均显示 0 时隐藏）
+
+```dax
+Top Size Inventory Row IsVisible =
+// ========================================
+// 度量值: Top Size Inventory Row IsVisible
+// 中文名: Inventory 行可见性（三列按显示精度均为 0 时隐藏）
+// Display Folder: Top Size Sales Performance\Rank
+// 用途: 视觉级筛选辅助——「EOH Amt% / LP EOH Amt% / vs LP」三列按各自
+//       显示精度全部为 0 时返回 0（隐藏），任一列显示非 0 返回 1（保留）；
+//       用于 Inventory 表格 1~4 末尾追加「IsVisible = 1」视觉级筛选器
+// 命名: v1.6 由 Top Size Inventory EOH Amt% IsVisible 改名（三列联合判定，
+//       不再针对单列；判定逻辑与阈值未变）
+// 依赖: [Top Size Inventory EOH Amt% Value]
+//       [Top Size Inventory LP EOH Amt% Value]
+//       [Top Size Inventory EOH Amt% vs LP Value]
+// 阈值: 占比列 1 位小数（#,##0.0%）→ 0.0005 = 0.05%（四舍五入后显示 0.0%）；
+//       vs LP 列整数 bp（#,##0bp）→ 0.00005 = 0.5bp（×10000 后四舍五入显示 0bp）；
+//       若占比列改为 0 位小数（#,##0%），占比阈值需改为 0.005（vs LP 阈值不变）
+// 说明: 三列联合判定（v1.5）——修正 v1.4 误隐藏：
+//       ① 当期显示 0.0% 但 LP 显示 0.1% → 保留；
+//       ② 当期与 LP 均显示 0.0% 但 vs LP 显示非 0bp（如 10bp）→ 保留；
+//       ③ 仅三列分别显示 0.0% / 0.0% / 0bp 时才隐藏；
+//       BLANK 按 0 参与判定（对应显示 "-"）；
+//       库存占比为时点值通常非负，ABS 写法与 Sales 侧保持一致，
+//       仅为统一处理极端负库存/调整值场景；
+//       不改占比口径与分母：被隐藏行金额仍留在分组分母中，
+//       故组内显示行占比合计会略低于 100%
+// ========================================
+    VAR __ThisPct = [Top Size Inventory EOH Amt% Value]
+    VAR __LastPct = [Top Size Inventory LP EOH Amt% Value]
+    VAR __Diff    = [Top Size Inventory EOH Amt% vs LP Value]
+
+    RETURN
+        IF(
+            COALESCE(ABS(__ThisPct), 0) < 0.0005 &&
+            COALESCE(ABS(__LastPct), 0) < 0.0005 &&
+            COALESCE(ABS(__Diff), 0)    < 0.00005,
+            0,
+            1
+        )
+```
+
 ---
 
 ## 5. 度量值清单与 Display Folder
@@ -975,11 +1068,11 @@ Top Size Inventory IsEmpty =
 | ---- | ----------------------------------------- | -------------- | ------------- | -------------------------------------------------------------------------------- |
 | 1    | Top Size Sales Category Rank              | Rank           | 整数          | Sales Top4 ax_class 排名（视觉级筛选器），金额相同按 ax_class 升序决胜             |
 | 2    | Top Size Inventory Category Rank          | Rank           | 整数          | Inventory Top4 ax_class 排名（视觉级筛选器），金额相同按 ax_class 升序决胜         |
-| 3    | Top Size Sales SLS Amt% Value             | Base Metrics   | 百分比 #,##0% | This Period 销售金额占比                                                         |
-| 4    | Top Size Sales LP SLS Amt% Value          | Base Metrics   | 百分比 #,##0% | Last Period 销售金额占比                                                         |
+| 3    | Top Size Sales SLS Amt% Value             | Base Metrics   | 百分比 #,##0.0% | This Period 销售金额占比                                                         |
+| 4    | Top Size Sales LP SLS Amt% Value          | Base Metrics   | 百分比 #,##0.0% | Last Period 销售金额占比                                                         |
 | 5    | Top Size Sales SLS Amt% vs LP Value       | Base Metrics   | 小数          | 占比差值（bp 原值）                                                              |
-| 6    | Top Size Inventory EOH Amt% Value         | Base Metrics   | 百分比 #,##0% | This Period 期末库存金额占比                                                     |
-| 7    | Top Size Inventory LP EOH Amt% Value      | Base Metrics   | 百分比 #,##0% | Last Period 期末库存金额占比                                                     |
+| 6    | Top Size Inventory EOH Amt% Value         | Base Metrics   | 百分比 #,##0.0% | This Period 期末库存金额占比                                                     |
+| 7    | Top Size Inventory LP EOH Amt% Value      | Base Metrics   | 百分比 #,##0.0% | Last Period 期末库存金额占比                                                     |
 | 8    | Top Size Inventory EOH Amt% vs LP Value   | Base Metrics   | 小数          | 占比差值（bp 原值）                                                              |
 | 9    | Top Size Sales SLS Amt% Display           | Formatting     | 文本          | SLS Amt% 格式化显示                                                              |
 | 10   | Top Size Sales LP SLS Amt% Display        | Formatting     | 文本          | LP SLS Amt% 格式化显示                                                           |
@@ -991,6 +1084,8 @@ Top Size Inventory IsEmpty =
 | 16   | Top Size Inventory EOH Amt Value          | Base Metrics   | 数值          | 当期期末库存金额具体值（时点数，排序键分组金额 / 验证用）                        |
 | 17   | Top Size Sales Sort Key                   | Rank           | 整数          | Sales 表格行排序键（分组金额降序 + sku_size_category 决胜，组内 size_rank 升序，空 rank 垫底）             |
 | 18   | Top Size Inventory Sort Key               | Rank           | 整数          | Inventory 表格行排序键（规则同 Sales）                                           |
+| 19   | Top Size Sales Row IsVisible              | Rank           | 整数（0/1）   | 视觉级筛选辅助：三列联合判定，当期 / LP 占比 < 0.0005 且 vs LP < 0.00005 才返回 0（Sales 表格 1~4） |
+| 20   | Top Size Inventory Row IsVisible          | Rank           | 整数（0/1）   | 视觉级筛选辅助：三列联合判定，当期 / LP 占比 < 0.0005 且 vs LP < 0.00005 才返回 0（Inventory 表格 1~4）|
 
 > 表格视觉对象值区域的绑定选择见 §7：占比两列绑定 Value（数值格式 + 数据条），vs LP 列绑定 Display（文本 bp 后缀）；Display 层全部输出，占比列如无需数据条可整体改绑 Display。
 
@@ -1048,13 +1143,13 @@ Top Size Inventory IsEmpty =
 │        [sku_size]                                                    │
 │    值: SLS Amt% Value / LP SLS Amt% Value /                          │
 │        SLS Amt% vs LP Display / Sales Sort Key（升序排序）           │
-│    视觉级筛选: Sales Category Rank = N 且 SLS Amt% Value 不为空       │
+│    视觉级筛选: Sales Rank = N 且 Value 不为空 且 IsVisible = 1        │
 │  Inventory 表格 1~4:                                                 │
 │    列: s02_inventory_stock_sales_detail_d[ax_class] >                 │
 │        [sku_size_category] > [sku_size]                              │
 │    值: EOH Amt% Value / LP EOH Amt% Value /                          │
 │        EOH Amt% vs LP Display / Inventory Sort Key（升序排序）       │
-│    视觉级筛选: Inventory Category Rank = N 且 EOH Amt% Value 不为空   │
+│    视觉级筛选: Inventory Rank = N 且 Value 不为空 且 IsVisible = 1    │
 │  Sales / Inventory 视图切换: 按钮 + 书签控制两组表格显示 / 隐藏        │
 └─────────────────────────────────────────────────────────────────────┘
 ```
@@ -1068,13 +1163,14 @@ Top Size Inventory IsEmpty =
 | 配置项       | 内容                                                                                                                                               |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 列字段       | s02_trade_sku_data_d[ax_class] → [sku_size_category] → [sku_size]（三列并列，行粒度为 size）                                                     |
-| 值 1         | [Top Size Sales SLS Amt% Value]（列格式 #,##0%，绑定数据条深蓝#1F4E79）                                                                            |
-| 值 2         | [Top Size Sales LP SLS Amt% Value]（列格式 #,##0%，绑定数据条中蓝#5B9BD5）                                                                         |
+| 值 1         | [Top Size Sales SLS Amt% Value]（列格式 #,##0.0%，绑定数据条深蓝#1F4E79）                                                                            |
+| 值 2         | [Top Size Sales LP SLS Amt% Value]（列格式 #,##0.0%，绑定数据条中蓝#5B9BD5）                                                                         |
 | 值 3         | [Top Size Sales SLS Amt% vs LP Display]（文本 bp 后缀，如 26bp / -80bp / 0bp）                                                                     |
 | 值 4         | [Top Size Sales Sort Key]（排序辅助列，置于最后一列并收窄列宽）                                                                                    |
 | 排序         | 点击 Sort Key 列标题按升序排序：分组按当期销售金额降序（金额相同按 sku_size_category 升序决胜），组内按 size_rank 升序（业务尺码序，size_rank 为空垫底组内最后） |
 | 视觉级筛选器 | [Top Size Sales Category Rank] 为 N（表格 1→1，表格 2→2，表格 3→3，表格 4→4）                                                                  |
 | 视觉级筛选器 | [Top Size Sales SLS Amt% Value] 不为空                                                                                                             |
+| 视觉级筛选器 | [Top Size Sales Row IsVisible] 为 1（三列联合判定：当期 / LP 占比均显示 0.0% 且 vs LP 显示 0bp 才隐藏；当期 0.0% 但 LP 0.1%、或 vs LP 非 0bp 的行保留；阈值 0.0005 / 0.00005；详见注意事项 18）          |
 | 视觉级筛选器 | 无需为 ax_class 添加空白/空字符筛选：Rank 度量值内部已排除，且该列视觉级筛选会被候选集 ALL(ax_class) 移除、对排名无效                              |
 | 显示元素     | 关闭总计；数据条最小值固定 0、最大值自动（保证不同表格间条长可比）                                                                                 |
 
@@ -1083,13 +1179,14 @@ Top Size Inventory IsEmpty =
 | 配置项       | 内容                                                                                                                         |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------- |
 | 列字段       | s02_inventory_stock_sales_detail_d[ax_class] → [sku_size_category] → [sku_size]                                            |
-| 值 1         | [Top Size Inventory EOH Amt% Value]（列格式 #,##0%，数据条深蓝#1F4E79）                                                      |
-| 值 2         | [Top Size Inventory LP EOH Amt% Value]（列格式 #,##0%，数据条中蓝#5B9BD5）                                                   |
+| 值 1         | [Top Size Inventory EOH Amt% Value]（列格式 #,##0.0%，数据条深蓝#1F4E79）                                                      |
+| 值 2         | [Top Size Inventory LP EOH Amt% Value]（列格式 #,##0.0%，数据条中蓝#5B9BD5）                                                   |
 | 值 3         | [Top Size Inventory EOH Amt% vs LP Display]（文本 bp 后缀）                                                                  |
 | 值 4         | [Top Size Inventory Sort Key]（排序辅助列，置于最后一列并收窄列宽）                                                          |
 | 排序         | 点击 Sort Key 列标题按升序排序（规则同 Sales：分组按当期期末库存金额降序，金额相同按 sku_size_category 升序决胜，组内按 size_rank 升序，空 rank 垫底组内最后） |
 | 视觉级筛选器 | [Top Size Inventory Category Rank] 为 N                                                                                      |
 | 视觉级筛选器 | [Top Size Inventory EOH Amt% Value] 不为空                                                                                   |
+| 视觉级筛选器 | [Top Size Inventory Row IsVisible] 为 1（三列联合判定：当期 / LP 占比均显示 0.0% 且 vs LP 显示 0bp 才隐藏；阈值 0.0005 / 0.00005；详见注意事项 18） |
 | 显示元素     | 关闭总计；数据条最小值固定 0、最大值自动                                                                                     |
 
 ### 7.3 数据条说明
@@ -1113,7 +1210,7 @@ Top Size Inventory IsEmpty =
 3. **快照日 REMOVEFILTERS 机制**：__EndPeriodDate 用 期末日期：end period 最后一天 = Max_This 表 TimeFrame_Max（直接单日过滤
 4. **Top4 排名的筛选范围**：Rank 度量值中 ALL(ax_class) 仅移除 ax_class 列筛选，Platform / Store Name（Sales 侧）/ Division 筛选保留，排名是当前筛选组合下的排名；空白与空字符 ax_class（数据中 NULL 与 "" 并存，空字符金额最大）在度量值内部用 LEN(TRIM()) > 0 排除，不参与排名。注意：视觉级 ax_class 筛选器会被候选集的 ALL(ax_class) 移除而无法影响排名，空白排除必须在度量值内部实现。
 5. **并列排名（v1.3 已消除）**：v1.3 使用 RANK() + ORDERBY 多键排序，金额相同时按 ax_class 字母序排名靠前，确保排名唯一（不再出现并列）。RANK() 通过 ORDERBY 中的列值自动匹配当前行，跨上下文一致，解决了 v1.2 中 RANKX 嵌套 tiebreaker 导致 rank 显示值波动的问题。
-6. **行显示范围与空值边界**：「Value 不为空」视觉级筛选器排除当期真 BLANK（该组合当期无任何记录）的行；当期有记录但金额极小的行为零值/小值（非 BLANK），占比显示 0%，保留显示并按真实值（0.00x）参与组内升序排序。当期真空但 Last Period 有值的行会被该筛选器排除——若需展示此类行（承载上期信息），应移除该筛选器，由空值垫底规则（注意事项 17）将其排在分组最后，而非依赖零值语义。
+6. **行显示范围与空值边界**：「Value 不为空」视觉级筛选器排除当期真 BLANK（该组合当期无任何记录）的行；当期有记录但金额极小的行为零值/小值（非 BLANK），占比显示 0%，保留显示并按真实值（0.00x）参与组内升序排序。**v1.4 起**：占比微小行改由 `IsVisible = 1` 视觉级筛选器隐藏（v1.5 起为三列联合判定：当期 / LP 占比与 vs LP 三列按显示精度均为 0 才隐藏，见注意事项 18）；本期空、上期有值的行仍按原逻辑被「不为空」排除。当期真空但 Last Period 有值的行会被该筛选器排除——若需展示此类行（承载上期信息），应移除该筛选器，由空值垫底规则（注意事项 17）将其排在分组最后，而非依赖零值语义。
 7. **行排序（排序键）**：表格行序由 Sort Key 度量值控制（点击该列升序排序，机制见 §3.5，v1.2 两级编码）：L1 分组按 ax_class + size category 粒度当期金额降序（金额相同时按 sku_size_category 升序决胜），L2 组内按 size_rank 升序（业务尺码序 XXS → XS → S → M、0 → 1 → 2 …——size_rank 为事实表取数新增列，v1.0「需为 sku_size 生成排序列」的待办已落地）；size_rank 为空的行垫底组内最后。
 8. **日期筛选器依赖**：SELECTEDVALUE(Slicer_Time_Frame_Min_This[TimeFrame_Min]) 等依赖日期切片器保持单选且必选；切片器未选或多选时时间边界为 BLANK，指标不可用（与看板既有日期筛选器使用方式一致）。
 9. **vs LP 边界规则**：this period 与 last period 任一期占比为 BLANK 时，差值返回 BLANK（显示 "-"），避免单侧缺失产生失真差值；差值 bp 的 ×10000 转换只在 Display 层实现，Value 层保留原始小数可复用。
@@ -1125,3 +1222,4 @@ Top Size Inventory IsEmpty =
 15. **分组并列语义（v1.2）**：组内无并列——sku_size 与 size_rank 一一对应（业务确认），组内排序键天然唯一、无需决胜层；分组金额精确相等时按 sku_size_category 升序决胜（v1.2 新增），确保分组排名唯一；若发现同一分组内多行共享同一 size_rank（非空值哨兵），说明映射表违反一一对应假设或数据异常，需核查 dim_t00_size_category_mapping。
 16. **视觉级度量筛选器污染候选迭代（已修复）**：Rank = N 视觉级筛选器落地为对 (ax_class, sku_size_category, sku_size) 的跨列组合筛选，度量值内部候选迭代（RANKX/ADDCOLUMNS 的上下文转换）与该组合筛选取交集时，**候选会在 RANKX 迭代阶段取 BLANK**，导致名次虚增（实证：XXL 行 PctRank 2→3、Sort Key 1002→1003，仅受影响行出错、其余行全对，取消筛选器后恢复正确——与注意事项 13 的 Rank 显示恒 1 同源）。修复：候选值计算用 REMOVEFILTERS(三列组合) 清除复合筛选（不能只 ALL/REMOVEFILTERS 单列，也不能 REMOVEFILTERS 整表否则连外部筛选一并丢失）+ TREATAS 重建候选组，一次计算物化为列后 FILTER 与 RANKX 共用，消除两阶段不一致。v1.1 后该机制仅保护 L1 分组候选（组内 size 候选迭代已随 L3 改 size_rank 直接取值整体移除）。注意事项 13 的 Rank 恒 1 现象不受此修复影响（Rank 仅作筛选、显示值无需准确）。
 17. **当期空值行排序与上期值口径**：① 空值垫底——size_rank 为空（尺码未命中 dim_t00_size_category_mapping）的行排序键以 999,999 哨兵值垫底组内最后（多个空 rank 行之间顺序不确定，属映射未覆盖数据，建议补映射）；② LP 分母限定可见 size 集合（2026-10-15 业务确认，替代此前“分母含被过滤行上期金额”的旧结论）——LP 类 Value 分母经 REMOVEFILTERS(sku_size) 上卷至分组层级后，按 __VisibleSizes（This Period 有金额的 size，判定与「Value 不为空」筛选器一致）限定汇总范围：当期空、上期有值行（如上期 1.8%）的上期金额不进入 LP 分母，LP 占比基数 = 显示行汇总；限定在度量值内部实现，与页面是否配置「不为空」筛选器无关——过滤与否剩余行 LP 值一致；若保留空行显示（垫底），其 LP 行基于同一分母，显示行 LP% 合计可超 100%（基数不含未显示贡献）；当期占比无需同款限定（空行当期金额为 0，全量汇总与显示行汇总数值恒等）；③ 零值与真空区分：占比 0%（有记录、金额极小）非空，不会被「不为空」筛选器排除，组内按其 size_rank 正常排序（v1.1 组内顺序与指标值无关）。
+18. **隐藏三列均显示为 0 的行（v1.5 判定升级 / v1.6 度量改名；仅视觉筛选器，不改口径）**：Sales / Inventory 8 张表格末尾各保留一条 `IsVisible = 1` 视觉级筛选器。两个辅助度量 `Top Size Sales Row IsVisible` / `Top Size Inventory Row IsVisible`（v1.6 由 `Top Size Sales SLS Amt% IsVisible` / `Top Size Inventory EOH Amt% IsVisible` 改名，判定逻辑不变）采用**三列联合判定**：仅当「当期占比 / LP 占比 / vs LP」三列按各自显示精度均为 0 时返回 0（隐藏）；任一列显示非 0 即返回 1（保留）。① **阈值**：占比列 1 位小数（`#,##0.0%`）→ `0.0005`（0.05%，四舍五入后显示 `0.0%`）；vs LP 列整数 bp（`#,##0bp`）→ `0.00005`（0.5bp，×10000 后四舍五入显示 `0bp`）；若占比列改为 0 位小数（`#,##0%`），占比阈值改为 `0.005`，vs LP 阈值不变。② **v1.4 误隐藏场景（v1.5 修正）**：当期 `0.0%` 但 LP 显示 `0.1%`（承载上期信息）→ 保留；当期与 LP 均 `0.0%` 但 vs LP 显示非 `0bp`（如 `10bp`）→ 保留；仅 `0.0% / 0.0% / 0bp` 三列同时成立才隐藏。③ **用 ABS 而非直接比较**：退货导致的较大负占比（如 `-5%`）保留，避免误伤。④ **BLANK 按 0 参与判定**（显示 `-`）：当期真空但 LP 有值的行不再被 IsVisible 单独隐藏；若同时保留「Value 不为空」筛选器，仍由该筛选器排除（语义与注意事项 6 一致），移除「不为空」后此类行会以 `- / LP% / -` 显示。⑤ **不改占比口径与分母**：分母仍为该 ax_class + size_category 的全量金额，被隐藏行金额仍留在分母中，因此组内**显示行占比合计会略低于 100%**（少掉的部分 = 被隐藏行真实占比之和）；1 位小数显示下通常仍呈现 `100.0%` 或 `99.9%`，属四舍五入巧合，非严格 100%。⑥ **测试 SQL 不变**：仍输出全部行便于对数，对数时按三列显示精度忽略「三列均显示为 0」的行。
