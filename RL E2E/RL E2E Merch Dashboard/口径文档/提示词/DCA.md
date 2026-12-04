@@ -267,3 +267,16 @@ D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Merch Da
 由于weeks_cover逻辑调整为字段直读，所以资格判定、排名、排序键需要调整。
 Weeks Cover > 均值，单个sku的weeks_cover值和上述逻辑一致，主要是均值，安装上述逻辑计算出所有SKU的weeks_cover值，再聚合除以参与计算的SKU数量，就是均值。
 按照库存降序排序不变，就是EOH，但是需要新增一条逻辑就是OPP sku中不能存在top sku中的sku值，即Top中的所有category分组下的TOP3 sku，不能在OPP中出现，注意是category分组下的TOP3 sku，不是对应的category。
+
+
+# DCA UAT  Top & OPP第二轮提示词:
+1、度量名称不变，因为我理解在页面上配置好了信息了。
+2、所有涉及到sku的地方，改为spu，对应表中的spu_id，即页面上的AXC名称，新需求，不在细化到sku，直接到spu维度就行，包括top，opp。
+3、表格排序键，现在到了SPU维度，数量之类的可能会超过1,000,000，现在应该可以使用Rank或者Rankx等函数吧，spu维度下，应该是性能满足的，不会卡。
+4、库存相关的s02_inventory_stock_sales_detail_d改为s02_inventory_stock_sales_detail_d_spu，s02_inventory_stock_sales_detail_d_spu表是聚合到了spu_id维度的，更方便聚合或者使用。
+5、度量名称下面的版本信息优化，仅保留当前功能或者说明，不用每个版本都展示出来，changelog中有每次修改的点。
+6、度量中也不需要出现v2.0 直读值域，v2.3 分组/扩展分离这类版本相关的语句，直接总结性说明当前语句就行了，不然太冗余了，除此必要的注释信息是需要的，不然我看不懂你写的。
+7、如图所示，这是我目前表格的行字段和指标信息，sku_id我会换为s02_trade_sku_data_d[spu_id]，本身的Top SKUs SPU ID度量应该不需要改动吧，我正常可以用来对比和行字段的spu_id是否一致。
+8、此外OPP中OPP SKUs Qualify度量我应该是没用的，我直接在视觉对象筛选框OPP SKUs SKU Rank度量小于等于3和大于0去过滤的TOP3，这是你之前的方案，你看是不是正确的。
+9、OPP的判断，比如售罄率(ST%) < 均值，其中均值之前是该分组下所有的SKU，现在就是所有的SPU了，记得写上必要注释，我有点看不懂你怎么比较的dax。
+综合上述信息，修改调整D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Merch Dashboard\Dimension Cross Analysis\6 Top & OPP SKUs Analysis\Top_SKUs_Analysis_Table.md和D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Merch Dashboard\Dimension Cross Analysis\6 Top & OPP SKUs Analysis\OPP_SKUs_Analysis_Table.md；并写入日志信息对应模块，不懂就问，目前整体就是改为AXC颗粒度。

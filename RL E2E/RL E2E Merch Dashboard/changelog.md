@@ -39,6 +39,39 @@
 
 ## [Dimension Cross Analysis] 模块
 
+## [2026-12-04 16:12] DAX 修改 — Top_SKUs_Analysis_Table v3.0 SKU 颗粒度改 AXC（spu_id）颗粒度
+
+- **模块**: Dimension Cross Analysis - Top & OPP SKUs Analysis（Top 部分）
+- **任务**: 新需求不再细化到 SKU，Top 表格直接到 SPU（页面列名 AXC）维度——行字段、排名、排序键、库存取数源全部切到 SPU 粒度；度量名称全部不变
+- **操作**: 修改
+- **变更内容**:
+  - 行字段：`s02_trade_sku_data_d[sku_id]` 换为 `s02_trade_sku_data_d[spu_id]`（页面列名 AXC）；度量的分组 / 排名 / 桥接键全部由 sku_id 改为 spu_id
+  - `Top SKUs SKU Rank`（名称沿用）：候选集改 `VALUES(spu_id)`，排名基准仍为 This Period `SUM(product_qty)` 降序 DENSE
+  - `Top SKUs Sort Key`：金额编码改为**名次编码** = category 名次 × 1,000,000 + 组内 SPU 名次（SPU 数量级下金额编码不再适用）；category 名次 = 各 category 本期 SLS Units 合计降序的 DENSE 名次；三种上下文保持（category 空白 → BLANK / 分组表头 → category 名次 × 1e6 / SPU 行无名次 → BLANK）
+  - 库存类度量（`Top SKUs EOH Value` / `Top SKUs Weeks Cover Value`）：取数源 `s02_inventory_stock_sales_detail_d` 改为 SPU 预聚合表 `s02_inventory_stock_sales_detail_d_spu`，桥接改 `TREATAS(VALUES(trade[spu_id]), inv_spu[spu_id])`，期末单日口径不变（SUM(stock_inv_qty) / MAX(weeks_cover)）
+  - `Top SKUs SPU ID` 度量逻辑不变（行字段即 spu_id，退化为当前行取值，用于与行字段一致性比对）
+  - 视觉级筛选器保持：framework = Foundation / Top SKUs SKU Rank 小于或等于 3 / Top SKUs Sort Key 不为空 / category 不为空 / spu_id 不为空
+  - 文档整理（名称不变）：版本头只保留当前功能说明，逐次修改点统一见 changelog；度量头注释删除逐版本描述，改为当前语句的总结性说明，必要注释保留
+- **关联文件**: Dimension Cross Analysis/6 Top & OPP SKUs Analysis/Top_SKUs_Analysis_Table.md
+- **备注**: 建模前提——`s02_inventory_stock_sales_detail_d_spu` 需建立与原 inv 表同款的外部维度关系；PBI 操作：整段替换 Top SKUs 系列度量，行字段 sku_id 换 spu_id，保留「Sort Key 不为空」筛选器
+
+## [2026-12-04 16:12] DAX 修改 — OPP_SKUs_Analysis_Table v3.0 AXC（spu_id）颗粒度 + ST% 全渠道
+
+- **模块**: Dimension Cross Analysis - Top & OPP SKUs Analysis（OPP 部分）
+- **任务**: 配合 Top 部分改 AXC 颗粒度——OPP 五条件资格判定、资格集合内 Top3 排名、Top Top3 排除集、排序键全部切到 SPU 粒度；条件 2 ST% 销售侧对齐全渠道；度量名称全部不变
+- **操作**: 修改
+- **变更内容**:
+  - 行字段：`s02_trade_sku_data_d[sku_id]` 换为 `s02_trade_sku_data_d[spu_id]`（页面列名 AXC）
+  - `OPP SKUs SKU Rank`（名称沿用）：第 0 层判定值（EOH / launch / ST% / WC）改按 spu_id 经 `TREATAS(VALUES(trade[spu_id]), inv_spu[spu_id])` 桥接；条件 3 均值改「全部 SPU weeks_cover 算术平均」（按 spu_id 物化后 AVERAGEX）；条件 4 分组均值改「同 brand + ax_class 的 EOH 合计 ÷ SPU 数」（DISTINCTCOUNT(spu_id)）；条件 5 排除集改「Top 表各 category 的 SLS Units Top3 **SPU**」；资格集合候选表 `__CandSpus` / `__InvAgg` / `__TradeAgg` / `__Qualified` 全部按 spu_id；三层惰性短路 + 单通道结构不变
+  - 条件 2 ST% 改**全渠道**：行值与均值两处销售侧分子整表 `REMOVEFILTERS('Slicer_Platform_Selection')`、`REMOVEFILTERS('Slicer_Store_Name')`，与无渠道字段的库存侧对齐
+  - 库存侧取数源 `s02_inventory_stock_sales_detail_d` 改为 SPU 预聚合表 `s02_inventory_stock_sales_detail_d_spu`（判定值与候选表同步）
+  - `OPP SKUs Qualify`（名称沿用，对数 / 调试辅助不挂视觉）：五条件同步切 SPU 粒度 + ST% 全渠道，与 Rank 判定同构
+  - `OPP SKUs Sort Key`：改**名次编码** = category 名次 × 1,000,000 + 组内 SPU 名次；category 名次 = 各 category 快照日 EOH 合计降序的 DENSE 名次（经 `TREATAS(VALUES(trade[category]), inv_spu[category])` 桥接）；三种上下文保持
+  - 度量头注释新增五条件大白话对照（判定值 vs 比较对象、举例、候选域为什么不滤 dt），删除逐版本描述
+  - 文档整理：版本头只保留当前功能说明，逐次修改点统一见 changelog
+- **关联文件**: Dimension Cross Analysis/6 Top & OPP SKUs Analysis/OPP_SKUs_Analysis_Table.md
+- **备注**: 视觉级筛选器保持「OPP SKUs SKU Rank 大于 0 且 小于或等于 3」单通道（不挂 Qualify）；PBI 操作：整段替换 OPP SKUs Qualify / SKU Rank / Sort Key 三个度量，行字段 sku_id 换 spu_id；Top 与 OPP 的 Top3 排除集口径联动，Top 再调整时 OPP 条件 5 须同步
+
 ## [2026-12-04 09:49] DAX 新建 + 测试 SQL 修改 — Label & PT Table 主视图新增 SLS Amt / EOH Amt 绝对金额指标
 
 - **模块**: Dimension Cross Analysis - Label & Product Type Inventory Structure
