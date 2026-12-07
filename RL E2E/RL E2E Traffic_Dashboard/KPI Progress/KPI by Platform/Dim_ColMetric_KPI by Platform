@@ -44,7 +44,7 @@ DATATABLE(
         { 4,  "Media Cost",                                                40,  "currency",             TRUE,     "#1A9018", "#D64550", "#E1C233", "#5f6165" },
         { 5,  "Media Cost vs LP",                                          50,  "currency",             TRUE,     "#1A9018", "#D64550", "#E1C233", "#5f6165" },
         { 6,  "YOY %",                                                     60,  "percent_1dp",        FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
-        { 7,  "± Acceleration cost MOB% vs. store SLS MOB%",               70,  "percent_1dp",          FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
+        { 7,  "± Acceleration cost MOB% vs. store SLS MOB%",               70,  "integer_bp",          FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
         { 8, "± Acceleration cost MOB% vs. store SLS MOB% vs LP",         80,  "percent_1dp",          FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
         { 9, "YOY  %",                                                    90,  "integer_bp",        FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
         { 10, "Media Contribution to New Customer Acquisition%",           100,  "percent_1dp",          FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },

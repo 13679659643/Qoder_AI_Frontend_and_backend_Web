@@ -48,7 +48,7 @@ DATATABLE(
         { 10, "Media Cost Per New Acquisition",                           100,  "currency_decimal_1dp", TRUE,     "#1A9018", "#D64550", "#E1C233", "#252423" },
         { 11, "Media Cost Per New Acquisition vs LY",                    110,  "percent_1dp",          FALSE,    "#D64550", "#1A9018", "#E1C233", "#252423" },
         { 12, "Media Cost Per New Acquisition TRA ACH%",                 120,  "percent_1dp",          FALSE,    "#1A9018", "#D64550", "#E1C233", "#252423" },
-        { 13, "± Acceleration cost MOB% vs. store SLS MOB%",             130,  "percent_1dp",          FALSE,    "#1A9018", "#D64550", "#E1C233", "#252423" },
+        { 13, "± Acceleration cost MOB% vs. store SLS MOB%",             130,  "integer_bp",          FALSE,    "#1A9018", "#D64550", "#E1C233", "#252423" },
         { 14, "± Acceleration cost MOB% vs. store SLS MOB% vs LY",      140,  "delta_bp",             FALSE,    "#1A9018", "#D64550", "#E1C233", "#252423" },
         { 15, "± Acceleration SLS MOB% vs. store SLS MOB% TRA ACH%",    150,  "percent_1dp",          FALSE,    "#1A9018", "#D64550", "#E1C233", "#252423" },
 

@@ -1593,6 +1593,8 @@ KPIs Cell Display =
 //   percent_1dp           → 百分比一位小数，不含正号：14.5%                         格式串: 0.0%
 //   delta_bp              → 增减基点整数，含正负号：+120bp / -80bp
 //                           （值×10000 转 bp 的操作在此处实现）
+//   integer_bp  → FORMAT(__Value * 10000, "#,##0") & "bp"（vs LP 占比差值 ×10000 转 bp；
+//                 负数自带负号、零值 0bp、不含正号
 // 说明:
 //   - BLANK 显示为 "-"
 //   - delta_bp 的正确写法：IF(__Value > 0, "+", "") & FORMAT(__Value * 10000, "#,##0") & "bp"
@@ -1631,6 +1633,8 @@ KPIs Cell Display =
                 // ─── 增减基点（含正负号，值×10000 转 bp）─────
                 "delta_bp",
                     IF(__Value > 0, "+", "") & FORMAT(__Value * 10000, "#,##0") & "bp",  // +120bp / -80bp
+                "integer_bp",
+                    FORMAT(__Value * 10000, "#,##0") & "bp",             // -152bp / 0bp
                 // ─── 默认 ─────────────────────────────────
                 FORMAT(__Value, "#,##0.00")
             )
