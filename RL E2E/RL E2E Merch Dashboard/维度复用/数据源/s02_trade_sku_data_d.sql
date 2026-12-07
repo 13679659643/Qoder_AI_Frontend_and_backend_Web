@@ -4,7 +4,13 @@ let
 SELECT 
     A.*,
     B_min.size_rank,
-    ROUND(A.product_qty * A.sales_price, 6) AS net_sales_amt
+    ROUND(A.product_qty * A.sales_price, 6) AS net_sales_amt,
+    CASE 
+        WHEN A.product_type rlike '^[A-Za-z]{2}[0-9]{2}$' THEN 
+            concat(substr(A.product_type, 1, 2), lpad(cast(cast(substr(A.product_type, 3, 2) as int) - 1 as string), 2, '0'))
+        ELSE 
+            A.product_type 
+    END AS product_type_prev
 FROM " & DW & ".s02_trade_sku_data_d A
 LEFT JOIN (
     SELECT 

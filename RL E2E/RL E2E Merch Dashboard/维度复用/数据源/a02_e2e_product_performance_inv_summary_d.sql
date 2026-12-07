@@ -2,7 +2,13 @@ let
     源 = Odbc.Query(DBConnection, 
     "
 select 
-*
+*,
+    CASE 
+        WHEN product_type rlike '^[A-Za-z]{2}[0-9]{2}$' THEN 
+            concat(substr(product_type, 1, 2), lpad(cast(cast(substr(product_type, 3, 2) as int) - 1 as string), 2, '0'))
+        ELSE 
+            product_type 
+    END AS product_type_prev
 FROM " & ADS & ".a02_e2e_product_performance_inv_summary_d
 ;"),
     更改的类型 = Table.TransformColumnTypes(源,{{"data_date", type date}})
