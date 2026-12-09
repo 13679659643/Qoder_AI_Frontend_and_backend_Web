@@ -1107,15 +1107,15 @@ createOrReplace
 			displayFolder: 页面导航
 			lineageTag: 685b4be6-e77b-4ffb-adcd-c72fd9c23751
 
-		measure 页面导航按钮3 = "Category Growth"
+		measure 页面导航按钮3 = "SKU Sales Tracking"
 			displayFolder: 页面导航
 			lineageTag: ab95197a-3d10-49bd-88d2-9ec8a9c54795
 
-		measure 页面导航按钮1 = "Overview"
+		measure 页面导航按钮1 = "Merchandise Performance Overview"
 			displayFolder: 页面导航
 			lineageTag: bd2d9170-dfe4-41eb-86a1-2f1abb7bd2ee
 
-		measure 页面导航按钮2 = "Media Mix"
+		measure 页面导航按钮2 = "Dimension Cross Analysis"
 			displayFolder: 页面导航
 			lineageTag: 0044b225-4fe5-4937-a9fe-bf4ec94f1ae9
 
@@ -2442,6 +2442,16 @@ createOrReplace
 				```
 			displayFolder: 开发复用\字符相关
 			lineageTag: 1c648c57-ef95-42a9-98cc-be7e43d1f8cd
+
+		measure 切片器标题_#252423: =
+				
+				"#252423"
+			displayFolder: 开发复用\颜色格式
+			lineageTag: f6a56f13-993e-4dc9-af73-6f9921078da0
+
+		measure 页面导航填充颜色_禁用 = "#DADEE3"
+			displayFolder: 页面导航
+			lineageTag: d50f5670-d13c-4ba9-be3a-4e1cc9f3cf57
 
 		column Column
 			isHidden
