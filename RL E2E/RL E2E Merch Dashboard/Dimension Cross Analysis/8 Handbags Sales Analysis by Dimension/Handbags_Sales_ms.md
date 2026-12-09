@@ -1,12 +1,12 @@
 # Handbags Sales_ms 解决方案
 
-> **版本**: v1.1（ST% 改为全渠道口径：`Handbags Sales ST% Value` 分子整表 `REMOVEFILTERS('Slicer_Platform_Selection')` / `REMOVEFILTERS('Slicer_Store_Name')` 切断全局渠道切片器经 1:N 关系的传导，同时不施加 Button_Store_Name 过滤，与无渠道字段的库存侧分母对齐，度量名称不变，详见 §3 / §4.15 / 注意事项 5。v1.0 为首版）
+> **版本**: v1.2（vs LP 基线的商品维度改为上年同季：`Handbags Sales LP SLS Amt% Value` 与 `Handbags Sales LP EOH Unit Value` 两处基线聚合解除全局 Slicer_Product_Type 与事实表 product_type 列两层筛选，改按事实表 product_type_prev 过滤；字段参数行直接取自 fact 列，Season 模式按当前行值取上年同季、其余模式按切片器选中值，占比分母统一用切片器外部选中值；度量名称不变，详见 §3.5 / §4.5 / §4.12 / 注意事项 14）。v1.1（ST% 改为全渠道口径：`Handbags Sales ST% Value` 分子整表 `REMOVEFILTERS('Slicer_Platform_Selection')` / `REMOVEFILTERS('Slicer_Store_Name')` 切断全局渠道切片器经 1:N 关系的传导，同时不施加 Button_Store_Name 过滤，与无渠道字段的库存侧分母对齐，度量名称不变，详见 §3 / §4.15 / 注意事项 5。v1.0 为首版）
 > **模块**: RL E2E Merch Dashboard - Dimension Cross Analysis Tab - Handbags Sales Analysis by Dimension
 > **关联口径**: 口径文档/口径Markdown格式/Dimension Cross Analysis.md - 子模块十一（§48~§52）
 > **数据底表（销售类）**: s02_trade_sku_data_d
 > **数据底表（库存类）**: s02_inventory_stock_sales_detail_d
-> **关联维度**: Slicer_Time_Frame_Min_This / Max_This / Min_Last / Max_Last（时间，断开维度）；Field_Parameter_Store_Name（字段参数，行维度来源）；Button_Store_Name（渠道按钮，断开维度）；Slicer_Platform_Selection / Slicer_Store_Name（全局渠道切片器，与 trade 表一对多关系）；Slicer_AX_Class（Handbags 前置筛选）；Slicer_Currency_Selection（币种，断开维度）
-> **筛选影响范围**: dt（断开维度，DAX 显式筛选）+ shop_name（Button_Store_Name 单选，DAX 显式施加）+ 全局渠道切片器 Slicer_Platform_Selection / Slicer_Store_Name（经 1:N 关系传导到 trade 表）；**ST% 例外：销售侧全渠道，整表 REMOVEFILTERS 两张渠道维度表且不施加 Button_Store_Name 过滤（v1.1）** + ax_class = "Handbags"（页面视觉对象筛选器，Slicer_AX_Class 经关系传导）+ 其余与两表已建关系的商品维度切片器
+> **关联维度**: Slicer_Time_Frame_Min_This / Max_This / Min_Last / Max_Last（时间，断开维度）；Field_Parameter_Store_Name（字段参数，行维度来源，字段值直接取自 s02_trade_sku_data_d）；Button_Store_Name（渠道按钮，断开维度）；Slicer_Platform_Selection / Slicer_Store_Name（全局渠道切片器，与 trade 表一对多关系）；Slicer_AX_Class（Handbags 前置筛选）；Slicer_Product_Type（全局多选商品维度切片器，与含 product_type 的事实表一对多关系；vs LP 基线经 product_type_prev 上年同季映射）；Slicer_Currency_Selection（币种，断开维度）
+> **筛选影响范围**: dt（断开维度，DAX 显式筛选）+ shop_name（Button_Store_Name 单选，DAX 显式施加）+ 全局渠道切片器 Slicer_Platform_Selection / Slicer_Store_Name（经 1:N 关系传导到 trade 表）；**ST% 例外：销售侧全渠道，整表 REMOVEFILTERS 两张渠道维度表且不施加 Button_Store_Name 过滤（v1.1）** + ax_class = "Handbags"（页面视觉对象筛选器，Slicer_AX_Class 经关系传导）+ Slicer_Product_Type 全局选中值（经关系传导到 trade / inv 的 product_type）+ 其余与两表已建关系的商品维度切片器；**vs LP 基线例外：上述 product_type 筛选在 Last Period 聚合内被替换为 product_type_prev 上年同季（两层移除，见 §3.5）**
 
 ---
 
@@ -46,9 +46,9 @@
 | 口径                              | 时间范围                                                                                                                                     | 适用指标                                         |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
 | This Period（区间类）             | dt ∈ [Slicer_Time_Frame_Min_This[TimeFrame_Min], Slicer_Time_Frame_Max_This[TimeFrame_Max]]                                                 | SLS Amt、SLS Unit、SLS Amt% 分子分母、ST% 销售侧（全渠道，v1.1） |
-| Last Period（vs LP 基线，区间类） | dt ∈ [Slicer_Time_Frame_Min_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]]                                                 | LP SLS Amt%（vs LP 的 last 侧）                  |
+| Last Period（vs LP 基线，区间类） | dt ∈ [Slicer_Time_Frame_Min_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]]（商品维度为 product_type_prev 上年同季：Season 行按当前行值、其余行按切片器选中值）                                                 | LP SLS Amt%（vs LP 的 last 侧）                  |
 | End Period This（期末时点类）     | end period 最后一天 = Slicer_Time_Frame_Max_This[TimeFrame_Max]（直接单日过滤）    | EOH Unit、ST% 库存侧                             |
-| End Period LP（期末时点类）       | end period LP 最后一天 = Slicer_Time_Frame_Max_Last[TimeFrame_Max]（直接单日过滤） | LP EOH Unit（vs LP 的 last 侧）                  |
+| End Period LP（期末时点类）       | end period LP 最后一天 = Slicer_Time_Frame_Max_Last[TimeFrame_Max]（直接单日过滤；商品维度为 product_type_prev 上年同季） | LP EOH Unit（vs LP 的 last 侧）                  |
 
 说明：
 
@@ -67,6 +67,7 @@
 - 分母对 trade 表五个动态维度列（spu_model / ax_sub_class / product_type / ax_class / sku_size）整体施加 `ALLSELECTED`：移除行区域分组筛选（单选移除单列、多选移除多列），恢复外部查询筛选状态——**Handbags 前置筛选（Slicer_AX_Class 经模型关系传导）与全部外部切片器筛选保留**
 - Handbags 前置筛选经 Slicer_AX_Class 与 s02_trade_sku_data_d 的一对多关系传导（筛选器位于 Slicer_AX_Class 表列，不在 trade[ax_class] 列上），ALLSELECTED(trade 五列) 不触及该筛选器，分母恒为 Handbags 范围；Category 模式下分母 = Handbags total（行值唯一 → 该行占比 100%，为口径正确语义）
 - 不使用 REMOVEFILTERS(五列)——其会移除列上全部筛选器（含外部显式筛选），在 Handbags 前置筛选被直接配置于 trade[ax_class] 列（而非经 Slicer_AX_Class 关系传导）的场景下会误删，ALLSELECTED 恢复外部筛选状态无此风险
+- **LP 侧差异（v1.2）**：LP 基线把 product_type 的选择替换为 product_type_prev 上年同季，分母不能沿用 ALLSELECTED(trade[product_type])（会与 prev 过滤器对同一列产生语义冲突）。写法改为 ALLSELECTED(四个非 product_type 动态维度列) + REMOVEFILTERS('s02_trade_sku_data_d'[product_type])，再追加外部选中值的 prev 过滤器——分母 = Last Period 中 prev 落在切片器选中值内的全量；Season 行分子按行值取 prev（行 FA26 → 去年 FA25），各行占比之和仍为 100%（见 §3.5）
 
 ### 1.6 渠道上下文机制
 
@@ -104,10 +105,16 @@ Value（口径计算）
       施加（非 TTL = 列值等于实际值；TTL = IN 六个实际值）
       例外：ST% 销售侧全渠道（v1.1，不施加该过滤 + 整表 REMOVEFILTERS
       两张渠道维度表，切断全局渠道切片器经关系的传导）
-←  SLS Amt% 分母：ALLSELECTED(trade 五个动态维度列)（移除行区域分组，
-      保留 Handbags 前置筛选与外部切片器；单选 / 多选统一）
+←  vs LP 基线商品维度：Last Period 聚合内移除 Slicer_Product_Type 与
+      trade[product_type] 列两层筛选，改按 product_type_prev 过滤
+      （Season 行取当前行季度的上年同季；其余行取切片器选中值的上年同季）
+←  SLS Amt% 分母：This 侧 ALLSELECTED(trade 五个动态维度列)；LP 侧
+      ALLSELECTED(trade 四个非 product_type 动态维度列) + REMOVEFILTERS(trade[product_type])，
+      product_type 由 prev 过滤器接管（移除行区域分组，保留 Handbags 前置筛选与外部切片器）
 ←  inv 侧聚合：SUMX + FILTER 行上字段谓词匹配（ISINSCOPE 判定行上字段，
       行上字段精确匹配当前行值，非行字段放行）+ inv[ax_class] = "Handbags"
+      LP 变体：CALCULATETABLE 内 REMOVEFILTERS('Slicer_Product_Type')，
+      Season 谓词改用 product_type_prev（对齐行值的上年同季）
 ←  金额类 Value 层完成币种汇率换算（原始 CNY ÷ Currency_ExchangeRate）
 ←  LP 中间度量值（LP SLS Amt% / LP EOH Unit）供 vs LP 派生引用
 ↓
@@ -130,7 +137,7 @@ IsEmpty（行可见性）
 - **不依赖参数表的天然路由**：行区域字段参数列（Field_Parameter_Store_Name[Field_Parameter_Store_Name]）由引擎展开为所选字段的实际值，行筛选直接落在 s02_trade_sku_data_d 对应列上（单选 = 单列筛选，多选 = 多列筛选交集）——trade 侧分子聚合自动限定当前行值，无需读参数字段名
 - **行上字段判定**：`ISINSCOPE(trade 表五个动态维度列)` 逐列判定——处于行上的字段返回 TRUE（参与 inv 侧桥接匹配），非行字段返回 FALSE（放行）；判定基于 trade 表列本身，不读参数表，多选时多个字段同时为 TRUE，天然支持任意组合
 - **当前行值读取**：`VALUES(trade[字段])` 在矩阵行上下文求值——行上字段返回当前行值（单值），非行字段返回当前筛选上下文可见值域（谓词短路，不参与匹配）
-- **两类机制的去分支化**：① SLS Amt% 分母——ALLSELECTED(trade 五列) 整体移除行区域分组，与当前选中哪几个字段无关；② inv 侧聚合——SUMX + FILTER 五谓词（行上字段启用、非行字段短路放行），任意字段组合同一套逻辑
+- **两类机制的去分支化**：① SLS Amt% 分母——This 侧 ALLSELECTED(trade 五列) 整体移除行区域分组；LP 侧 ALLSELECTED(四个非 product_type 列) + REMOVEFILTERS(trade[product_type])，product_type 由 prev 过滤器接管（见 §3.5）；② inv 侧聚合——SUMX + FILTER 五谓词（行上字段启用、非行字段短路放行；LP 侧 Season 谓词改用 product_type_prev），任意字段组合同一套逻辑
 - **总计行自洽**：开启总计行时 ISINSCOPE 全 FALSE，分子聚合为全 Handbags 合计、占比分母同范围（100%）、inv 侧五谓词全放行（Handbags 全量库存），行值域与总计对齐
 
 ### 3.3 inv 侧行上字段谓词桥接
@@ -145,12 +152,41 @@ IsEmpty（行可见性）
 - 与 inv 表已建关系的外部商品维度切片器（Division 等）经 CALCULATETABLE 自动传导，不在桥接谓词内重复处理
 - 期末日期 = end period 最后一天直接读断开日期表（This = Max_This[TimeFrame_Max] / LP = Max_Last[TimeFrame_Max]，直接单日过滤），读值不随行上下文 / 切片器漂移
 - 总计行（ISINSCOPE 全 FALSE）五谓词全放行 → Handbags 全量库存，行值域与总计自洽
+- **LP 变体（v1.2）**：product_type 谓词改为 `product_type_prev` 过滤——`IF(__InSeason, prev IN __RowSeason, prev IN __SelectedPTSlicer)`（Season 行取当前行季度的上一季，其余模式 / 小计 / 总计取切片器选中值），`CALCULATETABLE` 内追加 `REMOVEFILTERS('Slicer_Product_Type')`，其余四谓词不变（见 §3.5）
 
 ### 3.4 度量值命名与组织
 
 - 命名规则：模块前缀 `Handbags Sales` + 指标名 + 层次后缀（Value / Display）；LP 中间度量值在指标名前加 `LP`；行可见性为 `Handbags Sales IsEmpty`
 - Display Folder：`Handbags Sales by Dimension\Base Metrics`、`Handbags Sales by Dimension\Formatting`、`Handbags Sales by Dimension\IsEmpty`
 - 度量值统一存放于 `_Measures` 隐藏表
+
+### 3.5 vs LP 基线的 product_type 上年同季映射（两层移除）
+
+本模块与其余模块的关键差异：矩阵行来自字段参数，字段值**直接取自 `s02_trade_sku_data_d` 列**，不是 Slicer_ 维度表字段。因此 row 上的 Season 维度会产生一个落在事实表列上的行筛选，它与 Slicer_Product_Type 经 1:N 关系传导的筛选是**两个独立来源**：
+
+| 筛选来源 | 作用位置 | 是否被 `REMOVEFILTERS('Slicer_Product_Type')` 移除 |
+| --- | --- | --- |
+| 全局切片器 Slicer_Product_Type | 经关系传导到 trade / inv 的 product_type 列 | 是 |
+| 字段参数行（Season 模式） | 直接是 `s02_trade_sku_data_d[product_type]` 列上的行筛选 | **否** |
+
+若只移除切片器、保留行筛选：行 FA26 的 LP 聚合会同时要求 `product_type = FA26` 且 `product_type_prev = FA26`，结果为空（去年是 FA25）。因此 Last Period 聚合必须**两层都移除**，再按 prev 过滤：
+
+1. `REMOVEFILTERS('Slicer_Product_Type')`：解除全局多选切片器。
+2. `REMOVEFILTERS('s02_trade_sku_data_d'[product_type])`：解除事实表列上的行筛选（Season 模式必需；其余模式无行筛选，移除后仅剩无 product_type 筛选的状态）。
+3. 追加 `FILTER(ALL(trade[product_type_prev]), trade[product_type_prev] IN 选中值)`。
+
+**选中值的取法（行级 vs 外部选中值）**：
+
+- 分子（LP 金额）：`VAR __InSeason = ISINSCOPE(trade[product_type])`；`__RowSeason = VALUES(trade[product_type])`；`__SelectedPTSlicer = VALUES('Slicer_Product_Type'[product_type])`（在移除筛选之前捕获）。prev 过滤器内写 `IF(__InSeason, prev IN __RowSeason, prev IN __SelectedPTSlicer)`——Season 行按当前行季度取上年同季（行 FA26 → 去年 FA25），其余模式 / 小计 / 总计按切片器选中值。
+- 分母（LP 占比）：必须用**切片器外部选中值**（`__SelectedPTSlicer`）构造 prev 过滤器，不能用行值；否则 Season 行占比恒 100%。分母同时用 `ALLSELECTED(trade 四个非 product_type 动态维度列)` 移除行区域分组，product_type 列用 `REMOVEFILTERS(trade[product_type])` 单独接管——避免 ALLSELECTED(product_type) 与 REMOVEFILTERS 切片器对「外部筛选是否恢复」产生歧义。
+
+**库存侧**：Slicer_Product_Type 同样经关系传导到 `s02_inventory_stock_sales_detail_d`，LP 快照聚合的 `CALCULATETABLE` 内需 `REMOVEFILTERS('Slicer_Product_Type')`；Season 谓词由 `product_type IN 行值` 改为 `IF(__InSeason, product_type_prev IN 行值, product_type_prev IN 切片器选中值)`（行 FA26 取去年 FA25 的库存）。This 侧 EOH 不变。
+
+**边界与约束**：
+
+- 只移除事实表的 `product_type` 列，**禁止** `REMOVEFILTERS('s02_trade_sku_data_d')` 整表移除（会清掉 Handbags / 行维度 / 渠道经关系传播的筛选）。
+- 若页面存在直接配置在 `trade[product_type]` 列上的外部筛选（而非 Slicer_Product_Type），会被一并移除；本页面的商品维度筛选均来自 Slicer_ 维度表，不受影响。
+- 切片器未选 / 全选时，prev 落在切片器表值域之外的行（product_type 为空、最新一季的下一季名）不计入 LP，与既有待业务确认事项 §3 口径一致。
 
 ---
 
@@ -337,8 +373,14 @@ Handbags Sales LP SLS Amt% Value =
 // 用途: Last Period 销售金额占比，供 SLS Amt% vs LP 派生引用，不直接进视觉对象
 // 依赖: Slicer_Time_Frame_Min_Last[TimeFrame_Min] / Slicer_Time_Frame_Max_Last[TimeFrame_Max]
 //       Button_Store_Name[ActualValue]
-// 口径: 与 SLS Amt% 同构（渠道上下文、分母 ALLSELECTED 五个动态维度列整体移除
-//       行分组），仅时间范围替换为 Last Period 日期切片器（对比期由切片器选择决定）
+// 口径: 与 SLS Amt% 同构（渠道上下文、分母移除行区域分组），仅时间范围替换为
+//       Last Period 日期切片器；LP 基线商品维度 = product_type 上年同季
+// 映射: 行来自字段参数、字段值直接取自 trade 列，Last Period 聚合需两层移除——
+//       REMOVEFILTERS('Slicer_Product_Type')（全局切片器经关系传导）+
+//       REMOVEFILTERS(trade[product_type])（Season 行直接落在事实表列上的行筛选），
+//       再按 product_type_prev IN 选中值过滤；只移除 product_type 列，禁止整表移除事实表
+// 选中值: Season 行按当前行季度的上年同季（行 FA26 → 去年 FA25）；
+//       其余模式 / 小计 / 总计按切片器选中值；占比分母统一用切片器外部选中值
 // ========================================
 
 // ── Last Period 时间区间（vs LP 基线）──
@@ -357,17 +399,40 @@ VAR __StoreFilter =
             's02_trade_sku_data_d'[shop_name] = __Store)
     )
 
-// ── 分子：当前行维度值 Last Period 净销售金额 ──
+// ── product_type 上年同季：必须在移除筛选【之前】捕获选中值 ──
+VAR __SelectedPTSlicer = VALUES('Slicer_Product_Type'[product_type])
+VAR __InSeason = ISINSCOPE('s02_trade_sku_data_d'[product_type])
+VAR __RowSeason = VALUES('s02_trade_sku_data_d'[product_type])
+VAR __PrevFilterTradeRow =
+    FILTER(
+        ALL('s02_trade_sku_data_d'[product_type_prev]),
+        IF(
+            __InSeason,
+            's02_trade_sku_data_d'[product_type_prev] IN __RowSeason,
+            's02_trade_sku_data_d'[product_type_prev] IN __SelectedPTSlicer
+        )
+    )
+VAR __PrevFilterTradeTotal =
+    FILTER(
+        ALL('s02_trade_sku_data_d'[product_type_prev]),
+        's02_trade_sku_data_d'[product_type_prev] IN __SelectedPTSlicer
+    )
+
+// ── 分子：当前行维度值 Last Period 净销售金额（行级 prev）──
 VAR __Numerator =
     CALCULATE(
         SUM('s02_trade_sku_data_d'[net_sales_amt]),
         __StoreFilter,
+        REMOVEFILTERS('Slicer_Product_Type'),
+        REMOVEFILTERS('s02_trade_sku_data_d'[product_type]),
+        __PrevFilterTradeRow,
         's02_trade_sku_data_d'[dt] >= __PeriodMin_LP,
         's02_trade_sku_data_d'[dt] <= __PeriodMax_LP
     )
 
-// ── 分母：Handbags 范围内全量 Last Period 净销售金额 ──
-// ALLSELECTED 五列整体移除行区域分组（单选 / 多选统一），保留外部筛选
+// ── 分母：Handbags 范围内全量 Last Period 净销售金额（外部选中值的 prev）──
+// ALLSELECTED 移除四个非 product_type 动态维度的行分组；product_type 由
+// REMOVEFILTERS + prev 过滤器接管，避免与切片器外部筛选恢复语义冲突
 VAR __Denominator =
     CALCULATE(
         SUM('s02_trade_sku_data_d'[net_sales_amt]),
@@ -375,10 +440,12 @@ VAR __Denominator =
         ALLSELECTED(
             's02_trade_sku_data_d'[spu_model],
             's02_trade_sku_data_d'[ax_sub_class],
-            's02_trade_sku_data_d'[product_type],
             's02_trade_sku_data_d'[ax_class],
             's02_trade_sku_data_d'[sku_size]
         ),
+        REMOVEFILTERS('Slicer_Product_Type'),
+        REMOVEFILTERS('s02_trade_sku_data_d'[product_type]),
+        __PrevFilterTradeTotal,
         's02_trade_sku_data_d'[dt] >= __PeriodMin_LP,
         's02_trade_sku_data_d'[dt] <= __PeriodMax_LP
     )
@@ -590,37 +657,51 @@ Handbags Sales LP EOH Unit Value =
 // 依赖: Slicer_Time_Frame_Max_Last[TimeFrame_Max]（end period LP 最后一天，直接单日过滤）
 // 口径: 与 EOH Unit 同构（行上字段谓词桥接 + Handbags 限定），期末时点替换为
 //       end period LP 最后一天（Max_Last 表 TimeFrame_Max，直接单日过滤）
+// 映射: LP 基线商品维度 = product_type 上年同季——CALCULATETABLE 内
+//       REMOVEFILTERS('Slicer_Product_Type') 解除全局切片器经关系向 inv 的传导；
+//       Season 谓词由 product_type 改为 product_type_prev IN 选中值
+//       （Season 行取当前行季度、其余模式 / 小计 / 总计取切片器选中值）
 // ========================================
 
 // ── Last period筛选 期末日期（LP）：end period LP 最后一天 = Max_Last 表 TimeFrame_Max（直接单日过滤）──
 VAR __EndPeriodDate_LP = SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Max])
 
+// ── product_type 上年同季：必须在移除筛选【之前】捕获选中值 ──
+VAR __SelectedPTSlicer = VALUES('Slicer_Product_Type'[product_type])
+VAR __InSeason = ISINSCOPE('s02_trade_sku_data_d'[product_type])
+VAR __RowSeason = VALUES('s02_trade_sku_data_d'[product_type])
+
 // ── 行上字段判定（不依赖参数表；多选时多字段同时为 TRUE）──
 VAR __InSpuModel = ISINSCOPE('s02_trade_sku_data_d'[spu_model])
 VAR __InAxSubClass = ISINSCOPE('s02_trade_sku_data_d'[ax_sub_class])
-VAR __InSeason = ISINSCOPE('s02_trade_sku_data_d'[product_type])
 VAR __InCategory = ISINSCOPE('s02_trade_sku_data_d'[ax_class])
 VAR __InSkuSize = ISINSCOPE('s02_trade_sku_data_d'[sku_size])
 
 // ── 当前行维度值（行上字段 = 当前行值单值；非行字段 = 可见值域，谓词短路不启用）──
 VAR __RowSpuModel = VALUES('s02_trade_sku_data_d'[spu_model])
 VAR __RowAxSubClass = VALUES('s02_trade_sku_data_d'[ax_sub_class])
-VAR __RowSeason = VALUES('s02_trade_sku_data_d'[product_type])
 VAR __RowCategory = VALUES('s02_trade_sku_data_d'[ax_class])
 VAR __RowSkuSize = VALUES('s02_trade_sku_data_d'[sku_size])
 
-// ── 当前行维度值 LP 期末库存数量（快照日单日 + Handbags 限定 + 行上字段谓词）──
+// ── 当前行维度值 LP 期末库存数量（快照日单日 + Handbags 限定 + 行上字段谓词 + prev）──
 RETURN
     SUMX(
         FILTER(
             CALCULATETABLE(
                 's02_inventory_stock_sales_detail_d',
                 's02_inventory_stock_sales_detail_d'[ax_class] = "Handbags",
-                's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate_LP
+                's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate_LP,
+                REMOVEFILTERS('Slicer_Product_Type')
             ),
             ((NOT __InSpuModel) || ('s02_inventory_stock_sales_detail_d'[spu_model] IN __RowSpuModel)) &&
             ((NOT __InAxSubClass) || ('s02_inventory_stock_sales_detail_d'[ax_sub_class] IN __RowAxSubClass)) &&
-            ((NOT __InSeason) || ('s02_inventory_stock_sales_detail_d'[product_type] IN __RowSeason)) &&
+            (
+                IF(
+                    __InSeason,
+                    's02_inventory_stock_sales_detail_d'[product_type_prev] IN __RowSeason,
+                    's02_inventory_stock_sales_detail_d'[product_type_prev] IN __SelectedPTSlicer
+                )
+            ) &&
             ((NOT __InCategory) || ('s02_inventory_stock_sales_detail_d'[ax_class] IN __RowCategory)) &&
             ((NOT __InSkuSize) || ('s02_inventory_stock_sales_detail_d'[sku_size] IN __RowSkuSize))
         ),
@@ -885,6 +966,7 @@ Field_Parameter_Store_Name = {
 | Button_Store_Name           | 按钮切片器     | **单选**；字段 = Button_Store_Name[ActualValue]（或 Label 显示 + ActualValue 取值），默认 TTL                                                                                                                                           |
 | Slicer_Time_Frame           | 主时间筛选器   | 驱动 Min_This / Max_This / Min_Last / Max_Last 断开维度表，经 SELECTEDVALUE 读入度量值                                                                                                                                                        |
 | Slicer_AX_Class（前置筛选） | 视觉对象筛选器 | Slicer_AX_Class[ax_class] = "Handbags"，配置于本矩阵（或页面级），经模型关系限定 trade 侧                                                                                                                                                     |
+| Slicer_Product_Type         | 多选切片器     | 字段 = Slicer_Product_Type[product_type]，经 1:N 关系传导到 trade / inv 的 product_type；This 侧正常生效，vs LP 基线在度量值内两层移除后改按 product_type_prev 取上年同季（见 §3.5）                                                              |
 | Slicer_Currency_Selection   | 断开维度       | SLS Amt 的汇率与符号来源；占比 / 数量 / 比率类不受影响                                                                                                                                                                                        |
 
 ---
@@ -904,15 +986,16 @@ Field_Parameter_Store_Name = {
 
 | 指标                      | 测试 SQL 还原                                                                                                                                                                                            |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SLS Amt / SLS Unit        | trade 侧按当前维度字段 GROUP BY 聚合（net_sales_amt = ROUND(product_qty × sales_price, 6) 行级还原，product_qty 直接聚合）；WHERE 含 dt 区间 + shop_name（渠道值或 TTL 六值 IN）+ ax_class = 'Handbags' |
-| SLS Amt%                  | 分子同上；分母 = SUM() OVER ()（Handbags + 渠道筛选下的全量合计，对应 ALLSELECTED 五个动态维度列整体移除行分组，与分组粒度 / 字段参数选择无关）                                                        |
-| SLS Amt% vs LP            | 时间条件替换为 Last Period 重跑占比，差值为原始小数（×10000 转 bp 在 Display 层，-0.0152 → PBI 显示 -152bp）                                                                                          |
-| EOH Unit / EOH Unit vs LP | inv 侧按同名字段 GROUP BY，WHERE 含 dt = 快照日（This / LP 各自取值）+ ax_class = 'Handbags'；**不附加渠道条件**（inv 表无渠道字段）                                                               |
-| ST%                       | 销售侧与库存侧均全渠道（v1.1：销售侧独立 st_agg，不带渠道条件；库存侧 inv 无渠道字段），按当前维度字段各自聚合后相除；分母加法任一侧 NULL 按 0 处理（对齐 DAX 算术 BLANK 当 0） |
+| SLS Amt / SLS Unit        | trade 侧按当前维度字段 GROUP BY 聚合（net_sales_amt = ROUND(product_qty × sales_price, 6) 行级还原，product_qty 直接聚合）；WHERE 含 dt 区间 + shop_name（渠道值或 TTL 六值 IN）+ ax_class = 'Handbags' + product_type IN 切片器选中值 |
+| SLS Amt%                  | 分子同上；分母 = 当前期 CTE 的窗口 SUM() OVER ()（Handbags + 渠道 + 切片器选中值下的全量合计，对应 ALLSELECTED 四个非 product_type 动态维度列整体移除行分组，与分组粒度 / 字段参数选择无关）                                                        |
+| SLS Amt% vs LP            | This / LP 分属不同 CTE：LP 基线 WHERE 用 product_type_prev IN 同一组选中值（仅作条件、不进分组）；五维明细段按 product_type_prev AS product_type 分组，以「行 = prev」关联（行 FA26 取去年 FA25）；LP 占比分母取 LP 全量合计 CTE（prev 选中值），不用窗口 SUM，避免行值域外的季度影响分母；差值为原始小数（×10000 转 bp 在 Display 层，-0.0152 → PBI 显示 -152bp） |
+| EOH Unit / EOH Unit vs LP | inv 侧按同名字段 GROUP BY；This 侧 WHERE 含 dt = 快照日 + ax_class = 'Handbags' + product_type IN 选中值；LP 侧 WHERE 用 product_type_prev IN 同一组选中值（五维明细段按 prev AS product_type 分组后关联）；**两侧均不附加渠道条件**（inv 表无渠道字段）                               |
+| ST%                       | 销售侧与库存侧均全渠道（v1.1：销售侧独立 st_agg，不带渠道条件；库存侧 inv 无渠道字段），按当前维度字段各自聚合后相除；两侧商品维度按 product_type IN 切片器选中值，分母加法任一侧 NULL 按 0 处理（对齐 DAX 算术 BLANK 当 0） |
 
-- 行值域 = trade WHERE ax_class = 'Handbags' 的分组列 DISTINCT（全期，不受时间 / 渠道限制——dt 与渠道均在度量值 CALCULATE 内显式施加，不参与行值域生成）；inv 侧纯库存组合（trade 无记录）不在行值域，页面无对应行，SQL 经值域 LEFT JOIN 天然排除；若模型加载层含其他过滤需同步附加
+- 行值域 = trade WHERE ax_class = 'Handbags' 的分组列 DISTINCT（全期，不受时间 / 渠道限制——dt 与渠道均在度量值 CALCULATE 内显式施加，不参与行值域生成）；inv 侧纯库存组合（trade 无记录）不在行值域，页面无对应行，SQL 经值域 LEFT JOIN 天然排除；若模型加载层含其他过滤需同步附加。SQL 行值域未按切片器收窄，选中外的季度 / 组合在页面被切片器与 IsEmpty 隐藏，对数时忽略
+- 商品维度映射：This 侧 CTE 加 `product_type IN ('FA26', 'FA25', 'BSR', 'PF26')`（对齐切片器选中值）；LP 侧 CTE 改用 `product_type_prev IN` 同一组值，两组条件分别位于不同 CTE、不可合并。五维明细段的 LP CTE 以 `product_type_prev AS product_type` 分组，其余维度同名分组，按五维关联到行；LP 占比分母另用无分组的 `trade_total_lp`（prev 选中值全量）
 - 维度列含 NULL 归为一组（对应 PBI 行显示 (Blank)）；值域与聚合 JOIN 使用 NULL 安全等于 <=> 保证 NULL 组合正确关联
-- 参数区（测试文件头注释）：渠道 TTL（六值 IN，单渠道替换方法注明；ST% 的 st_agg 例外不替换）、This Period / Last Period 区间、双期快照日，修改时对四段全文替换
+- 参数区（测试文件头注释）：渠道 TTL（六值 IN，单渠道替换方法注明；ST% 的 st_agg 例外不替换）、This Period / Last Period 区间、双期快照日、product_type 切片器选中值（This 侧 IN / LP 侧 prev IN，两组分别全文替换），修改时对四段全文替换
 - NULL 语义对齐：分子 NULL → 占比 / ST% 输出 NULL（对应 DAX BLANK，显示 "-"）；vs LP 任一侧 NULL → NULL；EOH Unit vs LP 在 LP 侧为 0 或 NULL 时输出 NULL
 - IsEmpty 行可见性：SQL 输出值域全部行，七个指标全为 NULL 的行在页面被视觉级筛选器隐藏，对数时忽略
 
@@ -933,3 +1016,4 @@ Field_Parameter_Store_Name = {
 11. **行维度扩展**：Field_Parameter_Store_Name 新增字段（如 color_name）时，需同步扩展三处——SLS Amt% 分母的 ALLSELECTED 列清单、inv 桥接的 ISINSCOPE 判定 + VALUES 行值变量、FILTER 谓词条件（各库存侧度量值同构展开），行可见性 IsEmpty 不受影响
 12. **口径与语法**：口径文档中定义的所有指标必须遵守其数据类型与数据格式，与解决方案存在争议时一切以口径文档为准；DAX 文本常量使用双引号，单引号仅用于表名，列名使用方括号，例如：`[ax_class] = "Handbags"`
 13. **inv 桥接性能**：SUMX + FILTER 迭代快照日单日 Handbags 行集合（SKU 粒度实际行，非维度值域笛卡尔积），矩阵每个行上下文各执行一次；行数随品类库存规模增长，出现卡顿时优先排查快照日条件是否生效（失效会迭代全表行）与 Handbags 硬条件是否命中
+14. **vs LP 基线两层移除**：行来自字段参数、字段值直接取自事实表列，Season 行会形成落在 `trade[product_type]` 列上的行筛选，与 Slicer_Product_Type 经关系的传导相互独立——只移除切片器不足以移除行筛选，LP 聚合会因 `product_type = 当前季` 与 `product_type_prev = 当前季` 同时生效而为空。两处 LP 基线（`Handbags Sales LP SLS Amt% Value` / `Handbags Sales LP EOH Unit Value`）统一：外捕获 `VALUES('Slicer_Product_Type'[product_type])`、`ISINSCOPE(trade[product_type])`、`VALUES(trade[product_type])`；Season 行按行值取 prev、其余模式 / 小计 / 总计按切片器选中值；`REMOVEFILTERS('Slicer_Product_Type')` + `REMOVEFILTERS(trade[product_type])` 两层移除后追加 `product_type_prev IN 选中值`。占比分母必须用切片器外部选中值（不能用行值，否则 Season 行占比恒 100%），并用 `ALLSELECTED(四个非 product_type 动态维度列)` + `REMOVEFILTERS(trade[product_type])`，避免 ALLSELECTED(product_type) 与切片器移除的语义冲突。只移除 product_type 单列，**禁止**整表 REMOVEFILTERS 事实表。This / ST% 侧不受影响；切片器未选边界同待确认事项 §3

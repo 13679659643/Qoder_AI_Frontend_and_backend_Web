@@ -1,11 +1,11 @@
 # Platform Merchandising Performance 卡片图 KPI 解决方案
 
-> **版本**: v1.1（品牌筛选器断开维度改造：Slicer_Label → Slicer_Label_Default_Value，VALUES + IN 显式过滤 sales / a05，默认值 "M Polo" 由报表保存时切片器初始选中状态实现）
+> **版本**: v1.2（vs LP 基线的商品维度改为上年同季：`Platform Merchandising Card SLS Amt% vs LP Value` 的 LP 分子 / LP 分母两处聚合解除 Slicer_Product_Type 对事实表的筛选，改按事实表 product_type_prev 过滤；无行维度，分子分母共用同一 prev 过滤器；度量名称不变）。v1.1（品牌筛选器断开维度改造：Slicer_Label → Slicer_Label_Default_Value，VALUES + IN 显式过滤 sales / a05，默认值 "M Polo" 由报表保存时切片器初始选中状态实现）
 > **模块**: RL E2E Merch Dashboard - Dimension Cross Analysis Tab - Platform Merchandising Performance（子模块八，卡片图衍生场景）
 > **关联口径**: 口径文档/口径Markdown格式/Dimension Cross Analysis.md - 子模块八：Platform Merchandising Performance（§34-§39）+ 口径文档/口径Markdown格式/actual除target逻辑详情.md（TAR 类指标五粒度规则）
 > **数据底表（销售类）**: a02_e2e_product_performance_sales_summary_d
 > **数据底表（目标类）**: a05_e2e_product_fcst_data_d
-> **关联维度**: Slicer_Time_Frame（时间粒度）、Slicer_Time_Frame_Min_This / Max_This / Min_Last / Max_Last（日期，断开维度）、Slicer_Framework（framework 视觉对象筛选单选，一对多自动传导）、Slicer_Category / Slicer_Platform_Selection / Slicer_Store_Name（页面筛选器，一对多自动传导）、Slicer_Label_Default_Value（品牌，本模块专属，**与事实表断开维度**，度量值内 VALUES + IN 显式过滤 [brand]）
+> **关联维度**: Slicer_Time_Frame（时间粒度）、Slicer_Time_Frame_Min_This / Max_This / Min_Last / Max_Last（日期，断开维度）、Slicer_Framework（framework 视觉对象筛选单选，一对多自动传导）、Slicer_Category / Slicer_Platform_Selection / Slicer_Store_Name（页面筛选器，一对多自动传导）、Slicer_Product_Type（product_type 商品维度，一对多关联；LP 基线经 product_type_prev 上年同季映射）、Slicer_Label_Default_Value（品牌，本模块专属，**与事实表断开维度**，度量值内 VALUES + IN 显式过滤 [brand]）
 
 ---
 
@@ -197,6 +197,7 @@ Platform Merchandising Card SLS Amt% vs LP Value =
 //       分母 = ALLSELECTED(Slicer_Framework[framework], sort_order) 全部 framework 合计
 // 依赖: [Platform Merchandising Card SLS Amt% Value]（This 占比，上下文一致直接复用）
 //       Slicer_Time_Frame_Min_Last[TimeFrame_Min] / Slicer_Time_Frame_Max_Last[TimeFrame_Max]
+//       Slicer_Product_Type[product_type]（LP 基线商品维度 = product_type_prev 上年同季）
 //       Slicer_Label_Default_Value[label]（品牌，断开维度，VALUES + IN 显式过滤 LP 侧聚合）
 // 类型: delta_bp（Value 层保持原始差值小数，×10000 转 bp 在 Display 层——
 //       卡片图无 Y 轴绑定，刻度无需 bp 数值）
@@ -210,11 +211,21 @@ VAR __PeriodMax_LY = SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Max])
 // ── 品牌筛选（Slicer_Label_Default_Value 断开维度，VALUES + IN；全不选 = 全部品牌）──
 VAR __Labels = VALUES(Slicer_Label_Default_Value[label])
 
+// ── product_type 上年同季（必须在移除筛选【之前】捕获 VALUES）──
+VAR __SelectedProductType = VALUES('Slicer_Product_Type'[product_type])
+VAR __PrevFilter_Sales =
+    FILTER(
+        ALL('a02_e2e_product_performance_sales_summary_d'[product_type_prev]),
+        'a02_e2e_product_performance_sales_summary_d'[product_type_prev] IN __SelectedProductType
+    )
+
 // ── LP 占比分子：视觉 framework 筛选 + 页面筛选器，LP 区间 ──
 VAR __SLSAmt_Last =
     CALCULATE(
         SUM('a02_e2e_product_performance_sales_summary_d'[net_sales_amt]),
         'a02_e2e_product_performance_sales_summary_d'[brand] IN __Labels,
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Sales,
         'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin_LY,
         'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax_LY
     )
@@ -225,6 +236,8 @@ VAR __SLSAmt_Total_Last =
         SUM('a02_e2e_product_performance_sales_summary_d'[net_sales_amt]),
         'a02_e2e_product_performance_sales_summary_d'[brand] IN __Labels,
         ALL(Slicer_Framework[framework], Slicer_Framework[sort_order]),
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Sales,
         'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin_LY,
         'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax_LY,
         NOT ISBLANK('Slicer_Framework'[framework])
@@ -573,3 +586,4 @@ Platform Merchandising Card YTD TAR Progress Display =
 10. **汇率说明**：TAR 三指标为 actual / target 同币种相除，SLS Amt% / vs LP 为比率或差值，均不受币种选择影响；本方案无金额类指标，不涉及汇率换算与币种符号。
 11. **DAX 语法规范**：文本常量使用双引号，单引号仅用于表名，列名使用方括号；与口径文档存在争议时一切以口径文档为准。
 12. **品牌筛选器断开维度（Slicer_Label_Default_Value，v1.1）**：本模块品牌筛选由原 Slicer_Label（一对多关系自动传导）改为 Slicer_Label_Default_Value（本模块专属，结构与 Slicer_Label 一致、值域 = 事实表 [brand] distinct 值，与 sales / a05 断开关系），五个 Value 度量值全部聚合（SLS Amt% 分子分母 / vs LP LP 侧分子分母 / TAR 类 actual 与 target 各区间分支）增补 `'fact'[brand] IN __Labels` 显式过滤；Display 度量值经 Value 继承，无需改动。语义：单选 / 多选 → 选中集合过滤；全不选 → VALUES 返回整表 → IN 等价无筛选（全部品牌）；**默认值 "M Polo" 由报表保存时切片器初始选中状态实现，DAX 层不兜底**（用户清空选择 = 回到全部品牌——此为有意取舍）。brand 谓词为普通显式过滤器，SLS Amt% 分母的 `ALL(Slicer_Framework[framework], sort_order)` 不会剥离 brand 过滤——分母仍限定在选中品牌内，占比口径不变。值域必须与 [brand] 严格一致（含大小写 / 空格）。**页面配置红线**：本页面原 Slicer_Label 切片器必须移除（关系仍在，保留会继续传导）；新切片器不与其他页面的 Slicer_Label 同步切片器；其他模块继续使用 Slicer_Label（关系保留），零影响。
+13. **LP 基线商品维度 = 上年同季（v1.2）**：`Platform Merchandising Card SLS Amt% vs LP Value` 的 LP 分子 / LP 分母两处 CALCULATE 内均加 `REMOVEFILTERS('Slicer_Product_Type')` + `__PrevFilter_Sales`（两步缺一不可；`VALUES('Slicer_Product_Type'[product_type])` 必须在移除前捕获）；本模块无行维度，分子分母共用同一组选中值；This 侧占比不受影响；product_type 切片器未选（全选）时的边界行为待业务确认。

@@ -1,11 +1,11 @@
 # Handbags & Outwear Sales Performance 矩阵解决方案
 
-> **版本**: v1.1（ST% 改为全渠道口径：销售侧新增 `__STSLSAmt_This`，整表 `REMOVEFILTERS('Slicer_Platform_Selection')` / `REMOVEFILTERS('Slicer_Store_Name')` 切断全局渠道切片器经 1:N 关系的传导、不带 `__ShopNameCtx`，与无渠道字段的库存侧分母对齐，度量名称不变，详见 §3.2 / §3.5 / §4.1 / 注意事项 6。v1.0 为首版）
+> **版本**: v1.2（vs LP 基线的商品维度改为上年同季：`Handbags & Outwear Sales LY Base Value` 的 LP 销售分子 / 分母与 LP EOH 三处聚合解除 Slicer_Product_Type 对事实表的筛选，改按事实表 product_type_prev 过滤（trade / inv 两表各自过滤）；行维度为 spu_model，product_type 不上行，分子分母共用同一 prev 过滤器；度量名称不变）。v1.1（ST% 改为全渠道口径：销售侧新增 `__STSLSAmt_This`，整表 `REMOVEFILTERS('Slicer_Platform_Selection')` / `REMOVEFILTERS('Slicer_Store_Name')` 切断全局渠道切片器经 1:N 关系的传导、不带 `__ShopNameCtx`，与无渠道字段的库存侧分母对齐，度量名称不变，详见 §3.2 / §3.5 / §4.1 / 注意事项 6。v1.0 为首版）
 > **模块**: RL E2E Merch Dashboard - Dimension Cross Analysis Tab - Handbags Sales Performance
 > **关联口径**: 口径文档/口径Markdown格式/Dimension Cross Analysis.md - 子模块十：Handbags Sales Performance（§43-§47）
 > **数据底表（销售类）**: s02_trade_sku_data_d
 > **数据底表（库存类）**: s02_inventory_stock_sales_detail_d
-> **关联维度**: Dim_ColMetric_Handbags&Outwear_Sales_ms（列，三层 ChannelGroup > Label > ColName，本目录单独文件）；Slicer_Spu_Model（行，一对多关系 × 2）；Slicer_Category（前置筛选，视觉对象筛选器，一对多关系 × 2）；Slicer_Time_Frame_Min_This / Max_This / Min_Last / Max_Last（时间，断开维度）；Slicer_Currency_Selection（币种，断开维度）
+> **关联维度**: Dim_ColMetric_Handbags&Outwear_Sales_ms（列，三层 ChannelGroup > Label > ColName，本目录单独文件）；Slicer_Spu_Model（行，一对多关系 × 2）；Slicer_Category（前置筛选，视觉对象筛选器，一对多关系 × 2）；Slicer_Product_Type（product_type 商品维度，一对多关系 × 2；LP 基线经 product_type_prev 上年同季映射）；Slicer_Time_Frame_Min_This / Max_This / Min_Last / Max_Last（时间，断开维度）；Slicer_Currency_Selection（币种，断开维度）
 
 ---
 
@@ -46,9 +46,9 @@ Handbags Sales Performance 是 Handbags/Outerwear 前置品类筛选下的 Model
 | 口径 | 时间范围 | 适用指标 |
 | ---- | -------- | -------- |
 | This Period（区间类） | dt ∈ [Slicer_Time_Frame_Min_This[TimeFrame_Min], Slicer_Time_Frame_Max_This[TimeFrame_Max]] | SLS Unit、SLS Amt、SLS Amt% 分子分母、Amt vs LP 分子、Amt% vs LP this 侧占比分子分母、ST% 销售侧（全渠道，v1.1） |
-| Last Period（vs LP 基线，区间类） | dt ∈ [Slicer_Time_Frame_Min_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]] | Amt vs LP 分母、Amt% vs LP last 侧占比分子分母 |
+| Last Period（vs LP 基线，区间类） | dt ∈ [Slicer_Time_Frame_Min_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]]（商品维度为 product_type_prev 上年同季） | Amt vs LP 分母、Amt% vs LP last 侧占比分子分母 |
 | End Period This（期末时点类） | end period 最后一天 = Slicer_Time_Frame_Max_This[TimeFrame_Max]（直接单日过滤） | EOH、EOH vs LP this 侧、ST% 库存侧 |
-| End Period LP（期末时点类） | end period LP 最后一天 = Slicer_Time_Frame_Max_Last[TimeFrame_Max]（直接单日过滤） | EOH vs LP 分母 |
+| End Period LP（期末时点类） | end period LP 最后一天 = Slicer_Time_Frame_Max_Last[TimeFrame_Max]（直接单日过滤；商品维度为 product_type_prev 上年同季） | EOH vs LP 分母 |
 
 说明：
 
@@ -85,6 +85,8 @@ Act Base Value / LY Base Value
     ←  渠道上下文路由（Label_Value，TTL 走 ALLSELECTED）
        + ColType 指标路由 + 行维度关系自然传导，保留 CNY 原始值
        （Act 覆盖 5 种基础指标；LY 按 vs LP 类 ColType 返回对应 LP 基线）
+       + LY 侧商品维度 = product_type_prev 上年同季（REMOVEFILTERS(Slicer_Product_Type)
+         + product_type_prev IN 切片器选中值，trade / inv 两表各自过滤）
     ↓
 Base Value（总路由）
     ←  vs LP 三种派生（Amt vs LP / Amt% vs LP / EOH vs LP）：
@@ -295,7 +297,10 @@ Handbags & Outwear Sales LY Base Value =
 //       - "EOH vs LP"   → LP EOH（LP 期末快照日单日时点）
 //       渠道上下文与 Act Base Value 完全一致（同列同渠道对比）
 // 说明: 仅在 Base Value 总路由的 vs LP 类分支中被调用；
-//       Last Period 直接读 Slicer_Time_Frame_Min_Last / Max_Last 筛选器
+//       Last Period 直接读 Slicer_Time_Frame_Min_Last / Max_Last 筛选器；
+//       LP 基线商品维度 = product_type 上年同季（Slicer_Product_Type 选中值 →
+//       事实表 product_type_prev，trade / inv 两表各自过滤）；行维度为
+//       spu_model，product_type 不上行，分子分母共用同一组 prev 过滤器
 // 汇率换算: 不在此度量值处理，保持原始 CNY
 // ========================================
 
@@ -305,6 +310,19 @@ VAR __IsTTL = (__LabelValue = "TTL")
 
 // ── 指标路由（仅 vs LP 类三种 ColType 有效）──
 VAR __ColType = SELECTEDVALUE('Dim_ColMetric_Handbags&Outwear_Sales_ms'[ColType])
+
+// ── product_type 上年同季（必须在移除筛选【之前】捕获 VALUES）──
+VAR __SelectedProductType = VALUES('Slicer_Product_Type'[product_type])
+VAR __PrevFilter_Trade =
+    FILTER(
+        ALL('s02_trade_sku_data_d'[product_type_prev]),
+        's02_trade_sku_data_d'[product_type_prev] IN __SelectedProductType
+    )
+VAR __PrevFilter_Inv =
+    FILTER(
+        ALL('s02_inventory_stock_sales_detail_d'[product_type_prev]),
+        's02_inventory_stock_sales_detail_d'[product_type_prev] IN __SelectedProductType
+    )
 
 // ── Last Period 时间区间（区间类基线）──
 VAR __PeriodMin_LY = SELECTEDVALUE(Slicer_Time_Frame_Min_Last[TimeFrame_Min])
@@ -331,6 +349,8 @@ VAR __SLSAmt_Last =
     CALCULATE(
         SUM('s02_trade_sku_data_d'[net_sales_amt]),
         __ShopNameCtx,
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Trade,
         's02_trade_sku_data_d'[dt] >= __PeriodMin_LY,
         's02_trade_sku_data_d'[dt] <= __PeriodMax_LY
     )
@@ -341,6 +361,8 @@ VAR __SLSAmt_Total_LP =
         SUM('s02_trade_sku_data_d'[net_sales_amt]),
         __ShopNameCtx,
         ALLSELECTED('Slicer_Spu_Model'),
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Trade,
         's02_trade_sku_data_d'[dt] >= __PeriodMin_LY,
         's02_trade_sku_data_d'[dt] <= __PeriodMax_LY
     )
@@ -350,6 +372,8 @@ VAR __SLSAmtPct_LP = DIVIDE(__SLSAmt_Last, __SLSAmt_Total_LP)
 VAR __EOHUnit_LP =
     CALCULATE(
         SUM('s02_inventory_stock_sales_detail_d'[stock_inv_qty]),
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Inv,
         's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate_LP
     )
 
@@ -749,4 +773,5 @@ Handbags & Outwear Sales Cell Background Color =
 12. **汇率换算分层**：Base Value 层始终保留 CNY 原始值（vs LP 派生计算口径一致）；换算集中在 Cell Value（÷ Currency_ExchangeRate，RMB 时汇率 = 1）；Cell Display 只拼接 Currency_Symbol。金额类判定用 Metric_IsCurrencyAmount；Amt vs LP / Amt% vs LP / EOH vs LP 为派生比率，分子分母同币种不换算。
 13. **渠道上下文过滤器构造**：`__ShopNameCtx` 用 UNION+FILTER 构造（IF 分支返回表表达式会被降级为标量，禁用——项目内已两次实证），作为 CALCULATE 表过滤器统一传入所有 trade 侧聚合；TTL = ALLSELECTED（外部筛选上下文下的全店铺合计），非 TTL = Label_Value 精确匹配（与外部店铺切片器取交集，外部仅选 TM 时 JD 列返回空）。
 14. **口径与语法**：口径文档中定义的所有指标必须遵守其数据类型与数据格式（percent_0dp 不含正号、integer_bp ×10000 转 bp、currency 币种符号 + 千分位整数），与解决方案存在争议时一切以口径文档为准；DAX 文本常量使用双引号，单引号仅用于表名，列名使用方括号，例如：`[category] IN {"Handbags", "Outerwear"}`。
-15. **测试 SQL**：test_Handbags_&_Outwear_ms.sql（本目录，MySQL 8.0+，字面量直嵌不支持变量，两段独立执行）——段 1 TTL 7 指标（行 = spu_model）、段 2 六店铺 4 指标（行 = Store × spu_model，Store 列区分）；NULL 语义逐项对齐 DAX（占比分子 NULL 输出 0 / Amt vs LP 的 this NULL 按 0 处理 / ST% 单侧 NULL 按 0 / Amt% vs LP 输出原始差值小数，×10000 转 bp 在 Display 层）；ST% 销售侧全渠道（v1.1，段 1 无渠道条件，与 DAX 整表 REMOVEFILTERS 口径一致）；参数区见文件头注释（This / Last Period 区间与双期快照日，修改时全文替换）。
+15. **测试 SQL**：test_Handbags_&_Outwear_ms.sql（本目录，MySQL 8.0+，字面量直嵌不支持变量，两段独立执行）——段 1 TTL 7 指标（行 = spu_model）、段 2 六店铺 4 指标（行 = Store × spu_model，Store 列区分）；NULL 语义逐项对齐 DAX（占比分子 NULL 输出 0 / Amt vs LP 的 this NULL 按 0 处理 / ST% 单侧 NULL 按 0 / Amt% vs LP 输出原始差值小数，×10000 转 bp 在 Display 层）；ST% 销售侧全渠道（v1.1，段 1 无渠道条件，与 DAX 整表 REMOVEFILTERS 口径一致）；参数区见文件头注释（This / Last Period 区间与双期快照日，修改时全文替换）；LP / 快照 CTE 用 `product_type_prev IN`、其他 CTE 用 `product_type IN`（v1.2）。
+16. **LP 基线商品维度 = 上年同季（v1.2）**：`Handbags & Outwear Sales LY Base Value` 三处 CALCULATE（`__SLSAmt_Last` / `__SLSAmt_Total_LP` / `__EOHUnit_LP`）内均加 `REMOVEFILTERS('Slicer_Product_Type')` + 对应 prev 过滤器（trade 表 `__PrevFilter_Trade`、inv 表 `__PrevFilter_Inv`；两步缺一不可，`VALUES` 必须在移除前捕获）；行维度为 spu_model，product_type 不上行，分子分母共用同一组选中值；Act 侧指标不受影响；product_type 切片器未选（全选）时的边界行为待业务确认。

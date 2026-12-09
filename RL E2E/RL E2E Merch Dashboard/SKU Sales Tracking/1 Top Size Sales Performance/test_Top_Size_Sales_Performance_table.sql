@@ -14,6 +14,10 @@
 -- Sales Last Period:     dt ∈ ['2025-03-30', '2025-09-27']（区间汇总）
 -- Inventory This 时点:   dt = '2026-07-25'（This Period 最后一天，单日快照）
 -- Inventory Last 时点:   dt = '2025-07-26'（Last Period 最后一天，单日快照）
+-- product_type 切片器:   当期 / This 侧聚合 product_type IN ('FA26', 'FA25', 'BSR', 'PF26')；
+--                        Last 侧聚合（金额分母的 last_denom 与 Last 快照库存）改为同一组值的
+--                        上年同季：product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26')。
+--                        两组条件位于不同 WHERE 分支，不可合并；改切片器选择时同步替换两处列表
 --
 -- 口径还原说明:
 --   1. 两表实际日期字段为 dt（非 data_date），已按数据字典核对
@@ -33,6 +37,10 @@
 --      按 sku_size_category 升序决胜；L2 组内 size_rank 升序——LEFT JOIN
 --      indep_rl_dim.dim_t00_size_category_mapping 取 MIN(rank)（与 PBI
 --      取数 SQL 同逻辑），未命中映射 COALESCE 999,999 垫底（对应 DAX 哨兵值）
+--   9. product_type 切片器：This 侧聚合（cat_rank 与 row_amt 的 This 分支）加
+--      product_type IN；Last 侧金额（row_amt 的 Last 分支，含窗口 last_denom）
+--      与 Last 快照库存加 product_type_prev IN 同一组选中值。两组互不合并；
+--      改切片器选择时同步替换两处列表
 -- ======================================================================
 
 -- ======================================================================
@@ -47,6 +55,7 @@ WITH cat_rank AS (
     WHERE dt >= '2026-03-29'
       AND dt <= '2026-09-26'
       AND division = 'WM'
+      AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26')       -- 【product_type 切片器·当期】
       AND ax_class IS NOT NULL
       AND TRIM(ax_class) <> ''
     GROUP BY ax_class
@@ -67,8 +76,11 @@ row_amt AS (
                  THEN ROUND(t.product_qty * t.sales_price, 6) END)              AS last_amt
     FROM indep_rl_dw.s02_trade_sku_data_d t
     WHERE t.division = 'WM'
-      AND ( (t.dt >= '2026-03-29' AND t.dt <= '2026-09-26')
-         OR (t.dt >= '2025-03-30' AND t.dt <= '2025-09-27') )
+      AND ( (t.dt >= '2026-03-29' AND t.dt <= '2026-09-26'
+             AND t.product_type IN ('FA26', 'FA25', 'BSR', 'PF26'))        -- 【product_type 切片器·当期】
+         OR (t.dt >= '2025-03-30' AND t.dt <= '2025-09-27'
+             AND t.product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26'))   -- 【product_type 切片器·基线，上年同季】
+      )
       AND t.ax_class IN (SELECT ax_class FROM top_category)
     GROUP BY t.ax_class, t.sku_size_category, t.sku_size
 ),
@@ -122,6 +134,7 @@ WITH cat_rank AS (
     WHERE dt >= '2026-03-29'
       AND dt <= '2026-09-26'
       AND division = 'WM'
+      AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26')       -- 【product_type 切片器·当期】
       AND ax_class IS NOT NULL
       AND TRIM(ax_class) <> ''
     GROUP BY ax_class
@@ -142,8 +155,11 @@ row_amt AS (
                  THEN ROUND(t.product_qty * t.sales_price, 6) END)              AS last_amt
     FROM indep_rl_dw.s02_trade_sku_data_d t
     WHERE t.division = 'WM'
-      AND ( (t.dt >= '2026-03-29' AND t.dt <= '2026-09-26')
-         OR (t.dt >= '2025-03-30' AND t.dt <= '2025-09-27') )
+      AND ( (t.dt >= '2026-03-29' AND t.dt <= '2026-09-26'
+             AND t.product_type IN ('FA26', 'FA25', 'BSR', 'PF26'))        -- 【product_type 切片器·当期】
+         OR (t.dt >= '2025-03-30' AND t.dt <= '2025-09-27'
+             AND t.product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26'))   -- 【product_type 切片器·基线，上年同季】
+      )
       AND t.ax_class IN (SELECT ax_class FROM top_category)
     GROUP BY t.ax_class, t.sku_size_category, t.sku_size
 ),
@@ -197,6 +213,7 @@ WITH cat_rank AS (
     WHERE dt >= '2026-03-29'
       AND dt <= '2026-09-26'
       AND division = 'WM'
+      AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26')       -- 【product_type 切片器·当期】
       AND ax_class IS NOT NULL
       AND TRIM(ax_class) <> ''
     GROUP BY ax_class
@@ -217,8 +234,11 @@ row_amt AS (
                  THEN ROUND(t.product_qty * t.sales_price, 6) END)              AS last_amt
     FROM indep_rl_dw.s02_trade_sku_data_d t
     WHERE t.division = 'WM'
-      AND ( (t.dt >= '2026-03-29' AND t.dt <= '2026-09-26')
-         OR (t.dt >= '2025-03-30' AND t.dt <= '2025-09-27') )
+      AND ( (t.dt >= '2026-03-29' AND t.dt <= '2026-09-26'
+             AND t.product_type IN ('FA26', 'FA25', 'BSR', 'PF26'))        -- 【product_type 切片器·当期】
+         OR (t.dt >= '2025-03-30' AND t.dt <= '2025-09-27'
+             AND t.product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26'))   -- 【product_type 切片器·基线，上年同季】
+      )
       AND t.ax_class IN (SELECT ax_class FROM top_category)
     GROUP BY t.ax_class, t.sku_size_category, t.sku_size
 ),
@@ -272,6 +292,7 @@ WITH cat_rank AS (
     WHERE dt >= '2026-03-29'
       AND dt <= '2026-09-26'
       AND division = 'WM'
+      AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26')       -- 【product_type 切片器·当期】
       AND ax_class IS NOT NULL
       AND TRIM(ax_class) <> ''
     GROUP BY ax_class
@@ -292,8 +313,11 @@ row_amt AS (
                  THEN ROUND(t.product_qty * t.sales_price, 6) END)              AS last_amt
     FROM indep_rl_dw.s02_trade_sku_data_d t
     WHERE t.division = 'WM'
-      AND ( (t.dt >= '2026-03-29' AND t.dt <= '2026-09-26')
-         OR (t.dt >= '2025-03-30' AND t.dt <= '2025-09-27') )
+      AND ( (t.dt >= '2026-03-29' AND t.dt <= '2026-09-26'
+             AND t.product_type IN ('FA26', 'FA25', 'BSR', 'PF26'))        -- 【product_type 切片器·当期】
+         OR (t.dt >= '2025-03-30' AND t.dt <= '2025-09-27'
+             AND t.product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26'))   -- 【product_type 切片器·基线，上年同季】
+      )
       AND t.ax_class IN (SELECT ax_class FROM top_category)
     GROUP BY t.ax_class, t.sku_size_category, t.sku_size
 ),
@@ -348,6 +372,7 @@ WITH cat_rank AS (
     FROM indep_rl_dw.s02_inventory_stock_sales_detail_d
     WHERE dt = '2026-07-25'
       AND division = 'WM'
+      AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26')       -- 【product_type 切片器·当期】
       AND ax_class IS NOT NULL
       AND TRIM(ax_class) <> ''
     GROUP BY ax_class
@@ -366,7 +391,9 @@ row_amt AS (
         SUM(CASE WHEN t.dt = '2025-07-26' THEN t.msrp_inv_amt END)               AS last_amt
     FROM indep_rl_dw.s02_inventory_stock_sales_detail_d t
     WHERE t.division = 'WM'
-      AND t.dt IN ('2026-07-25', '2025-07-26')
+      AND ( (t.dt = '2026-07-25' AND t.product_type IN ('FA26', 'FA25', 'BSR', 'PF26'))       -- 【product_type 切片器·当期】
+         OR (t.dt = '2025-07-26' AND t.product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26'))  -- 【product_type 切片器·基线，上年同季】
+      )
       AND t.ax_class IN (SELECT ax_class FROM top_category)
     GROUP BY t.ax_class, t.sku_size_category, t.sku_size
 ),
@@ -419,6 +446,7 @@ WITH cat_rank AS (
     FROM indep_rl_dw.s02_inventory_stock_sales_detail_d
     WHERE dt = '2026-07-25'
       AND division = 'WM'
+      AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26')       -- 【product_type 切片器·当期】
       AND ax_class IS NOT NULL
       AND TRIM(ax_class) <> ''
     GROUP BY ax_class
@@ -437,7 +465,9 @@ row_amt AS (
         SUM(CASE WHEN t.dt = '2025-07-26' THEN t.msrp_inv_amt END)               AS last_amt
     FROM indep_rl_dw.s02_inventory_stock_sales_detail_d t
     WHERE t.division = 'WM'
-      AND t.dt IN ('2026-07-25', '2025-07-26')
+      AND ( (t.dt = '2026-07-25' AND t.product_type IN ('FA26', 'FA25', 'BSR', 'PF26'))       -- 【product_type 切片器·当期】
+         OR (t.dt = '2025-07-26' AND t.product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26'))  -- 【product_type 切片器·基线，上年同季】
+      )
       AND t.ax_class IN (SELECT ax_class FROM top_category)
     GROUP BY t.ax_class, t.sku_size_category, t.sku_size
 ),
@@ -490,6 +520,7 @@ WITH cat_rank AS (
     FROM indep_rl_dw.s02_inventory_stock_sales_detail_d
     WHERE dt = '2026-07-25'
       AND division = 'WM'
+      AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26')       -- 【product_type 切片器·当期】
       AND ax_class IS NOT NULL
       AND TRIM(ax_class) <> ''
     GROUP BY ax_class
@@ -508,7 +539,9 @@ row_amt AS (
         SUM(CASE WHEN t.dt = '2025-07-26' THEN t.msrp_inv_amt END)               AS last_amt
     FROM indep_rl_dw.s02_inventory_stock_sales_detail_d t
     WHERE t.division = 'WM'
-      AND t.dt IN ('2026-07-25', '2025-07-26')
+      AND ( (t.dt = '2026-07-25' AND t.product_type IN ('FA26', 'FA25', 'BSR', 'PF26'))       -- 【product_type 切片器·当期】
+         OR (t.dt = '2025-07-26' AND t.product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26'))  -- 【product_type 切片器·基线，上年同季】
+      )
       AND t.ax_class IN (SELECT ax_class FROM top_category)
     GROUP BY t.ax_class, t.sku_size_category, t.sku_size
 ),
@@ -561,6 +594,7 @@ WITH cat_rank AS (
     FROM indep_rl_dw.s02_inventory_stock_sales_detail_d
     WHERE dt = '2026-07-25'
       AND division = 'WM'
+      AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26')       -- 【product_type 切片器·当期】
       AND ax_class IS NOT NULL
       AND TRIM(ax_class) <> ''
     GROUP BY ax_class
@@ -579,7 +613,9 @@ row_amt AS (
         SUM(CASE WHEN t.dt = '2025-07-26' THEN t.msrp_inv_amt END)               AS last_amt
     FROM indep_rl_dw.s02_inventory_stock_sales_detail_d t
     WHERE t.division = 'WM'
-      AND t.dt IN ('2026-07-25', '2025-07-26')
+      AND ( (t.dt = '2026-07-25' AND t.product_type IN ('FA26', 'FA25', 'BSR', 'PF26'))       -- 【product_type 切片器·当期】
+         OR (t.dt = '2025-07-26' AND t.product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26'))  -- 【product_type 切片器·基线，上年同季】
+      )
       AND t.ax_class IN (SELECT ax_class FROM top_category)
     GROUP BY t.ax_class, t.sku_size_category, t.sku_size
 ),

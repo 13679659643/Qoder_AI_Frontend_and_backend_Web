@@ -1,12 +1,13 @@
 # Top Color Sales Performance 表格解决方案
 
-> **版本**: v1.0
+> **版本**: v1.1（LP 基线改为 product_type 上年同季映射：`Top Color Sales LP SLS Amt Value` / `Top Color Sales LP SLS Amt% Value` 的 Last Period 分子与分母统一移除 `Slicer_Product_Type`，再按 `product_type_prev IN` 切片器选中值过滤，度量名称不变；行维度为 color_name，product_type 不上行，仅切片器一层，详见 §3.6 / §4.11 / §4.12 / 注意事项 19）
+> **上一版本**: v1.0
 > **模块**: RL E2E Merch Dashboard - SKU Sales Tracking Tab - Top Color Sales Performance
 > **关联口径**: 口径文档/口径Markdown格式/SKU Sales Tracking.md - 子模块三 Top Color Sales Performance【Sales】（§3~§6）+ 子模块四 Top Color Sales Performance【Inventory】（§7~§10）
 > **数据底表（销售类）**: s02_trade_sku_data_d
 > **数据底表（库存类）**: s02_inventory_stock_sales_detail_d
-> **关联维度**: Slicer_Time_Frame_Min_This / Max_This / Max_Last（时间，断开维度；Max_Last 含 TimeFrame_Min / TimeFrame_Max 两列，用于 Last Period 区间）；Slicer_Currency_Selection（币种，断开维度）
-> **筛选影响范围**: date + Platform + Store Name + Division（其余商品维度切片器对图表的筛选在页面编辑交互中取消）
+> **关联维度**: Slicer_Time_Frame_Min_This / Max_This / Max_Last（时间，断开维度；Max_Last 含 TimeFrame_Min / TimeFrame_Max 两列，用于 Last Period 区间）；Slicer_Currency_Selection（币种，断开维度）；Slicer_Product_Type（product_type 多选切片器，经 1:N 关系传导到两张事实表）
+> **筛选影响范围**: date + Platform + Store Name + Division + Slicer_Product_Type（This 侧正常生效；LP 基线在度量值内移除切片器后按 product_type 上年同季取数；其余商品维度切片器对图表的筛选在页面编辑交互中取消）
 
 ---
 
@@ -47,6 +48,8 @@ Top Color Sales Performance 是 SKU Sales Tracking Tab 的颜色维度子模块�
 | Inventory | EOH Unit  | 该 color 下`sum(stock_inv_qty)`                                                   | This Period 最后一天（时点） | integer →`#,##0`             |
 | Inventory | EOH Unit% | 分子：该 color 下`sum(stock_inv_qty)`；分母：全量 color 下 `sum(stock_inv_qty)` | This Period 最后一天（时点） | percent_0dp →`#,##0%`        |
 
+> **LP 基线商品维度**：LP SLS Amt / LP SLS Amt% 按 product_type 上年同季取数（切片器选中值 → product_type_prev），分母仍为全量 color；This 侧指标与 Top10 排名不变，详见 §3.6。
+
 ### 1.4 时间口径
 
 | 口径                     | 时间范围                                                                                                                          | 适用指标                               |
@@ -60,6 +63,7 @@ Top Color Sales Performance 是 SKU Sales Tracking Tab 的颜色维度子模块�
 - 期末时点口径实现为「end period 范围内最后一个有数据的快照日」：口径定义为 this period 最后一天（TimeFrame_Max），快照缺数时自动回退到范围内最近一天，避免整段空值
 - 快照表按日存储，期末时点**只取单日**，对 end period 整段区间求和会把库存重复计数
 - **Last Period 区间来源**：直接读取 `Slicer_Time_Frame_Max_Last` 表（不含对应的 Min_Last 表）的 `TimeFrame_Min` / `TimeFrame_Max` 两列作为 LP 区间上下界，与 Slicer_Time_Frame_Max_This 同构——Last Period 的 min/max 由日历维度自关联预存（见 §2 现状分析）
+- **LP 商品维度映射**：Last Period 的聚合按 product_type 上年同季过滤（`product_type_prev IN` 切片器选中值），与时间范围筛选独立；This 侧不变（见 §3.6）
 
 ### 1.5 币种口径
 
@@ -91,6 +95,7 @@ Value（口径计算，保留小数原值）
 ←  分子 / 分母时间范围显式筛选；占比分母 REMOVEFILTERS(color_name) 上卷至全量
 ←  金额类 Value 层完成币种汇率换算（原始 RMB ÷ Currency_ExchangeRate）
 ←  LP 中间值（LP SLS Amt / LP SLS Amt%）时间范围替换为 Last Period，用于 vs LP 派生
+←  LP 侧：REMOVEFILTERS('Slicer_Product_Type') + product_type_prev IN 切片器选中值
 ←  SLS Amt vs LP = DIVIDE([SLS Amt Value], [LP SLS Amt Value]) − 1（直接复用两期金额度量，同一汇率约掉）
 ←  SLS Amt% vs LP = this_pct − LP_pct（差值，bp 原始小数）
 ↓
@@ -123,6 +128,8 @@ Display（格式化显示）
 - 分母覆盖全部 color（含 Top10 之外颜色的金额，亦含空白 color_name 记录的金额）：Top10 行的 Amt% / Unit% 加总小于 100%
 - 金额类分子分母均为原始 RMB 聚合（不经汇率换算），占比不受币种选择影响
 
+**LP 商品维度按 product_type 上年同季**：LP SLS Amt 与 LP SLS Amt% 的分子、分母在各自 CALCULATE 内移除 `Slicer_Product_Type`，再以 `product_type_prev IN` 切片器选中值过滤；分母仍为全量 color（prev 选中值下的全量）。行维度为 color_name，product_type 不上行，事实表列上不存在行级筛选，因此只需移除切片器一层（见 §3.6）。
+
 ### 3.4 度量值命名与组织
 
 - 命名规则：模块前缀 `Top Color` + 视图（Sales / Inventory）+ 指标名 + 层次后缀（Rank / Value / Display）
@@ -137,6 +144,20 @@ Display（格式化显示）
 - Inventory 表格：按 Color Rank 升序（行序 = 期末库存金额降序 + color_name 字母序决胜）
 
 实现方式：将对应 Rank 度量拖入表格值区域（置于最后一列并收窄列宽），点击该列标题按升序排序。Rank 名次严格唯一连续（金额降序 + 名称字母序决胜，与 Top10 筛选同一排序口径），升序行序与主指标降序完全一致、金额并列行序确定；主指标 Display 为文本（含币种符号）无法直接作数值排序依据，Value 为当前币种金额（金额完全相等的行序以表格呈现为准），确定性均不如 Rank 升序（见注意事项 5、9）。
+
+### 3.6 LP 基线的 product_type 上年同季映射
+
+LP 类指标（LP SLS Amt / LP SLS Amt%）的商品维度基线改为 product_type 上年同季：选中值在 CALCULATE 之外捕获，LP 分子与分母均移除 `Slicer_Product_Type` 后按 `product_type_prev IN 选中值` 过滤。
+
+| 项目 | 处理 |
+| --- | --- |
+| 筛选来源 | 行维度为 color_name（不含 product_type），事实表 `product_type` 只受全局切片器经 1:N 传导的单一筛选 |
+| 选中值 | `VALUES('Slicer_Product_Type'[product_type])` 在所有 CALCULATE 之外捕获；未选（全选）= 全表值，与全选行为一致 |
+| 分子 | 当前行 color 的 Last Period 金额，按 prev 选中值过滤 |
+| 分母 | 全量 color（`REMOVEFILTERS(color_name)`），按 prev 选中值过滤 |
+| 边界 | 切片器未选（全选）时 LP 只含 prev 落在切片器值域的行，属待业务确认事项 §3 范围 |
+
+This 侧指标、Top10 排名与币种换算均不变。
 
 ---
 
@@ -622,6 +643,8 @@ Top Color Sales LP SLS Amt Value =
 // 依赖: Slicer_Time_Frame_Max_Last[TimeFrame_Min] / [TimeFrame_Max]
 //       Slicer_Currency_Selection[Currency_ExchangeRate]
 // 口径: 时间范围看 Last Period 区间；该 color 下 sum(net_sales_amt)
+// 映射: LP 基线商品维度 = product_type 上年同季——移除 Slicer_Product_Type 后
+//       按 product_type_prev IN 选中值过滤；This 侧不变
 // 数据底表: s02_trade_sku_data_d
 // 币种: Value 层换算（原始 RMB ÷ 汇率），与 SLS Amt Value 同构；
 //       除以同一正汇率不改变 color 间相对大小，vs LP 比值不受币种影响
@@ -631,6 +654,14 @@ Top Color Sales LP SLS Amt Value =
 VAR __PeriodMin_LP = SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Min])
 VAR __PeriodMax_LP = SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Max])
 
+// ── product_type 上年同季：必须在移除筛选【之前】捕获选中值 ──
+VAR __SelectedPTSlicer = VALUES('Slicer_Product_Type'[product_type])
+VAR __PrevFilterLP =
+    FILTER(
+        ALL('s02_trade_sku_data_d'[product_type_prev]),
+        's02_trade_sku_data_d'[product_type_prev] IN __SelectedPTSlicer
+    )
+
 // ── 币种汇率（RMB = 1；USD 动态取自数仓汇率表）──
 VAR __ExchangeRate = SELECTEDVALUE(Slicer_Currency_Selection[Currency_ExchangeRate], 1)
 
@@ -638,6 +669,8 @@ VAR __ExchangeRate = SELECTEDVALUE(Slicer_Currency_Selection[Currency_ExchangeRa
 VAR __BaseValue =
     CALCULATE(
         SUM('s02_trade_sku_data_d'[net_sales_amt]),
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilterLP,
         's02_trade_sku_data_d'[dt] >= __PeriodMin_LP,
         's02_trade_sku_data_d'[dt] <= __PeriodMax_LP
     )
@@ -659,6 +692,8 @@ Top Color Sales LP SLS Amt% Value =
 // 依赖: Slicer_Time_Frame_Max_Last[TimeFrame_Min] / [TimeFrame_Max]
 // 口径: 分子：该 color 下 sum(net_sales_amt)（Last Period）；
 //       分母：全量 color 下 sum(net_sales_amt)（Last Period，REMOVEFILTERS(color_name)）
+// 映射: LP 基线商品维度 = product_type 上年同季——分子 / 分母均移除
+//       Slicer_Product_Type 后按 product_type_prev IN 选中值过滤；This 侧不变
 // 数据底表: s02_trade_sku_data_d
 // 说明: 分母为全量 color 汇总（同 This Period 侧口径），占比不受币种选择影响
 // ========================================
@@ -667,10 +702,20 @@ Top Color Sales LP SLS Amt% Value =
 VAR __PeriodMin_LP = SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Min])
 VAR __PeriodMax_LP = SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Max])
 
+// ── product_type 上年同季：必须在移除筛选【之前】捕获选中值 ──
+VAR __SelectedPTSlicer = VALUES('Slicer_Product_Type'[product_type])
+VAR __PrevFilterLP =
+    FILTER(
+        ALL('s02_trade_sku_data_d'[product_type_prev]),
+        's02_trade_sku_data_d'[product_type_prev] IN __SelectedPTSlicer
+    )
+
 // ── 分子：当前行 color Last Period 净销售金额（原始 RMB）──
 VAR __Numerator =
     CALCULATE(
         SUM('s02_trade_sku_data_d'[net_sales_amt]),
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilterLP,
         's02_trade_sku_data_d'[dt] >= __PeriodMin_LP,
         's02_trade_sku_data_d'[dt] <= __PeriodMax_LP
     )
@@ -680,6 +725,8 @@ VAR __Denominator =
     CALCULATE(
         SUM('s02_trade_sku_data_d'[net_sales_amt]),
         REMOVEFILTERS('s02_trade_sku_data_d'[color_name]),
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilterLP,
         's02_trade_sku_data_d'[dt] >= __PeriodMin_LP,
         's02_trade_sku_data_d'[dt] <= __PeriodMax_LP
     )
@@ -1134,6 +1181,7 @@ VAR __EndPeriodDate = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 16. **SLS Amt vs LP 口径与空值规则**：变化率直接复用 `[Top Color Sales SLS Amt Value]` 和 `[Top Color Sales LP SLS Amt Value]` 两度量（均已换算当前币种，同一汇率约掉等价原始 RMB 比值），`DIVIDE(this, lp) − 1`。LP 侧为 BLANK 或 0 时 DIVIDE 返回 BLANK（避免除零与失真变化率）；两侧任一侧缺失均返回 BLANK，Display 层显示 "-"（与 §4.13 空值规则注释保持一致）。
 17. **SLS Amt% vs LP 口径与 bp 转换位置**：占比差值 = This Period 占比 − Last Period 占比；任一期占比为 BLANK 时返回 BLANK（避免单侧缺失产生失真差值）。bp 转换仅在 Display 层实现（×10000 后 FORMAT(#,##0) & "bp"），Value 层保留原始小数可复用——差值小数 ×10000 = bp 数值（如 0.0026 → 26bp）。负值自带负号 FORMAT 输出 "-80bp"，零值 FORMAT 输出 "0bp"。
 18. **Last Period 区间来源（Slicer_Time_Frame_Max_Last 单表方案）**：Sales vs LP 的 Last Period 区间直接从 `Slicer_Time_Frame_Max_Last` 断开维度表读取 `TimeFrame_Min` / `TimeFrame_Max` 两列作为上下界（不依赖对应的 Min_Last 表）——该表由日历维度自关联预存（见 §2 现状分析与 Slicer_Time_Frame_Max_Last.sql），结构与 Slicer_Time_Frame_Max_This 同构。Top Size（SKU Sales Tracking 子模块一）使用 Min_Last / Max_Last 双表方案，本表使用 Max_Last 单表双列方案，等价度相同（均为同一 Last Period 区间）。
+19. **LP 基线 product_type 上年同季**：LP SLS Amt / LP SLS Amt% 的 Last Period 分子与分母在 CALCULATE 内移除 `Slicer_Product_Type`，再以 `product_type_prev IN VALUES('Slicer_Product_Type'[product_type])`（CALCULATE 外捕获）过滤；分母仍为全量 color。行维度为 color_name，product_type 不上轴，不存在事实表列行筛选，因此只需移除切片器一层，不能对事实表整表 REMOVEFILTERS。This 侧指标、Top10 排名与币种换算不变；切片器未选（全选）时的边界见待业务确认事项 §3。
 
 ---
 

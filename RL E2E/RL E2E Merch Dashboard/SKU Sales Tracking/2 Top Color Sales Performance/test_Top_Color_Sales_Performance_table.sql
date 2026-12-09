@@ -15,6 +15,11 @@
 -- Sales This Period:     dt ∈ ['2026-03-29', '2026-09-26']（区间汇总）
 -- Sales Last Period:     dt ∈ ['2025-03-29', '2025-09-27']（区间汇总，对应 PBI Slicer_Time_Frame_Max_Last[TimeFrame_Min/Max]）
 -- Inventory This 时点:   dt = '2026-07-25'（This Period 最后一天，单日快照）
+-- product_type 切片器:   当期 / This 侧聚合 product_type IN ('FA26', 'FA25', 'BSR', 'PF26')；
+--                        Last 侧聚合改为同一组值的上年同季：
+--                        product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26')。
+--                        两组条件分别位于 row_agg_this / row_agg_lp，不可合并；改切片器
+--                        选择时同步替换两处列表
 --
 -- 口径还原说明:
 --   1. 两表实际日期字段为 dt（非 data_date），已按数据字典核对
@@ -54,6 +59,10 @@
 --      bp 转换（×10000）仅在 PBI Display 层实现，SQL 侧输出原始差值小数
 -- 13. Last Period 区间 = Slicer_Time_Frame_Max_Last[TimeFrame_Min/Max]；
 --      本表 Top10 排名仍基于 This Period（与新增 vs LP 列无耦合）
+-- 14. product_type 切片器：This 侧（row_agg_this、Inventory row_agg）加
+--      product_type IN；Last 侧（row_agg_lp，含 LP 金额与 LP 占比分母）
+--      加 product_type_prev IN 同一组选中值。两组互不合并；改切片器选择时
+--      同步替换两处列表
 -- ======================================================================
 
 SET @division := 'WM';
@@ -76,6 +85,7 @@ row_agg_this AS (
     WHERE dt >= '2026-03-29'
       AND dt <= '2026-09-26'
       AND division = @division
+      AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26')   -- 【product_type 切片器·当期】
     GROUP BY color_name                                   -- NULL color_name 归为一组，进入分母汇总
 ),
 
@@ -88,6 +98,7 @@ row_agg_lp AS (
     WHERE dt >= @lp_min
       AND dt <= @lp_max
       AND division = @division
+      AND product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26')  -- 【product_type 切片器·基线，上年同季】
     GROUP BY color_name                                   -- NULL color_name 归为一组，进入分母汇总
 ),
 
@@ -158,6 +169,7 @@ WITH row_agg AS (
     FROM indep_rl_dw.s02_inventory_stock_sales_detail_d
     WHERE dt = '2026-07-25'
       AND division = @division
+      AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26')   -- 【product_type 切片器·当期】
     GROUP BY color_name                                   -- NULL color_name 归为一组，进入分母汇总
 ),
 color_rank AS (

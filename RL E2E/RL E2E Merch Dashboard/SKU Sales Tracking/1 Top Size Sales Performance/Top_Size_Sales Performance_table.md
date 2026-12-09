@@ -1,13 +1,13 @@
 # Top Size Sales Performance 表格解决方案
 
-> **版本**: v1.6（视觉筛选辅助度量**改名**，语义对齐三列联合判定：`Top Size Sales SLS Amt% IsVisible` → `Top Size Sales Row IsVisible`，`Top Size Inventory EOH Amt% IsVisible` → `Top Size Inventory Row IsVisible`；判定逻辑与阈值不变，仅名称与全部引用同步，详见 §4.21~§4.22；**PBI 侧需将 8 张表格的 IsVisible 视觉筛选器重新绑定新度量名**）。v1.5（IsVisible 升级为**三列联合判定**：当期占比 / LP 占比 / vs LP 任一列按显示精度非 0 即保留——修正 v1.4 误隐藏「当期 `0.0%` 但 LP `0.1%`」「当期与 LP 均 `0.0%` 但 vs LP 显示非 `0bp`（如 `10bp`）」的行；仅三列分别显示 `0.0%` / `0.0%` / `0bp` 时才隐藏。阈值：占比列 1 位小数 → `0.0005`（0.05%），vs LP 整数 bp → `0.00005`（0.5bp）；BLANK 按 0 参与判定。详见 §4.21~§4.22 / 注意事项 18）。v1.4（新增 2 个视觉筛选辅助度量 `Top Size Sales SLS Amt% IsVisible` / `Top Size Inventory EOH Amt% IsVisible`：以 `ABS(占比) < 0.0005`（0.05%，对应 1 位小数显示 0.0%）判定，Sales / Inventory 8 张表末尾各追加一条 `IsVisible = 1` 视觉级筛选器，隐藏四舍五入后显示 0.0% 的微小行；不改任何占比口径与测试 SQL，被隐藏行的金额仍留在分母，组内显示行合计略低于 100%，详见 §4.21~§4.22 / 注意事项 18；占比列格式由 `#,##0%` 同步为 `#,##0.0%`（1 位小数），类型标记 percent_0dp → percent_1dp）。v1.3（RANK() 替代 RANKX()：使用 RANK() + ORDERBY 多键排序，解决 v1.2 中 tiebreaker 跨上下文不一致导致 rank 显示值波动的问题；代码更简洁）
-> **上一版本**: v1.5
+> **版本**: v1.7（LP 基线改为 product_type 上年同季映射：`Top Size Sales LP SLS Amt% Value` / `Top Size Inventory LP EOH Amt% Value` 的 Last Period 分子与分母统一移除 `Slicer_Product_Type`，再按 `product_type_prev IN` 切片器选中值过滤，度量名称不变；行维度为 ax_class / sku_size_category / sku_size，product_type 不上行，仅切片器一层，详见 §3.6 / §4.4 / §4.7 / 注意事项 19）。v1.6（视觉筛选辅助度量**改名**，语义对齐三列联合判定：`Top Size Sales SLS Amt% IsVisible` → `Top Size Sales Row IsVisible`，`Top Size Inventory EOH Amt% IsVisible` → `Top Size Inventory Row IsVisible`；判定逻辑与阈值不变，仅名称与全部引用同步，详见 §4.21~§4.22；**PBI 侧需将 8 张表格的 IsVisible 视觉筛选器重新绑定新度量名**）。v1.5（IsVisible 升级为**三列联合判定**：当期占比 / LP 占比 / vs LP 任一列按显示精度非 0 即保留——修正 v1.4 误隐藏「当期 `0.0%` 但 LP `0.1%`」「当期与 LP 均 `0.0%` 但 vs LP 显示非 `0bp`（如 `10bp`）」的行；仅三列分别显示 `0.0%` / `0.0%` / `0bp` 时才隐藏。阈值：占比列 1 位小数 → `0.0005`（0.05%），vs LP 整数 bp → `0.00005`（0.5bp）；BLANK 按 0 参与判定。详见 §4.21~§4.22 / 注意事项 18）。v1.4（新增 2 个视觉筛选辅助度量 `Top Size Sales SLS Amt% IsVisible` / `Top Size Inventory EOH Amt% IsVisible`：以 `ABS(占比) < 0.0005`（0.05%，对应 1 位小数显示 0.0%）判定，Sales / Inventory 8 张表末尾各追加一条 `IsVisible = 1` 视觉级筛选器，隐藏四舍五入后显示 0.0% 的微小行；不改任何占比口径与测试 SQL，被隐藏行的金额仍留在分母，组内显示行合计略低于 100%，详见 §4.21~§4.22 / 注意事项 18；占比列格式由 `#,##0%` 同步为 `#,##0.0%`（1 位小数），类型标记 percent_0dp → percent_1dp）。v1.3（RANK() 替代 RANKX()：使用 RANK() + ORDERBY 多键排序，解决 v1.2 中 tiebreaker 跨上下文不一致导致 rank 显示值波动的问题；代码更简洁）
+> **上一版本**: v1.6
 > **模块**: RL E2E Merch Dashboard - SKU Sales Tracking Tab - Top Size Sales Performance
 > **关联口径**: 口径文档/口径Markdown格式/SKU Sales Tracking.md - 子模块一【Sales】（§1）+ 子模块二【Inventory】（§2）
 > **数据底表（销售类）**: s02_trade_sku_data_d
 > **数据底表（库存类）**: s02_inventory_stock_sales_detail_d
-> **关联维度**: Slicer_Time_Frame_Min_This / Max_This / Min_Last / Max_Last（时间，断开维度）
-> **筛选影响范围**: date + Platform + Store Name + Division（其余商品维度切片器对图表的筛选在页面编辑交互中取消）
+> **关联维度**: Slicer_Time_Frame_Min_This / Max_This / Min_Last / Max_Last（时间，断开维度）；Slicer_Product_Type（product_type 多选切片器，经 1:N 关系传导到两张事实表）
+> **筛选影响范围**: date + Platform + Store Name + Division + Slicer_Product_Type（This 侧正常生效；LP 基线在度量值内移除切片器后按 product_type 上年同季取数；其余商品维度切片器对图表的筛选在页面编辑交互中取消）
 
 ---
 
@@ -46,6 +46,8 @@ Top Size Sales Performance 是 SKU Sales Tracking Tab 的第一个子模块，�
 
 > 另有两个**视觉筛选辅助度量**（非展示指标，不进值区域）：`Top Size Sales Row IsVisible` / `Top Size Inventory Row IsVisible`——**三列联合判定**：当期占比与 LP 占比均 `ABS < 0.0005`（0.05%，1 位小数显示 0.0%）且 vs LP `ABS < 0.00005`（0.5bp，整数 bp 显示 0bp）时返回 0（隐藏），任一列按显示精度非 0 即返回 1（保留，如当期 `0.0%` 但 LP `0.1%`、或 vs LP 显示 `10bp`）；用于在 8 张表格末尾各追加一条视觉级筛选器，隐藏三列均显示为 0 的行（含微小负值）。不改任何占比口径，详见 §3.2 / §4.21~§4.22 / 注意事项 18。
 
+> **LP 基线商品维度**：LP SLS Amt% / LP EOH Amt% 的分子与分母均按 product_type 上年同季取数（切片器选中值 → product_type_prev），可见 size 集合机制不变，详见 §3.6。
+
 ### 1.4 时间口径
 
 | 口径                        | 时间范围                                                                                                                          | 适用指标                               |
@@ -60,6 +62,7 @@ Top Size Sales Performance 是 SKU Sales Tracking Tab 的第一个子模块，�
 - 没有特殊说明的情况下，计算 LY / LP 时使用 Last Period 特定筛选器的结果作为上期时间范围对比
 - 期末时点口径实现为「end period 范围内最后一个有数据的快照日」：口径定义为 this period / last period 最后一天（两口径的最后一个自然日相同，均为所选最后一个周期的 TimeFrame_Max），快照缺数时自动回退到范围内最近一天，避免整段空值
 - 快照表按日存储，期末时点**只取单日**，对 end period 整段区间求和会把库存重复计数
+- **LP 商品维度映射**：Last Period / End Period LP 的聚合按 product_type 上年同季过滤（`product_type_prev IN` 切片器选中值），与时间范围筛选独立；This 侧不变（见 §3.6）
 
 ---
 
@@ -83,6 +86,7 @@ Category Rank（视觉级筛选）
     ↓
 Value（口径计算，保留小数原值）
     ←  分子 / 分母时间范围显式筛选 + 分母 REMOVEFILTERS(sku_size)
+    ←  LP 侧：REMOVEFILTERS('Slicer_Product_Type') + product_type_prev IN 切片器选中值
     ↓
 Display（格式化显示）
     ←  percent_1dp: FORMAT(#,##0.0%)；integer_bp: ×10000 转 bp
@@ -112,6 +116,8 @@ Rank 度量值在 ax_class / size category / size 任意层级行均返回所属
 分母 = 该 ax_class + size category 层级：分母计算中 `REMOVEFILTERS(sku_size)` 仅移除 size 行筛选，保留 ax_class / size category 行筛选与外部切片器（Platform / Store Name / Division）筛选，分母与分子处于同一时间范围。
 
 **LP 分母额外限定可见 size 集合**（2026-10-15 业务确认）：上期占比的分母在分组层级汇总后，仅统计「This Period 有金额的 size」（判定与视觉级「Value 不为空」筛选器一致）——当期空、上期有值行的上期金额不进入 LP 分母，使 LP 占比基数与当期占比同为显示行汇总，vs LP 差值两期基于同一尺码集合；当期占比无需同款限定（空行当期金额为 0，全量汇总与显示行汇总数值恒等）。
+
+**LP 商品维度按 product_type 上年同季**：LP 分子与分母在各自 CALCULATE 内移除 `Slicer_Product_Type`，再以 `product_type_prev IN` 切片器选中值过滤；行维度（ax_class / sku_size_category / sku_size）不含 product_type，事实表列上不存在行级筛选，因此只需移除切片器一层。可见 size 集合仍用 This Period 判定，不受映射影响（见 §3.6）。
 
 ### 3.4 度量值命名与组织
 
@@ -147,6 +153,21 @@ Rank 度量值在 ax_class / size category / size 任意层级行均返回所属
 
 - 分组先后由分组金额降序决定（Knit 金额最大排第 1，字母/数字尺码不再有固定优先层）；金额相同时按 sku_size_category 升序决胜
 - 组内行序按 size_rank 升序（业务尺码序），与金额 / 占比无关
+
+### 3.6 LP 基线的 product_type 上年同季映射
+
+LP 类指标（LP SLS Amt% / LP EOH Amt%）的商品维度基线改为 product_type 上年同季：选中值在 CALCULATE 之外捕获，LP 分子与分母均移除 `Slicer_Product_Type` 后按 `product_type_prev IN 选中值` 过滤。
+
+| 项目 | 处理 |
+| --- | --- |
+| 筛选来源 | 行维度为 ax_class / sku_size_category / sku_size（均不含 product_type），事实表 `product_type` 只受全局切片器经 1:N 传导的单一筛选 |
+| 选中值 | `VALUES('Slicer_Product_Type'[product_type])` 在所有 CALCULATE 之外捕获；未选（全选）= 全表值，与全选行为一致 |
+| 分子 | 当前行分组（ax_class + size category + size）的 Last Period 金额，按 prev 选中值过滤 |
+| 分母 | 与 This 侧同层级（ax_class + size category），保留 LP 可见 size 集合限定，按 prev 选中值过滤 |
+| 库存侧 | LP 快照库存同口径（inv 表 product_type 同受切片器传导）；可见 size 集合仍取 This 快照日 |
+| 边界 | 切片器未选（全选）时 LP 只含 prev 落在切片器值域的行，属待业务确认事项 §3 范围 |
+
+This 侧指标、Top4 排名与可见 size 判定均不变。
 
 ---
 
@@ -355,6 +376,9 @@ Top Size Sales LP SLS Amt% Value =
 //       上期有值的行）的上期金额不进入分母，LP 占比基数与当期占比同为显示行汇总，
 //       vs LP 差值两期基于同一尺码集合；当期占比无需同款限定（空行当期金额为 0，
 //       全量汇总与显示行汇总数值相同）
+// 映射: LP 基线商品维度 = product_type 上年同季——分子 / 分母均移除
+//       Slicer_Product_Type 后按 product_type_prev IN 选中值过滤；
+//       This 侧可见 size 判定不变
 // 数据底表: s02_trade_sku_data_d
 // ========================================
 
@@ -365,6 +389,14 @@ VAR __PeriodMax_This = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 // ── Last Period 时间区间 ──
 VAR __PeriodMin_LY = SELECTEDVALUE(Slicer_Time_Frame_Min_Last[TimeFrame_Min])
 VAR __PeriodMax_LY = SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Max])
+
+// ── product_type 上年同季：必须在移除筛选【之前】捕获选中值 ──
+VAR __SelectedPTSlicer = VALUES('Slicer_Product_Type'[product_type])
+VAR __PrevFilterLP =
+    FILTER(
+        ALL('s02_trade_sku_data_d'[product_type_prev]),
+        's02_trade_sku_data_d'[product_type_prev] IN __SelectedPTSlicer
+    )
 
 // ── 可见 size 集合：该分组内 This Period 有销售金额的 size ──
 // 判定与视觉级「SLS Amt% Value 不为空」筛选器一致（占比非空 ⟺ 当期分子非空）；
@@ -388,6 +420,8 @@ VAR __VisibleSizes =
 VAR __Numerator =
     CALCULATE(
         SUM('s02_trade_sku_data_d'[net_sales_amt]),
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilterLP,
         's02_trade_sku_data_d'[dt] >= __PeriodMin_LY,
         's02_trade_sku_data_d'[dt] <= __PeriodMax_LY
     )
@@ -399,6 +433,8 @@ VAR __Denominator =
         SUM('s02_trade_sku_data_d'[net_sales_amt]),
         REMOVEFILTERS('s02_trade_sku_data_d'[sku_size]),
         __VisibleSizes,
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilterLP,
         's02_trade_sku_data_d'[dt] >= __PeriodMin_LY,
         's02_trade_sku_data_d'[dt] <= __PeriodMax_LY
     )
@@ -491,6 +527,9 @@ Top Size Inventory LP EOH Amt% Value =
 //             且仅汇总「This Period 有库存金额的 size」（可见 size 集合）
 // 说明: LP 分母限定可见 size 集合（2026-10-15 业务确认，机制同 Sales LP 占比）；
 //       当期空 size（当期无快照、上期有值的行）的上期金额不进入分母
+// 映射: LP 基线商品维度 = product_type 上年同季——分子 / 分母均移除
+//       Slicer_Product_Type 后按 product_type_prev IN 选中值过滤；
+//       This 侧可见 size 判定不变
 // 数据底表: s02_inventory_stock_sales_detail_d
 // ========================================
 
@@ -506,6 +545,14 @@ VAR __EndPeriodDate_LY = SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Max]
 // ── End Period LP 时间范围（期末时点类）──
 VAR __EndPeriodMin_LY = SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Min])
 VAR __EndPeriodMax_LY = SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Max])
+
+// ── product_type 上年同季：必须在移除筛选【之前】捕获选中值 ──
+VAR __SelectedPTSlicer = VALUES('Slicer_Product_Type'[product_type])
+VAR __PrevFilterLP =
+    FILTER(
+        ALL('s02_inventory_stock_sales_detail_d'[product_type_prev]),
+        's02_inventory_stock_sales_detail_d'[product_type_prev] IN __SelectedPTSlicer
+    )
 
 // ── 可见 size 集合：该分组内 This Period 快照日有库存金额的 size ──
 // 判定与视觉级「EOH Amt% Value 不为空」筛选器一致
@@ -527,6 +574,8 @@ VAR __VisibleSizes =
 VAR __Numerator =
     CALCULATE(
         SUM('s02_inventory_stock_sales_detail_d'[msrp_inv_amt]),
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilterLP,
         's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate_LY
     )
 
@@ -536,6 +585,8 @@ VAR __Denominator =
         SUM('s02_inventory_stock_sales_detail_d'[msrp_inv_amt]),
         REMOVEFILTERS('s02_inventory_stock_sales_detail_d'[sku_size]),
         __VisibleSizes,
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilterLP,
         's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate_LY
     )
 
@@ -1223,3 +1274,4 @@ Top Size Inventory Row IsVisible =
 16. **视觉级度量筛选器污染候选迭代（已修复）**：Rank = N 视觉级筛选器落地为对 (ax_class, sku_size_category, sku_size) 的跨列组合筛选，度量值内部候选迭代（RANKX/ADDCOLUMNS 的上下文转换）与该组合筛选取交集时，**候选会在 RANKX 迭代阶段取 BLANK**，导致名次虚增（实证：XXL 行 PctRank 2→3、Sort Key 1002→1003，仅受影响行出错、其余行全对，取消筛选器后恢复正确——与注意事项 13 的 Rank 显示恒 1 同源）。修复：候选值计算用 REMOVEFILTERS(三列组合) 清除复合筛选（不能只 ALL/REMOVEFILTERS 单列，也不能 REMOVEFILTERS 整表否则连外部筛选一并丢失）+ TREATAS 重建候选组，一次计算物化为列后 FILTER 与 RANKX 共用，消除两阶段不一致。v1.1 后该机制仅保护 L1 分组候选（组内 size 候选迭代已随 L3 改 size_rank 直接取值整体移除）。注意事项 13 的 Rank 恒 1 现象不受此修复影响（Rank 仅作筛选、显示值无需准确）。
 17. **当期空值行排序与上期值口径**：① 空值垫底——size_rank 为空（尺码未命中 dim_t00_size_category_mapping）的行排序键以 999,999 哨兵值垫底组内最后（多个空 rank 行之间顺序不确定，属映射未覆盖数据，建议补映射）；② LP 分母限定可见 size 集合（2026-10-15 业务确认，替代此前“分母含被过滤行上期金额”的旧结论）——LP 类 Value 分母经 REMOVEFILTERS(sku_size) 上卷至分组层级后，按 __VisibleSizes（This Period 有金额的 size，判定与「Value 不为空」筛选器一致）限定汇总范围：当期空、上期有值行（如上期 1.8%）的上期金额不进入 LP 分母，LP 占比基数 = 显示行汇总；限定在度量值内部实现，与页面是否配置「不为空」筛选器无关——过滤与否剩余行 LP 值一致；若保留空行显示（垫底），其 LP 行基于同一分母，显示行 LP% 合计可超 100%（基数不含未显示贡献）；当期占比无需同款限定（空行当期金额为 0，全量汇总与显示行汇总数值恒等）；③ 零值与真空区分：占比 0%（有记录、金额极小）非空，不会被「不为空」筛选器排除，组内按其 size_rank 正常排序（v1.1 组内顺序与指标值无关）。
 18. **隐藏三列均显示为 0 的行（v1.5 判定升级 / v1.6 度量改名；仅视觉筛选器，不改口径）**：Sales / Inventory 8 张表格末尾各保留一条 `IsVisible = 1` 视觉级筛选器。两个辅助度量 `Top Size Sales Row IsVisible` / `Top Size Inventory Row IsVisible`（v1.6 由 `Top Size Sales SLS Amt% IsVisible` / `Top Size Inventory EOH Amt% IsVisible` 改名，判定逻辑不变）采用**三列联合判定**：仅当「当期占比 / LP 占比 / vs LP」三列按各自显示精度均为 0 时返回 0（隐藏）；任一列显示非 0 即返回 1（保留）。① **阈值**：占比列 1 位小数（`#,##0.0%`）→ `0.0005`（0.05%，四舍五入后显示 `0.0%`）；vs LP 列整数 bp（`#,##0bp`）→ `0.00005`（0.5bp，×10000 后四舍五入显示 `0bp`）；若占比列改为 0 位小数（`#,##0%`），占比阈值改为 `0.005`，vs LP 阈值不变。② **v1.4 误隐藏场景（v1.5 修正）**：当期 `0.0%` 但 LP 显示 `0.1%`（承载上期信息）→ 保留；当期与 LP 均 `0.0%` 但 vs LP 显示非 `0bp`（如 `10bp`）→ 保留；仅 `0.0% / 0.0% / 0bp` 三列同时成立才隐藏。③ **用 ABS 而非直接比较**：退货导致的较大负占比（如 `-5%`）保留，避免误伤。④ **BLANK 按 0 参与判定**（显示 `-`）：当期真空但 LP 有值的行不再被 IsVisible 单独隐藏；若同时保留「Value 不为空」筛选器，仍由该筛选器排除（语义与注意事项 6 一致），移除「不为空」后此类行会以 `- / LP% / -` 显示。⑤ **不改占比口径与分母**：分母仍为该 ax_class + size_category 的全量金额，被隐藏行金额仍留在分母中，因此组内**显示行占比合计会略低于 100%**（少掉的部分 = 被隐藏行真实占比之和）；1 位小数显示下通常仍呈现 `100.0%` 或 `99.9%`，属四舍五入巧合，非严格 100%。⑥ **测试 SQL 不变**：仍输出全部行便于对数，对数时按三列显示精度忽略「三列均显示为 0」的行。
+19. **LP 基线 product_type 上年同季**：LP SLS Amt% / LP EOH Amt% 的 Last Period 分子与分母在 CALCULATE 内移除 `Slicer_Product_Type`，再以 `product_type_prev IN VALUES('Slicer_Product_Type'[product_type])`（CALCULATE 外捕获）过滤；This 侧指标、Top4 排名与可见 size 判定均不变。行维度为 ax_class / sku_size_category / sku_size，product_type 不上轴，不存在事实表列行筛选，因此只需移除切片器一层，不能对事实表整表 REMOVEFILTERS。切片器未选（全选）时的边界见待业务确认事项 §3。

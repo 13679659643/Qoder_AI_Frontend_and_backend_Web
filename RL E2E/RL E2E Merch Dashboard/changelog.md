@@ -159,6 +159,45 @@
 
 ## [Dimension Cross Analysis] 模块
 
+## [2026-12-09 11:00] DAX 修改 + 测试 SQL 重构 — LP 基线改为 product_type 上年同季映射（字段参数事实表行，双层移除）（Handbags Sales Analysis by Dimension v1.1 → v1.2）
+
+- **模块**: Dimension Cross Analysis - 8 Handbags Sales Analysis by Dimension
+- **任务**: 矩阵行来自字段参数（五个字段均为 `s02_trade_sku_data_d` 事实表列，含 product_type），同时受全局多选切片器 `Slicer_Product_Type` 经 1:N 传导；LP 基线需按上年同季映射，度量名称不变
+- **操作**: 修改
+- **变更内容**:
+  - `Handbags Sales LP SLS Amt% Value`（§4.5）3 处改造：LP 销售分子、LP 占比分母；`Handbags Sales LP EOH Unit Value`（§4.12）1 处 LP 快照库存
+  - 两层筛选源同时处理：`REMOVEFILTERS('Slicer_Product_Type')` 只去切片器传导，Season 上到行轴时事实表列 `product_type` 还有行级筛选，必须再 `REMOVEFILTERS('s02_trade_sku_data_d'[product_type])`；只移除其中一层会让 `product_type = 当前季` 与 `product_type_prev = 当前季` 交集为空
+  - LP 销售分子按行取值：`ISINSCOPE(trade[product_type])` + `VALUES(trade[product_type])`，Season 行取上一季（FA26 行 → prev FA25），其他行模式 / 小计 / 总计回退切片器选中值；用布尔 IF 内嵌于 FILTER 实现（不返回表变量）
+  - LP 销售分母用切片器外部选中值构造 prev 过滤器（`__PrevFilterTradeTotal`），不能复用行值，否则占比恒 100%；分母 ALLSELECTED 保留 spu_model / ax_sub_class / ax_class / sku_size 四列，对 fact[product_type] 与切片器显式 REMOVEFILTERS，规避 ALLSELECTED(product_type) 与 REMOVEFILTERS 的语义冲突
+  - LP 快照库存（§4.12）：CALCULATETABLE 加 `REMOVEFILTERS('Slicer_Product_Type')`，Season 谓词由 `product_type IN 行值` 改为 prev 布尔 IF（行值 / 切片器选中值切换）
+  - 只移除 product_type 列，绝不对事实表整表 REMOVEFILTERS（否则品类 / 行维度 / 渠道筛选全被清空）
+  - 测试 SQL `test_Handbags_Sales_ms.sql` 四段重构：This 侧 CTE `product_type IN`、LP 侧 CTE `product_type_prev IN`，两组不合并；LP 占比分母改用标量 `trade_total_lp`（prev 选中值合计）；五维明细段 LP 按 `product_type_prev AS product_type` 分组并与行 product_type 关联
+  - 文档同步：版本头、关联维度、筛选影响范围、§1.3 / §1.5 口径表、§3.1–§3.3 分层说明、新增 §3.5「两层移除」专节、§4.5 / §4.12 DAX、§6.2 切片器、§7 指标清单、注意事项 14
+- **关联文件**: Dimension Cross Analysis/8 Handbags Sales Analysis by Dimension/Handbags_Sales_ms.md；同目录 test_Handbags_Sales_ms.sql；待业务确认事项_product_type上年同季口径.md
+- **备注**: 度量名称不变；Season 未上到行轴时事实表列无行级筛选，第二层移除为无害的一致性写法；切片器未选（全选）时 LP 只含 prev 落在切片器值域的行的边界属既有待确认事项 §3 范围
+
+---
+
+## [2026-12-09 10:00] DAX 修改 + 测试 SQL 修改 — LY/LP 基线改为 product_type 上年同季映射（Dimension Cross Analysis：Label & Product Type v1.5 / Label & Division v1.3 / MD Sales v1.1 / Platform Merchandising 矩阵 v1.3 · 卡片 v1.2 / Handbags & Outwear v1.2）
+
+- **模块**: Dimension Cross Analysis - 1 Label & Product Type Inventory Structure / 2 Product Type Sales & Inventory Structure / 3 MD Sales Structure / 5 Platform Merchandising Performance / 7 Handbags Sales Performance
+- **任务**: 四个子模块全部 LP / LY 对比基线统一改为 product_type 上年同季口径（切片器选中值 → product_type_prev 过滤），与 Merchandise Performance Overview 模块已落地映射保持一致；度量名称全部不变
+- **操作**: 修改
+- **变更内容**:
+  - Label & Product Type Inventory Structure（v1.4 → v1.5）：`Label & PT Table LP SLS Amt% Value`（§4.3）/ `Label & PT Table LP EOH Amt% Value`（§4.8）分子分母均加 REMOVEFILTERS('Slicer_Product_Type') + product_type_prev 过滤器；product_type 可上行，占比分母用 `CALCULATETABLE(VALUES(...), ALLSELECTED('Slicer_Product_Type'))` 外部选中值单独构造 prev 过滤器（避免分母 = 分子占比恒 100%）
+  - Product Type Sales & Inventory Structure（v1.2 → v1.3）：LP / LY SLS Amt%、LP / LY EOH Amt%（§4.3 / §4.4 / §4.11 / §4.12）及 SLS / EOH Amt LP / LY 金额基线（§4.19 / §4.20 / §4.22 / §4.23）共 8 个度量映射；行维度为 AX_Class（product_type 不上行），分子分母共用同一组选中值
+  - MD Sales Structure（v1.0 → v1.1）：`MD Sales Table LP SLS Amt% Value`（§4.3）/ `LP MSRP Amt% Value`（§4.10）分子分母均映射；行维度为 md_type，共用同一 prev 过滤器
+  - Platform Merchandising Performance 矩阵（v1.2 → v1.3）：`Platform Merchandising LY Base Value`（§4.2）的 LP 分子 / LP 分母 2 处 CALCULATE 映射；行维度为 framework / category，共用同一 prev 过滤器
+  - Platform Merchandising Performance 卡片（v1.1 → v1.2）：`Platform Merchandising Card SLS Amt% vs LP Value`（§3.3）的 LP 分子 / LP 分母 2 处 CALCULATE 映射；无行维度
+  - Handbags & Outwear Sales Performance（v1.1 → v1.2）：`Handbags & Outwear Sales LY Base Value`（§4.2）的 `__SLSAmt_Last` / `__SLSAmt_Total_LP`（s02_trade，`__PrevFilter_Trade`）与 `__EOHUnit_LP`（s02_inventory，`__PrevFilter_Inv`）3 处 CALCULATE 映射；行维度为 spu_model，产品 / 库存两侧各用一个 prev 过滤器
+  - 通用模式：VALUES('Slicer_Product_Type'[product_type]) 在所有 CALCULATE 之前捕获，基线 CALCULATE 内 REMOVEFILTERS('Slicer_Product_Type') + product_type_prev IN 选中值（两步缺一不可）；This / TY 侧度量不变
+  - 测试 SQL 同步：`test_Label_&_Product_Type_table_1_主视图.sql` 重构（新增 trade_agg_last / inv_agg_last 按 product_type_prev 分组、行值与基线同维度 LEFT JOIN）；`test_Label_&_Division_table.sql` 两段各拆出 4 个基线 CTE（product_type_prev 仅作 WHERE 条件）；`test_MD_Sales_table.sql` 拆出 trade_agg_lp；`test_Handbags_&_Outwear_ms.sql` 两段 This 侧 CTE 补 `product_type IN`、LP 侧 CTE（含 LP 快照库存）补 `product_type_prev IN`，两组条件不合并；子模块 1 另两个交叉视图 SQL 仅补 product_type 切片器条件（无 vs LP 指标）
+  - 文档同步：四份方案的时间口径表、指标清单、口径说明与注意事项均补上年同季映射说明；待业务确认事项 §2.1 / §3.3 / §3.5 增补四个子模块
+- **关联文件**: Dimension Cross Analysis/1 Label & Product Type Inventory Structure/Label_&_Product_Type_table.md 及同目录 3 个 .sql；Dimension Cross Analysis/2 Product Type Sales & Inventory Structure/Label_&_Division_table.md 及 test_Label_&_Division_table.sql；Dimension Cross Analysis/3 MD Sales Structure/MD_Sales_table.md 及 test_MD_Sales_table.sql；Dimension Cross Analysis/5 Platform Merchandising Performance/Platform_Merchandising_ms.md、Platform_Merchandising_Card.md（无独立测试 SQL，验证 SQL 说明未附）；Dimension Cross Analysis/7 Handbags Sales Performance/Handbags_&_Outwear_ms.md 及 test_Handbags_&_Outwear_ms.sql；待业务确认事项_product_type上年同季口径.md
+- **备注**: 商品维度行 / 图例字段来源均为 Slicer_ 维度表（用户确认）；未映射项说明——Item Stockout / Top & OPP SKUs 无 vs LP / vs LY 指标，无需调整；Handbags & Outwear 底表 s02_* 已由数据源加载层生成 product_type_prev，且 Slicer_Product_Type 与所有含 product_type 的事实表建立 1:N 关系，映射方式适用。另需核对：`维度复用/数据源/s02_inventory_stock_sales_detail_d.sql` 与 `_spu.sql` 的参考定义中 CASE 计算缺少 `END AS product_type_prev` 别名行（s02_trade 定义完整），请确认 Power Query 实际写法；product_type 切片器未选（全选）时基线比 Last Period 原始合计少算部分行，属既有待确认事项 §3 范围
+
+---
+
 ## [2026-12-04 16:12] DAX 修改 — Top_SKUs_Analysis_Table v3.0 SKU 颗粒度改 AXC（spu_id）颗粒度
 
 - **模块**: Dimension Cross Analysis - Top & OPP SKUs Analysis（Top 部分）
@@ -545,6 +584,23 @@
 - **备注**: 测试 SQL 本轮未要求，还原要点见方案 §7（inv_agg/grp_avg/trade_agg 三 CTE + 四条件 + 资格集合内 DENSE_RANK）；纯库存无销售 SKU 天然排除（WC 分母 0 → BLANK 不成立，如需纳入需业务确认兑底规则）；Qualify 与 Rank 判定同构双写需同步维护（注 3）
 
 ## [SKU Sales Tracking] 模块
+
+## [2026-12-09 12:00] DAX 修改 + 测试 SQL 修改 — LP 基线改为 product_type 上年同季映射（Top Size v1.7 / Top Color v1.1；Emerging Style / Series Sales 不适用）
+
+- **模块**: SKU Sales Tracking - 1 Top Size Sales Performance / 2 Top Color Sales Performance
+- **任务**: 两个模块的 vs LP 基线统一改为 product_type 上年同季口径（切片器选中值 → product_type_prev 过滤），与 Merchandise Performance Overview / Dimension Cross Analysis 已落地映射保持一致；度量名称全部不变
+- **操作**: 修改
+- **变更内容**:
+  - Top Size Sales Performance（v1.6 → v1.7）：`Top Size Sales LP SLS Amt% Value`（§4.4）的 LP 销售分子 / 分母、`Top Size Inventory LP EOH Amt% Value`（§4.7）的 LP 快照分子 / 分母共 4 处 CALCULATE，均加 `REMOVEFILTERS('Slicer_Product_Type')` + `product_type_prev IN` 选中值过滤器；LP 分母的可见 size 集合限定（`__VisibleSizes`，This Period 判定）保持不变
+  - Top Color Sales Performance（v1.0 → v1.1）：`Top Color Sales LP SLS Amt Value`（§4.11）分子、`Top Color Sales LP SLS Amt% Value`（§4.12）分子 / 分母共 3 处 CALCULATE 映射；LP 占比分母仍为全量 color（prev 选中值下的全量）
+  - 两个模块行维度均不含 product_type（Top Size：ax_class / sku_size_category / sku_size；Top Color：color_name），事实表 product_type 只受切片器经 1:N 传导的单一筛选，因此只需移除切片器一层；只移除 product_type 相关筛选，不对事实表整表 REMOVEFILTERS；This 侧指标、Top4 / Top10 排名、可见 size 判定与币种换算均不变
+  - 测试 SQL 同步：`test_Top_Size_Sales_Performance_table.sql` 8 段 This 侧 `product_type IN`、Last 侧 `product_type_prev IN`（row_amt 按日期分支分别带条件，窗口 last_denom 自动继承）；`test_Top_Color_Sales_Performance_table.sql` row_agg_this / Inventory row_agg 加 `product_type IN`、row_agg_lp 加 `product_type_prev IN`；两组条件不合并
+  - 文档同步：两份方案版本头、关联维度、筛选影响范围、指标清单 / 时间口径表、§3 分层与占比说明、新增 §3.6「LP 基线的 product_type 上年同季映射」、§4 对应 DAX、注意事项 19
+  - 不适用项：Emerging Style Identification、Series Sales Performance 仅有 This Period / End Period / YTD / LTD 口径，无 vs LP / vs LY 指标，无需调整
+- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md 及 test_Top_Size_Sales_Performance_table.sql；SKU Sales Tracking/2 Top Color Sales Performance/Top_Color_Sales_Performance_table.md 及 test_Top_Color_Sales_Performance_table.sql；待业务确认事项_product_type上年同季口径.md
+- **备注**: 度量名称不变；切片器未选（全选）时 LP 只含 prev 落在切片器值域的行，属既有待确认事项 §3 范围。Top Size 测试 SQL 沿用原有的可见 size 窗口口径，本次仅补 product_type 条件
+
+---
 
 ## [2026-12-04 11:40] DAX 改名 — Top Size IsVisible 辅助度量更名为 Row IsVisible（v1.6）
 

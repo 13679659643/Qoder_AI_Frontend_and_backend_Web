@@ -1,11 +1,11 @@
 # MD Sales Table 表格解决方案
 
-> **版本**: v1.0
+> **版本**: v1.1
 > **模块**: RL E2E Merch Dashboard - Dimension Cross Analysis Tab - MD Sales Structure
 > **关联口径**: 口径文档/口径Markdown格式/Dimension Cross Analysis.md - 子模块六（§19~§20）
 > **数据底表**: a02_e2e_product_performance_sales_summary_d
-> **关联维度**: Slicer_Time_Frame_Min_This / Max_This / Min_Last / Max_Last（时间，断开维度）；Slicer_Md_Type（行字段来源，一对多关联）；Slicer_Division（Division 商品维度，一对多关联）；Slicer_Currency_Selection（币种，断开维度）
-> **筛选影响范围**: date（断开维度，DAX 显式筛选）+ 渠道（Platform + Store Name）+ Division + 其余商品维度切片器（外部筛选）
+> **关联维度**: Slicer_Time_Frame_Min_This / Max_This / Min_Last / Max_Last（时间，断开维度）；Slicer_Md_Type（行字段来源，一对多关联）；Slicer_Division（Division 商品维度，一对多关联）；Slicer_Product_Type（product_type 商品维度，一对多关联；LP 基线经 product_type_prev 上年同季映射）；Slicer_Currency_Selection（币种，断开维度）
+> **筛选影响范围**: date（断开维度，DAX 显式筛选）+ 渠道（Platform + Store Name）+ Division + product_type + 其余商品维度切片器（外部筛选）
 
 ---
 
@@ -31,22 +31,23 @@
 | ---- | --------------- | --------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------- | -------------------------------- |
 | 1    | SLS Amt%        | §19      | This Period（区间）            | 分子：各 md_type 下 sum(net_sales_amt)；分母：ALLSELECTED(md_type) 全量 sum(net_sales_amt)（保留 Division 筛选） | percent_0dp → `#,##0%`        |
 | 2    | SLS Amt         | §19 附属 | This Period（区间）            | 各 md_type 下 sum(net_sales_amt)，与 SLS Amt% 分子同口径                                                         | currency → 币种符号 + `#,##0` |
-| 3    | SLS Amt% vs LP  | §19 附属 | This − Last Period（差值 bp） | SLS Amt%（this period）− SLS Amt%（last period），**×10000 转 bp 在 Value 层完成**（Y 轴刻度即 bp 数值） | integer_bp → `#,##0bp`        |
+| 3    | SLS Amt% vs LP  | §19 附属 | This − Last Period（差值 bp） | SLS Amt%（this period）− SLS Amt%（last period），**×10000 转 bp 在 Value 层完成**（Y 轴刻度即 bp 数值）；LP 基线商品维度为 product_type 上年同季 | integer_bp → `#,##0bp`        |
 | 4    | MSRP Amt%       | §20      | This Period（区间）            | 分子：各 md_type 下 sum(msrp_net_sales_amt)；分母：ALLSELECTED(md_type) 全量 sum(msrp_net_sales_amt)             | percent_0dp → `#,##0%`        |
 | 5    | MSRP Amt        | §20 附属 | This Period（区间）            | 各 md_type 下 sum(msrp_net_sales_amt)，与 MSRP Amt% 分子同口径                                                   | currency → 币种符号 + `#,##0` |
-| 6    | MSRP Amt% vs LP | §20 附属 | This − Last Period（差值 bp） | MSRP Amt%（this period）− MSRP Amt%（last period），×10000 转 bp 在 Value 层完成                               | integer_bp → `#,##0bp`        |
+| 6    | MSRP Amt% vs LP | §20 附属 | This − Last Period（差值 bp） | MSRP Amt%（this period）− MSRP Amt%（last period），×10000 转 bp 在 Value 层完成；LP 基线商品维度为 product_type 上年同季                               | integer_bp → `#,##0bp`        |
 
 ### 1.3 时间口径
 
 | 口径                              | 时间范围                                                                                            | 适用指标                                                   |
 | --------------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | This Period（区间类）             | data_date ∈ [Slicer_Time_Frame_Min_This[TimeFrame_Min], Slicer_Time_Frame_Max_This[TimeFrame_Max]] | SLS Amt%、SLS Amt、MSRP Amt%、MSRP Amt 及 vs LP 的 this 侧 |
-| Last Period（vs LP 基线，区间类） | data_date ∈ [Slicer_Time_Frame_Min_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]] | LP SLS Amt%、LP MSRP Amt%（vs LP 的 last 侧）              |
+| Last Period（vs LP 基线，区间类） | data_date ∈ [Slicer_Time_Frame_Min_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]]（商品维度为 product_type_prev 上年同季） | LP SLS Amt%、LP MSRP Amt%（vs LP 的 last 侧）              |
 
 说明：
 
 - 本板块全部指标为销售区间类（双底表中的 sales 表），无期末时点类指标
 - Last Period 直接读 Last Period 日期切片器（Min_Last / Max_Last 表的 TimeFrame_Min / TimeFrame_Max），对比期由切片器选择决定，依赖模型中 Last 表与主时间筛选器的既有关系配置
+- LP 基线商品维度 = 上年同季（v1.1）：LP 聚合先整表移除 Slicer_Product_Type 筛选，再按事实表 product_type_prev ∈ 切片器当前选中值过滤（上年同季口径），其余筛选照常生效
 
 ### 1.4 币种口径
 
@@ -85,6 +86,8 @@ Value（口径计算）
     保留 Division / 渠道 / 商品维度切片器等全部外部筛选
 ←  金额类 Value 层完成币种汇率换算（原始 CNY ÷ Currency_ExchangeRate）
 ←  LP 中间度量值（LP SLS Amt% / LP MSRP Amt%）供 vs LP 派生引用
+←  LP 基线商品维度 = product_type_prev 上年同季（REMOVEFILTERS(Slicer_Product_Type)
+    + product_type_prev IN 切片器选中值，分子分母同一 prev 过滤器）
 ↓
 vs LP Value（差值 ×10000，bp 数值）
 ←  This 期占比 − LP 期占比 后 ×10000，直接返回 bp 数值（如 -152）
@@ -108,6 +111,7 @@ Display（格式化显示）
 - vs LP Value = (This 期占比 − LP 期占比) × 10000，直接返回 bp 数值；任一侧 BLANK 时返回 BLANK（避免单侧缺失产生失真差值）
 - **×10000 转换在 Value 层完成**：柱形图 Y 轴直接绑定 vs LP Value 度量值，轴刻度显示 bp 数值（如 -152、-100、-50）；Display 层仅做 FORMAT(#,##0) & "bp" 拼接，不再乘算
 - 差值依赖 LP 基线占比：LP SLS Amt% / LP MSRP Amt% 作为独立中间度量值输出（分母机制、时间口径与 This 侧一致，仅时间范围替换为 Last Period）
+- LP 基线商品维度 = product_type_prev 上年同季：分子与分母 CALCULATE 内均加 `REMOVEFILTERS('Slicer_Product_Type')` + `product_type_prev IN 切片器选中值`（移除前先捕获 VALUES）；本模块行维度为 md_type，product_type 不上行，分子分母共用同一 prev 过滤器
 
 ### 3.4 度量值命名与组织
 
@@ -197,27 +201,42 @@ MD Sales Table LP SLS Amt% Value =
 // Display Folder: MD Sales Structure\Base Metrics
 // 用途: Last Period 销售金额占比，供 SLS Amt% vs LP 派生引用，不直接进视觉对象
 // 依赖: Slicer_Time_Frame_Min_Last[TimeFrame_Min] / Slicer_Time_Frame_Max_Last[TimeFrame_Max]
+//       Slicer_Product_Type[product_type]
 // 口径: 与 SLS Amt% 同构（分母 ALLSELECTED(md_type) 保留外部筛选），
-//       仅时间范围替换为 Last Period 日期切片器（对比期由切片器选择决定）
+//       仅时间范围替换为 Last Period 日期切片器（对比期由切片器选择决定）；
+//       LP 基线商品维度 = product_type_prev 上年同季（本模块行维度为
+//       md_type，product_type 不上行，分子分母共用同一 prev 过滤器）
 // ========================================
+
+// ── 切片器选中值捕获（必须在移除筛选前取 VALUES）──
+VAR __SelectedProductType = VALUES('Slicer_Product_Type'[product_type])
+VAR __PrevFilter_Sales =
+    FILTER(
+        ALL('a02_e2e_product_performance_sales_summary_d'[product_type_prev]),
+        'a02_e2e_product_performance_sales_summary_d'[product_type_prev] IN __SelectedProductType
+    )
 
 // ── Last Period 时间区间（vs LP 基线）──
 VAR __PeriodMin_LP = SELECTEDVALUE(Slicer_Time_Frame_Min_Last[TimeFrame_Min])
 VAR __PeriodMax_LP = SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Max])
 
-// ── 分子：当前 md_type Last Period 净销售金额 ──
+// ── 分子：当前 md_type Last Period 净销售金额（商品维度按上年同季）──
 VAR __Numerator =
     CALCULATE(
         SUM('a02_e2e_product_performance_sales_summary_d'[net_sales_amt]),
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Sales,
         'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin_LP,
         'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax_LP
     )
 
-// ── 分母：外部筛选上下文下的全量 Last Period 净销售金额 ──
+// ── 分母：外部筛选上下文下的全量 Last Period 净销售金额（同 prev 过滤器）──
 VAR __Denominator =
     CALCULATE(
         SUM('a02_e2e_product_performance_sales_summary_d'[net_sales_amt]),
         ALLSELECTED('Slicer_Md_Type'),
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Sales,
         'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin_LP,
         'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax_LP
     )
@@ -410,27 +429,42 @@ MD Sales Table LP MSRP Amt% Value =
 // Display Folder: MD Sales Structure\Base Metrics
 // 用途: Last Period 货值占比，供 MSRP Amt% vs LP 派生引用，不直接进视觉对象
 // 依赖: Slicer_Time_Frame_Min_Last[TimeFrame_Min] / Slicer_Time_Frame_Max_Last[TimeFrame_Max]
+//       Slicer_Product_Type[product_type]
 // 口径: 与 MSRP Amt% 同构（分母 ALLSELECTED(md_type) 保留外部筛选），
-//       仅时间范围替换为 Last Period 日期切片器
+//       仅时间范围替换为 Last Period 日期切片器；
+//       LP 基线商品维度 = product_type_prev 上年同季（本模块行维度为
+//       md_type，product_type 不上行，分子分母共用同一 prev 过滤器）
 // ========================================
+
+// ── 切片器选中值捕获（必须在移除筛选前取 VALUES）──
+VAR __SelectedProductType = VALUES('Slicer_Product_Type'[product_type])
+VAR __PrevFilter_Sales =
+    FILTER(
+        ALL('a02_e2e_product_performance_sales_summary_d'[product_type_prev]),
+        'a02_e2e_product_performance_sales_summary_d'[product_type_prev] IN __SelectedProductType
+    )
 
 // ── Last Period 时间区间（vs LP 基线）──
 VAR __PeriodMin_LP = SELECTEDVALUE(Slicer_Time_Frame_Min_Last[TimeFrame_Min])
 VAR __PeriodMax_LP = SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Max])
 
-// ── 分子：当前 md_type Last Period 吊牌价净销售金额 ──
+// ── 分子：当前 md_type Last Period 吊牌价净销售金额（商品维度按上年同季）──
 VAR __Numerator =
     CALCULATE(
         SUM('a02_e2e_product_performance_sales_summary_d'[msrp_net_sales_amt]),
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Sales,
         'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin_LP,
         'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax_LP
     )
 
-// ── 分母：外部筛选上下文下的全量 Last Period 吊牌价净销售金额 ──
+// ── 分母：外部筛选上下文下的全量 Last Period 吊牌价净销售金额（同 prev 过滤器）──
 VAR __Denominator =
     CALCULATE(
         SUM('a02_e2e_product_performance_sales_summary_d'[msrp_net_sales_amt]),
         ALLSELECTED('Slicer_Md_Type'),
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Sales,
         'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin_LP,
         'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax_LP
     )
@@ -650,3 +684,4 @@ MD Sales Table IsEmpty =
 6. **币种**：SLS Amt / MSRP Amt 金额附属按 currency 口径处理——Value 层 ÷ Currency_ExchangeRate 换算（RMB 汇率 = 1 时值不变），Display 层拼接 Currency_Symbol（#,##0）；占比与差值类分子分母同币种，不受币种切片器影响
 7. **总计行为**：若表格开启总计行，占比类总计 = 100%（分子分母同范围），vs LP 总计 = 全量分子分母重算后的 bp 差值（非各行差值之和），均为汇总语义下的正确行为
 8. **口径与语法**：口径文档中定义的所有指标必须遵守其数据类型与数据格式，与解决方案存在争议时一切以口径文档为准；DAX 文本常量使用双引号，单引号仅用于表名，列名使用方括号，例如：`[md_type] = "FP"`
+9. **LP 基线商品维度 = 上年同季**：LP SLS Amt% / LP MSRP Amt% 的分子与分母 CALCULATE 内均加 `REMOVEFILTERS('Slicer_Product_Type')` + product_type_prev 过滤器（两步缺一不可，VALUES 必须在移除前捕获）；行维度为 md_type（product_type 不上行），分子分母共用同一组选中值；This 侧度量值（SLS Amt% / MSRP Amt% / SLS Amt / MSRP Amt）不受影响；product_type 切片器未选（全选）时的边界行为待业务确认

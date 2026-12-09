@@ -1,6 +1,6 @@
 # Label & Product Type Inventory Structure 表格解决方案
 
-> **版本**: v1.4（主视图新增 SLS Amt / EOH Amt 两个绝对金额指标（currency：Value 层 ÷ 汇率、Display 层拼接币种符号），时间口径同 SLS Unit / EOH Unit——SLS Amt 取 This Period 区间 sum(net_sales_amt)、EOH Amt 取期末快照日单日 sum(msrp_inv_amt)，无占比分母，详见 §4.39~§4.42）。v1.3（YTD ST% 改为全渠道口径：分子（sales 侧）整表 REMOVEFILTERS Slicer_Platform_Selection / Slicer_Store_Name，与无渠道维度的分母库存对齐，度量名称不变；核对 ALLSELECTED：六 / 五个商品维度表均为整表写法，无列级残留，详见 §4.15 / 注意事项 1、14）。v1.2（MD 口径变更（业务确认）：MD 分子由 md_net_sales_amt 改为 net_sales_amt，MD = 1 − sum(net_sales_amt) / sum(msrp_net_sales_amt)，时间范围仍为 This Period，详见 §4.17 / 指标清单 #8）。v1.1（商品维度 category → ax_class 字段替换（度量名称不变，仅改度量内字段引用与描述）；占比分母 ALLSELECTED 由列级改为六个商品维度表【整表】移除——按列排序 auto-existence 隐藏筛选传播，详见 §4.1 / §3.2）
+> **版本**: v1.5（vs LP 附属的商品维度改为上年同季：LP SLS Amt% / LP EOH Amt% 两个 Last Period 基线解除 Slicer_Product_Type 对事实表的筛选，改按事实表 product_type_prev 过滤；行维度为 Slicer_Product_Type[product_type] 时行上下文自动按该行取上一季；占比分母的 product_type 改用外部选中值 prev 过滤器，其余五维度 ALLSELECTED 整表不变；度量名称不变，详见 §4.3 / §4.8）。v1.4（主视图新增 SLS Amt / EOH Amt 两个绝对金额指标（currency：Value 层 ÷ 汇率、Display 层拼接币种符号），时间口径同 SLS Unit / EOH Unit——SLS Amt 取 This Period 区间 sum(net_sales_amt)、EOH Amt 取期末快照日单日 sum(msrp_inv_amt)，无占比分母，详见 §4.39~§4.42）。v1.3（YTD ST% 改为全渠道口径：分子（sales 侧）整表 REMOVEFILTERS Slicer_Platform_Selection / Slicer_Store_Name，与无渠道维度的分母库存对齐，度量名称不变；核对 ALLSELECTED：六 / 五个商品维度表均为整表写法，无列级残留，详见 §4.15 / 注意事项 1、14）。v1.2（MD 口径变更（业务确认）：MD 分子由 md_net_sales_amt 改为 net_sales_amt，MD = 1 − sum(net_sales_amt) / sum(msrp_net_sales_amt)，时间范围仍为 This Period，详见 §4.17 / 指标清单 #8）。v1.1（商品维度 category → ax_class 字段替换（度量名称不变，仅改度量内字段引用与描述）；占比分母 ALLSELECTED 由列级改为六个商品维度表【整表】移除——按列排序 auto-existence 隐藏筛选传播，详见 §4.1 / §3.2）
 > **模块**: RL E2E Merch Dashboard - Dimension Cross Analysis Tab - Label & Product Type Inventory Structure
 > **关联口径**: 口径文档/口径Markdown格式/Dimension Cross Analysis.md - 子模块一~子模块四（§1~§16）
 > **数据底表（销售类）**: a02_e2e_product_performance_sales_summary_d
@@ -43,8 +43,8 @@
 | ---- | -------------- | --------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
 | 1    | SLS Amt%       | §1 / §9       | This Period（区间）           | 分子：行维度下 sum(net_sales_amt)；分母：ALLSELECTED 六维度 sum(net_sales_amt)                                     | percent_0dp → `#,##0%`        |
 | 2    | EOH Amt%       | §2 / §10      | End Period（期末时点）        | 分子：行维度下 sum(msrp_inv_amt)；分母：ALLSELECTED 六维度 sum(msrp_inv_amt)                                       | percent_0dp → `#,##0%`        |
-| 3    | SLS Amt% vs LP | §1 / §9 附属  | This − Last（差值）          | SLS Amt%（this period）− SLS Amt%（last period），原始差值，×10000 转 bp 在 Display 层                           | delta_bp → `#,##0bp`          |
-| 4    | EOH Amt% vs LP | §2 / §10 附属 | 快照日 this − 快照日 LP      | EOH Amt%（this 快照日）− EOH Amt%（LP 快照日），原始差值，×10000 转 bp 在 Display 层                             | delta_bp → `#,##0bp`          |
+| 3    | SLS Amt% vs LP | §1 / §9 附属  | This − Last（差值）          | SLS Amt%（this period）− SLS Amt%（last period，商品维度为 product_type 上年同季），原始差值，×10000 转 bp 在 Display 层   | delta_bp → `#,##0bp`          |
+| 4    | EOH Amt% vs LP | §2 / §10 附属 | 快照日 this − 快照日 LP      | EOH Amt%（this 快照日）− EOH Amt%（LP 快照日，商品维度为 product_type 上年同季），原始差值，×10000 转 bp 在 Display 层 | delta_bp → `#,##0bp`          |
 | 5    | SLS Unit       | §3 / §11      | This Period（区间）           | 行维度下 sum(net_sales_qty)                                                                                        | integer → `#,##0`             |
 | 6    | EOH Unit       | §4 / §12      | End Period（期末时点）        | 行维度下 sum(inv_qty)                                                                                              | integer → `#,##0`             |
 | 7    | YTD ST%        | §5 / §13      | YTD 区间 + 期末时点（跨双表） | sales.net_sales_qty / (sales.net_sales_qty + inv.inv_qty)，sales 侧为 YTD 区间（全渠道，v1.3），inv 侧为快照日单日 | percent_0dp → `#,##0%`        |
@@ -70,9 +70,9 @@
 | 口径                                    | 时间范围                                                                                                                                     | 适用指标                                                       |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | This Period（区间类）                   | data_date ∈ [Slicer_Time_Frame_Min_This[TimeFrame_Min], Slicer_Time_Frame_Max_This[TimeFrame_Max]]                                          | SLS Amt%、SLS Unit、SLS Amt、MD 及占比分子分母                 |
-| Last Period（vs LP 基线，区间类）       | data_date ∈ [Slicer_Time_Frame_Min_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]]                                          | LP SLS Amt%（vs LP 附属的 LP 侧）                              |
+| Last Period（vs LP 基线，区间类）       | data_date ∈ [Slicer_Time_Frame_Min_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]]（商品维度为 product_type_prev 上年同季）          | LP SLS Amt%（vs LP 附属的 LP 侧）                              |
 | End Period（期末时点类）                | end period 范围 [Slicer_Time_Frame_Max_This[TimeFrame_Min], Slicer_Time_Frame_Max_This[TimeFrame_Max]] 内**最后一个有数据的快照日**    | EOH Amt%、EOH Unit、EOH Amt 及其占比分子分母、YTD ST% 库存分母 |
-| End Period LP（期末时点类，vs LP 基线） | end period LP 范围 [Slicer_Time_Frame_Max_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]] 内**最后一个有数据的快照日** | LP EOH Amt%（vs LP 附属的 LP 侧）                              |
+| End Period LP（期末时点类，vs LP 基线） | end period LP 范围 [Slicer_Time_Frame_Max_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]] 内**最后一个有数据的快照日**（商品维度为 product_type_prev 上年同季） | LP EOH Amt%（vs LP 附属的 LP 侧）                              |
 | YTD（财年区间类）                       | data_date ∈ [Slicer_Time_Frame_Max_This[Fiscal_Year_First_Day], Slicer_Time_Frame_Max_This[TimeFrame_Max]]                                  | YTD ST% 销售侧                                                 |
 
 说明：
@@ -116,7 +116,9 @@ Value（口径计算，保留原始小数）
 ←  主视图占比分母：ALLSELECTED 六个商品维度表【整表】（移除行维度筛选，保留外部切片器）
 ←  交叉视图占比分母：ALLSELECTED 五个交叉维度表字段（移除图例筛选，保留 x 轴基数维度与外部切片器）
 ←  期末快照日先经 REMOVEFILTERS(整表) 确定性取值，不随行上下文 / 切片器漂移
-←  LP 中间度量值（LP SLS Amt% / LP EOH Amt%）供 vs LP 派生引用
+←  LP 中间度量值（LP SLS Amt% / LP EOH Amt%）供 vs LP 派生引用；商品维度为上年同季——
+   解除 Slicer_Product_Type 筛选后按事实表 product_type_prev ∈ 切片器选中值取数（行维度含
+   product_type 时行上下文自动按行取上一季）；占比分母的 product_type 用外部选中值 prev 过滤器
 ←  金额类指标（主视图 SLS Amt / EOH Amt + 交叉视图金额类附属）Value 层完成币种汇率换算（原始 CNY ÷ Currency_ExchangeRate）
 ↓
 vs LP Value（差值，原始小数）
@@ -151,7 +153,7 @@ Display（格式化显示）
 ### 3.4 期末时点与 vs LP
 
 - 期末快照日：`__EndPeriodDate` 在每个库存类 Value 度量内以 `VAR __EndPeriodDate = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])` 确定性取值，不随行维度、切片器或柱形图上下文漂移；LP 侧快照日同法取 end period LP 范围
-- vs LP 附属：LP 侧占比（LP SLS Amt% / LP EOH Amt%）作为独立中间度量值输出（时间范围替换为 Last Period / end period LP，分母机制与 This 侧完全一致），vs LP Value = This 期占比 − LP 期占比（原始差值）；任一期 BLANK 时返回 BLANK（避免单侧缺失产生失真差值）；×10000 转 bp 在 Display 层实现，保证 Value 层差值可复用
+- vs LP 附属：LP 侧占比（LP SLS Amt% / LP EOH Amt%）作为独立中间度量值输出（时间范围替换为 Last Period / end period LP，分母机制与 This 侧一致；商品维度为 product_type 上年同季——解除 Slicer_Product_Type 筛选后按事实表 product_type_prev 取数，分母的 product_type 用外部选中值 prev 过滤器，占比各行之和为 100%），vs LP Value = This 期占比 − LP 期占比（原始差值）；任一期 BLANK 时返回 BLANK（避免单侧缺失产生失真差值）；×10000 转 bp 在 Display 层实现，保证 Value 层差值可复用
 - EOH Amt% vs LP 的双期时点：This 侧取 end period 范围最后快照日，LP 侧取 end period LP 范围最后快照日，两侧各自单日时点值
 
 ### 3.5 度量值命名与组织
@@ -252,28 +254,64 @@ Label & PT Table LP SLS Amt% Value =
 // Display Folder: Label & Product Type Inventory Structure\Base Metrics
 // 用途: Last Period 销售金额占比，供 SLS Amt% vs LP 派生引用，不直接进视觉对象
 // 依赖: Slicer_Time_Frame_Min_Last[TimeFrame_Min] / Slicer_Time_Frame_Max_Last[TimeFrame_Max]
-// 口径: 与 SLS Amt% 同构（分母 ALLSELECTED 六维度），仅时间范围替换为 Last Period
+// 口径: 与 SLS Amt% 同构（分母其余五维度 ALLSELECTED 整表），时间范围替换为 Last Period；
+//       商品维度为上年同季——Last Period 按事实表 product_type_prev 取数，不用 product_type
 // ========================================
 
 // ── Last Period 时间区间（vs LP 基线）──
 VAR __PeriodMin_LP = SELECTEDVALUE(Slicer_Time_Frame_Min_Last[TimeFrame_Min])
 VAR __PeriodMax_LP = SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Max])
 
-// ── 分子：当前行维度值 Last Period 净销售金额 ──
+// ── 商品维度（上年同季）：切片器选中值 ──
+// 必须在移除筛选【之前】的上下文捕获：下方 CALCULATE 内已 REMOVEFILTERS('Slicer_Product_Type')，
+// 在其内部取 VALUES 会还原成全表值，等于没有过滤。未选时 VALUES 即全表值 = 全选；
+// 行维度使用 Slicer_Product_Type[product_type] 时，行上下文中的 VALUES 即当前行值，
+// 该行自动按「上一季」取数（行 FA26 → 去年 FA25）
+VAR __SelectedProductType = VALUES('Slicer_Product_Type'[product_type])
+
+// ── 分母用外部选中值：不能沿用分子的 VALUES——行维度含 product_type 时 VALUES 只含当前行
+// 一个值，分母会与分子相同，占比恒 100%；ALLSELECTED 整表还原外部切片器选中集合 ──
+VAR __SelectedProductType_Total =
+    CALCULATETABLE(
+        VALUES('Slicer_Product_Type'[product_type]),
+        ALLSELECTED('Slicer_Product_Type')
+    )
+
+// ── 上期商品过滤器（分子 / 分母各一个，值域不同）──
+VAR __PrevFilter_Sales =
+    FILTER(
+        ALL('a02_e2e_product_performance_sales_summary_d'[product_type_prev]),
+        'a02_e2e_product_performance_sales_summary_d'[product_type_prev] IN __SelectedProductType
+    )
+VAR __PrevFilter_Sales_Total =
+    FILTER(
+        ALL('a02_e2e_product_performance_sales_summary_d'[product_type_prev]),
+        'a02_e2e_product_performance_sales_summary_d'[product_type_prev] IN __SelectedProductType_Total
+    )
+
+// ── 分子：当前行维度值 Last Period 净销售金额（上年同季）──
+// REMOVEFILTERS 解除切片器经 1:N 关系对事实表 product_type 的筛选（不解除则与
+// product_type_prev 条件同时生效，几乎无数据）；其余五个行维度筛选经关系照常保留
 VAR __Numerator =
     CALCULATE(
         SUM('a02_e2e_product_performance_sales_summary_d'[net_sales_amt]),
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Sales,
         'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin_LP,
         'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax_LP
     )
 
-// ── 分母：外部筛选上下文下的全量 Last Period 净销售金额（ALLSELECTED 六维度表整表）──
+// ── 分母：外部筛选上下文下的全量 Last Period 净销售金额 ──
+// 其余五个维度表 ALLSELECTED 整表（移除视觉对象内部行维度筛选、保留外部切片器）；
+// product_type 改为 REMOVEFILTERS + 外部选中值的 prev 过滤器（不能用 ALLSELECTED 保留
+// 切片器筛选——会与 product_type_prev 条件冲突），占比分母语义与 This 侧一致
 VAR __Denominator =
     CALCULATE(
         SUM('a02_e2e_product_performance_sales_summary_d'[net_sales_amt]),
         ALLSELECTED('Slicer_Label'),
         ALLSELECTED('Slicer_Super_Season'),
-        ALLSELECTED('Slicer_Product_Type'),
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Sales_Total,
         ALLSELECTED('Slicer_AX_Class'),
         ALLSELECTED('Slicer_Md_Type'),
         ALLSELECTED('Slicer_Division'),
@@ -414,8 +452,9 @@ Label & PT Table LP EOH Amt% Value =
 // Display Folder: Label & Product Type Inventory Structure\Base Metrics
 // 用途: LP 期末库存金额占比，供 EOH Amt% vs LP 派生引用，不直接进视觉对象
 // 依赖: Slicer_Time_Frame_Max_Last[TimeFrame_Min] / [TimeFrame_Max]
-// 口径: 与 EOH Amt% 同构（分母 ALLSELECTED 六维度），期末时点替换为
-//       end period LP 范围内最后一个有数据的快照日
+// 口径: 与 EOH Amt% 同构（分母其余五维度 ALLSELECTED 整表），期末时点替换为
+//       end period LP 范围内最后一个有数据的快照日；
+//       商品维度为上年同季——Last Period 按事实表 product_type_prev 取数，不用 product_type
 // ========================================
 
 // ── End Period LP 时间范围（期末时点类，vs LP 基线）──
@@ -425,20 +464,54 @@ VAR __EndPeriodMax_LP = SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Max])
 // ── 期末日期（LP）：end period LP 最后一天 = Max_Last 表 TimeFrame_Max（直接单日过滤）──
 VAR __EndPeriodDate_LP = SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Max])
 
-// ── 分子：当前行维度值 LP 期末库存金额（LP 快照日单日值）──
+// ── 商品维度（上年同季）：切片器选中值 ──
+// 必须在移除筛选【之前】的上下文捕获：下方 CALCULATE 内已 REMOVEFILTERS('Slicer_Product_Type')，
+// 在其内部取 VALUES 会还原成全表值，等于没有过滤。未选时 VALUES 即全表值 = 全选；
+// 行维度使用 Slicer_Product_Type[product_type] 时，行上下文中的 VALUES 即当前行值，
+// 该行自动按「上一季」取数（行 FA26 → 去年 FA25）
+VAR __SelectedProductType = VALUES('Slicer_Product_Type'[product_type])
+
+// ── 分母用外部选中值：不能沿用分子的 VALUES——行维度含 product_type 时 VALUES 只含当前行
+// 一个值，分母会与分子相同，占比恒 100%；ALLSELECTED 整表还原外部切片器选中集合 ──
+VAR __SelectedProductType_Total =
+    CALCULATETABLE(
+        VALUES('Slicer_Product_Type'[product_type]),
+        ALLSELECTED('Slicer_Product_Type')
+    )
+
+// ── 上期商品过滤器（分子 / 分母各一个，值域不同；库存侧 inv 表）──
+VAR __PrevFilter_Inv =
+    FILTER(
+        ALL('a02_e2e_product_performance_inv_summary_d'[product_type_prev]),
+        'a02_e2e_product_performance_inv_summary_d'[product_type_prev] IN __SelectedProductType
+    )
+VAR __PrevFilter_Inv_Total =
+    FILTER(
+        ALL('a02_e2e_product_performance_inv_summary_d'[product_type_prev]),
+        'a02_e2e_product_performance_inv_summary_d'[product_type_prev] IN __SelectedProductType_Total
+    )
+
+// ── 分子：当前行维度值 LP 期末库存金额（LP 快照日单日值，上年同季）──
+// REMOVEFILTERS 解除切片器经 1:N 关系对事实表 product_type 的筛选（不解除则与
+// product_type_prev 条件同时生效，几乎无数据）；其余行维度筛选经关系照常保留
 VAR __Numerator =
     CALCULATE(
         SUM('a02_e2e_product_performance_inv_summary_d'[msrp_inv_amt]),
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Inv,
         'a02_e2e_product_performance_inv_summary_d'[data_date] = __EndPeriodDate_LP
     )
 
-// ── 分母：外部筛选上下文下的全量 LP 期末库存金额（ALLSELECTED 六维度表整表）──
+// ── 分母：外部筛选上下文下的全量 LP 期末库存金额 ──
+// 其余五个维度表 ALLSELECTED 整表；product_type 改为 REMOVEFILTERS + 外部选中值的
+// prev 过滤器（不能用 ALLSELECTED 保留切片器筛选——会与 product_type_prev 条件冲突）
 VAR __Denominator =
     CALCULATE(
         SUM('a02_e2e_product_performance_inv_summary_d'[msrp_inv_amt]),
         ALLSELECTED('Slicer_Label'),
         ALLSELECTED('Slicer_Super_Season'),
-        ALLSELECTED('Slicer_Product_Type'),
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Inv_Total,
         ALLSELECTED('Slicer_AX_Class'),
         ALLSELECTED('Slicer_Md_Type'),
         ALLSELECTED('Slicer_Division'),
@@ -1659,6 +1732,7 @@ FULL OUTER JOIN __inv i ON s.label = i.label
 ### 7.5 vs LP 附属
 
 - 将 7.1 / 7.2 的时间范围替换为 Last Period（Min_Last / Max_Last 表 TimeFrame_Min / TimeFrame_Max；期末时点用 Max_Last 表范围）重跑，得 LP 侧占比；差值（this − last）×10000 与 bp 列对比
+- LP 侧商品条件为 `product_type_prev IN（切片器选中值）`（上年同季），与 TY 侧的 `product_type IN（切片器选中值）` 是两组不同条件，SQL 核对时不可合并
 - 边界对齐：任一期无数据的维度值，Power BI vs LP 显示 "-"（Value 层 BLANK）
 
 ### 7.6 交叉视图金额类附属（Cross Label / Cross PT 的 SLS Amt、EOH Amt）
@@ -1695,3 +1769,9 @@ GROUP BY brand, product_type
 12. **口径与语法**：口径文档中定义的所有指标必须遵守其数据类型与数据格式，与解决方案存在争议时一切以口径文档为准；DAX 文本常量使用双引号，单引号仅用于表名，列名使用方括号，例如：`[md_type] = "FP"`
 13. **金额附属口径**：交叉视图金额类附属与对应占比主指标的分子同维度同时间口径（SLS Amt = SLS Amt% 分子，This Period 区间；EOH Amt = EOH Amt% 分子，快照日单日），仅为金额绝对值，不涉及占比分母；SLS Amt 受渠道筛选影响（sales 侧），EOH Amt 不受（inv 表无渠道字段）
 14. **YTD ST% 全渠道（v1.3）**：`Label & PT Table YTD ST% Value` 的分子 `__SLSQty_YTD` 不再受渠道切片器筛选，CALCULATE 内追加 `REMOVEFILTERS('Slicer_Platform_Selection')` + `REMOVEFILTERS('Slicer_Store_Name')`（整表）；分母 `__InvQty_End` 不变；度量名称不变。三条结论：① `REMOVEFILTERS` 渠道维度表整表即可切断切片器对 sales 的筛选（sales 的渠道过滤是维度表筛选经 1:N 关系传播的结果），**不需要也不应该加 `REMOVEFILTERS(sales)`**——整表移除会误删行维度经关系传播的筛选；② 必须整表而非列级（维度表有按列排序字段，排序列隐藏筛选会独自存活）；③ 前提是渠道筛选只来自这两张维度表且关系单向，若有筛选器直接使用事实表 platform / shop_name 字段，需补事实表列级 REMOVEFILTERS。预期：切换渠道切片器，SLS Amt% / SLS Unit 变化，YTD ST% 不变；测试 SQL 1/3 主视图的 YTD 段本就不带渠道条件，无需改 SQL 逻辑
+15. **vs LP 商品维度 = 上年同季（product_type_prev 映射，v1.5）**：LP SLS Amt% / LP EOH Amt% 两个 Last Period 基线把 Last Period 的商品条件由 product_type 改为事实表 product_type_prev：
+    - **两步缺一不可**：CALCULATE 之外捕获 `__SelectedProductType = VALUES('Slicer_Product_Type'[product_type])`；CALCULATE 内加 `REMOVEFILTERS('Slicer_Product_Type')` + prev 过滤器。只加第二步不加第一步：product_type 与 product_type_prev 两个条件同时生效，LP 基线几乎无数据；只加第一步不加第二步：Last Period 变成全部商品合计。选中值必须在移除筛选之前捕获，写进 CALCULATE 内会被还原成全表值。
+    - **占比分母用外部选中值**：分母的 prev 过滤器取 `CALCULATETABLE(VALUES('Slicer_Product_Type'[product_type]), ALLSELECTED('Slicer_Product_Type'))`（外部切片器选中集合），不能用分子的 `VALUES`——行维度含 product_type 时 VALUES 只含当前行一个值，分母与分子相同，占比恒 100%；其余五个维度表 ALLSELECTED 整表不变。
+    - **行维度为 product_type**：行字段为 `Slicer_Product_Type[product_type]`，行上下文中的 `VALUES` 即当前行值，每行 LP 基线自动取该行季度的上一季（行 FA26 → 去年 FA25）；行 / 列汇总单元格回退切片器选中值。
+    - **未选 / 全选切片器**：LP 基线只统计 product_type_prev 落在切片器表值域内的行，product_type 为空的行、最新一季在 Last Period 已有销售的行（prev = 下一季名称，不在切片器表内）不计入；差异与备选方案见 `待业务确认事项_product_type上年同季口径.md`。
+    - **不受影响的指标**：SLS Amt% / EOH Amt% / SLS Unit / EOH Unit / SLS Amt / EOH Amt / YTD ST% / MD 仍按 product_type 经关系自动筛选，本次未改动。度量名称不变。

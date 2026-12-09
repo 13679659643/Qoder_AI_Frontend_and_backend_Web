@@ -10,6 +10,13 @@
 -- Last Period:       dt ∈ ['2025-03-30', '2025-07-26']（区间汇总）
 -- 库存相关 end period 最后一天 This: '2026-07-25'（快照日单日时点）
 -- 库存相关 end period 最后一天 Last: '2025-07-26'（快照日单日时点）
+-- product_type 切片器:   当期 / This 侧聚合 product_type IN ('FA26', 'FA25', 'BSR', 'PF26')；
+--                        LP 基线聚合（含 LP 快照日库存）改为同一组值的上年同季：
+--                        product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26')。
+--                        两组条件分别位于不同 CTE，不可合并；改切片器选择时同步替换两组列表
+--                        注：product_type_prev 为 Power Query 加载层新增列；若对数环境
+--                        直接查数仓原表无该列，按数据源 CASE 规则内联计算（两位数字结尾
+--                        → 末两位 +1，其余原值）
 --
 -- 文件结构（两段独立执行）:
 --   段 1: TTL 列 7 指标（SLS Unit / SLS Amt / SLS Amt% / Amt vs LP / ST% / EOH / EOH vs LP）
@@ -43,6 +50,9 @@
 --      外部 Slicer_Store_Name 筛选，两侧需同步收窄——例外（v1.1）：ST% 销售侧
 --      全渠道，即使切片器生效该指标也不收窄，对数时其余指标按切片器收窄、
 --      ST% 仍用本文件段 1 无渠道条件的结果
+--   9. LP 基线商品维度 = 上年同季（v1.2）：trade_last / inv_last / trade_total_last
+--      等基线 CTE 用 product_type_prev IN，其余当期 CTE 用 product_type IN；
+--      行维度为 spu_model（product_type 不上行），分子分母共用同一组选中值
 -- ============================================================
 
 -- ══════════════════════════════════════════════════════════════
@@ -67,9 +77,10 @@ trade_this AS (
     WHERE dt >= '2026-03-29' AND dt <= '2026-07-25'
       AND category IN ('Handbags', 'Outerwear')
       AND shop_name IN ('TM', 'JD', 'RLE_CN', 'DY_Family', 'DY_W', 'DY_M')
+      AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26')       -- 【product_type 切片器·当期】
     GROUP BY spu_model
 ),
--- Last Period 销售聚合（Amt vs LP 分母）
+-- Last Period 销售聚合（Amt vs LP 分母；商品维度按上年同季）
 trade_last AS (
     SELECT spu_model,
            SUM(ROUND(product_qty * sales_price, 6)) AS sls_amt
@@ -77,6 +88,7 @@ trade_last AS (
     WHERE dt >= '2025-03-30' AND dt <= '2025-07-26'
       AND category IN ('Handbags', 'Outerwear')
       AND shop_name IN ('TM', 'JD', 'RLE_CN', 'DY_Family', 'DY_W', 'DY_M')
+      AND product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26')  -- 【product_type 切片器·基线，上年同季】
     GROUP BY spu_model
 ),
 -- SLS Amt% 分母: ALLSELECTED 整表 = 移除行分组（不 GROUP BY spu_model），
@@ -87,6 +99,7 @@ trade_total AS (
     WHERE dt >= '2026-03-29' AND dt <= '2026-07-25'
       AND category IN ('Handbags', 'Outerwear')
       AND shop_name IN ('TM', 'JD', 'RLE_CN', 'DY_Family', 'DY_W', 'DY_M')
+      AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26')       -- 【product_type 切片器·当期】
 ),
 -- This 期末快照日库存聚合（单日时点；行维度 / 品类均经关系传导；不限渠道）
 inv_this AS (
@@ -96,15 +109,17 @@ inv_this AS (
     FROM indep_rl_dw.s02_inventory_stock_sales_detail_d
     WHERE dt = '2026-07-25'
       AND category IN ('Handbags', 'Outerwear')
+      AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26')       -- 【product_type 切片器·当期】
     GROUP BY spu_model
 ),
--- LP 期末快照日库存聚合（EOH vs LP 分母）
+-- LP 期末快照日库存聚合（EOH vs LP 分母；商品维度按上年同季）
 inv_last AS (
     SELECT spu_model,
            SUM(stock_inv_qty) AS eoh_unit
     FROM indep_rl_dw.s02_inventory_stock_sales_detail_d
     WHERE dt = '2025-07-26'
       AND category IN ('Handbags', 'Outerwear')
+      AND product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26')  -- 【product_type 切片器·基线，上年同季】
     GROUP BY spu_model
 )
 SELECT
@@ -165,9 +180,10 @@ trade_this AS (
     WHERE dt >= '2026-03-29' AND dt <= '2026-07-25'
       AND category IN ('Handbags', 'Outerwear')
       AND shop_name IN ('TM', 'JD', 'RLE_CN', 'DY_Family', 'DY_W', 'DY_M')
+      AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26')       -- 【product_type 切片器·当期】
     GROUP BY shop_name, spu_model
 ),
--- Last Period 销售聚合（按店铺分组）
+-- Last Period 销售聚合（按店铺分组；商品维度按上年同季）
 trade_last AS (
     SELECT shop_name, spu_model,
            SUM(ROUND(product_qty * sales_price, 6)) AS sls_amt
@@ -175,6 +191,7 @@ trade_last AS (
     WHERE dt >= '2025-03-30' AND dt <= '2025-07-26'
       AND category IN ('Handbags', 'Outerwear')
       AND shop_name IN ('TM', 'JD', 'RLE_CN', 'DY_Family', 'DY_W', 'DY_M')
+      AND product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26')  -- 【product_type 切片器·基线，上年同季】
     GROUP BY shop_name, spu_model
 ),
 -- SLS Amt% 分母（This，按店铺分组）: ALLSELECTED 整表 = 移除行分组、保留店铺渠道
@@ -184,15 +201,17 @@ trade_total_this AS (
     WHERE dt >= '2026-03-29' AND dt <= '2026-07-25'
       AND category IN ('Handbags', 'Outerwear')
       AND shop_name IN ('TM', 'JD', 'RLE_CN', 'DY_Family', 'DY_W', 'DY_M')
+      AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26')       -- 【product_type 切片器·当期】
     GROUP BY shop_name
 ),
--- SLS Amt% 分母（Last，按店铺分组）
+-- SLS Amt% 分母（Last，按店铺分组；商品维度按上年同季）
 trade_total_last AS (
     SELECT shop_name, SUM(ROUND(product_qty * sales_price, 6)) AS sls_amt_total
     FROM indep_rl_dw.s02_trade_sku_data_d
     WHERE dt >= '2025-03-30' AND dt <= '2025-07-26'
       AND category IN ('Handbags', 'Outerwear')
       AND shop_name IN ('TM', 'JD', 'RLE_CN', 'DY_Family', 'DY_W', 'DY_M')
+      AND product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26')  -- 【product_type 切片器·基线，上年同季】
     GROUP BY shop_name
 ),
 -- 占比中间层: This / LP 双期占比（分子 NULL 按 0，分母 NULL 则占比 NULL）

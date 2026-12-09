@@ -2,7 +2,7 @@
 -- 测试 SQL 1/3: 主视图表格（子模块一 Label / 子模块三 Product Type 等，
 --                六种行维度切换一次输出）
 -- 所属模块: RL E2E Merch Dashboard - Dimension Cross Analysis - Label & Product Type Inventory Structure
--- 关联方案: Label_&_Product_Type_table.md（§4.1~§4.18、§4.39~§4.42 主视图度量值）
+-- 关联方案: Label_&_Product_Type_table.md（§4.3 / §4.8 LP 基线度量值，v1.5）
 -- 语法: MySQL 8.0+（CTE / 窗口函数）
 -- 结构: 单段独立执行；Row_Dimension 列区分六种行维度，对数时按 PBI
 --       当前所切行维度筛选该列（如行切到 Label → 只看 Row_Dimension='label'）
@@ -17,6 +17,11 @@
 -- YTD 财年第一天:        '2026-03-29'（FY27 财年第一天，与 This Period 起点
 --                        重合，本参数下 YTD 区间 = This Period；起始月不同时
 --                        同步调整 trade_agg 中 ytd_qty 的 CASE 条件）
+-- product_type 切片器:   product_type IN ('FA26', 'FA25', 'BSR', 'PF26')（默认模拟
+--                        多选，当期 / This 占比分母使用）
+--                        product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26')（同一组值，
+--                        LP 基线使用，上年同季口径）
+--                        改切片器选择时两组 IN 列表同步全文替换，且两组条件不可合并
 -- 其余商品维度切片器:    全选（等价不筛选，不附加条件；如需单项筛选，在
 --                        trade / inv 两侧 WHERE 按已建关系字段同步附加）
 -- sales 表加载过滤:      platform IN ('JD', 'TM', 'RLE', 'DY')（对齐 Power Query
@@ -24,8 +29,8 @@
 --
 -- 口径还原说明:
 --   1. 两张 a02 表日期字段为 data_date（非 dt），ISO 字符串比较与日期比较等价
---   2. 占比分母 = 全量合计（对应 DAX ALLSELECTED 六个商品维度——移除视觉对象
---      内部行维度筛选、保留外部切片器筛选；本参数下外部筛选全选 = 全量）
+--   2. 占比分母 = 全量合计（对应 DAX ALLSELECTED 五个非 product_type 维度 +
+--      product_type 外部选中值 prev 过滤器；本参数下外部筛选全选 = 全量）
 --   3. 六种行维度 UNION ALL 一次输出（label / super_season / product_type /
 --      ax_class / md_type / division），行维度值来自 trade 侧（= Slicer_ 维度
 --      表值域，取自 sales 表 distinct），trade 无记录的维度值不出现在行上，
@@ -54,10 +59,17 @@
 --      PBI 模型值 = 原值 ÷ 当前 Currency_ExchangeRate（RMB 汇率 = 1 时直接对比）；
 --      SLS_Amt 为 This Period 区间汇总（受渠道筛选影响），EOH_Amt 为期末快照日单日
 --      （inv 表无渠道字段，不受渠道筛选影响）
+--  11. LP 基线商品维度 = 上年同季（对齐方案 v1.5）：LP 聚合在独立 CTE
+--      （trade_agg_last / inv_agg_last）完成，分组列中 product_type 换成
+--      product_type_prev、其余五个维度仍按自身值分组——对应 DAX 只解除
+--      Slicer_Product_Type 筛选、其余行维度筛选经关系照常生效；LP CTE 用
+--      product_type_prev IN (...)，当期 CTE 用 product_type IN (...)，两组条件
+--      不可同时出现在同一段。行维度切到 product_type 时，行 FA26 的 LP 侧 =
+--      trade_agg_last 中 product_type_prev = 'FA26' 的合计（去年 FA25）
 -- ======================================================================
 
 WITH
--- ── trade 侧六维度组合粒度（This / Last / YTD 条件聚合；NULL 传播对应 DAX SUM 空值）──
+-- ── trade 侧六维度组合粒度（This / YTD 条件聚合；NULL 传播对应 DAX SUM 空值）──
 trade_agg AS (
     SELECT
         brand,
@@ -68,8 +80,6 @@ trade_agg AS (
         division,
         SUM(CASE WHEN data_date BETWEEN '2026-03-29' AND '2026-07-25'
                  THEN net_sales_amt END)                        AS sls_amt_this,
-        SUM(CASE WHEN data_date BETWEEN '2025-03-30' AND '2025-07-26'
-                 THEN net_sales_amt END)                        AS sls_amt_last,
         SUM(CASE WHEN data_date BETWEEN '2026-03-29' AND '2026-07-25'
                  THEN net_sales_qty END)                        AS sls_unit,
         SUM(CASE WHEN data_date BETWEEN '2026-03-29' AND '2026-07-25'
@@ -80,14 +90,30 @@ trade_agg AS (
                  THEN msrp_net_sales_amt END)                   AS msrp_amt
     FROM indep_rl_ads.a02_e2e_product_performance_sales_summary_d
     WHERE platform IN ('JD', 'TM', 'RLE', 'DY')                 -- 对齐 PBI 数据源加载过滤（与切片器无关）
-      AND (
-            data_date BETWEEN '2026-03-29' AND '2026-07-25'     -- Sales This Period
-         OR data_date BETWEEN '2025-03-30' AND '2025-07-26'     -- Sales Last Period（vs LP 基线）
-      )
+      AND data_date BETWEEN '2026-03-29' AND '2026-07-25'       -- Sales This Period
+      AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26')       -- 【product_type 切片器·当期】
     GROUP BY brand, super_season, product_type, ax_class, md_type, division
 ),
 
--- ── inv 侧六维度组合粒度（双期期末快照单日时点）──
+-- ── LP 基线（上年同季）：分组列 product_type → product_type_prev，其余维度不变 ──
+-- 对应 DAX：REMOVEFILTERS('Slicer_Product_Type') + product_type_prev IN 选中值
+trade_agg_last AS (
+    SELECT
+        brand,
+        super_season,
+        product_type_prev AS product_type,                      -- 分组键按上年同季替换（行 FA26 ← prev = FA26 的行）
+        ax_class,
+        md_type,
+        division,
+        SUM(net_sales_amt)                                      AS sls_amt_last
+    FROM indep_rl_ads.a02_e2e_product_performance_sales_summary_d
+    WHERE platform IN ('JD', 'TM', 'RLE', 'DY')                 -- 对齐 PBI 数据源加载过滤（与切片器无关）
+      AND data_date BETWEEN '2025-03-30' AND '2025-07-26'       -- Sales Last Period（vs LP 基线）
+      AND product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26')  -- 【product_type 切片器·上期，上年同季】
+    GROUP BY brand, super_season, product_type_prev, ax_class, md_type, division
+),
+
+-- ── inv 侧六维度组合粒度（This 期末快照单日时点）──
 inv_agg AS (
     SELECT
         brand,
@@ -96,142 +122,171 @@ inv_agg AS (
         ax_class,
         md_type,
         division,
-        SUM(CASE WHEN data_date = '2026-07-25' THEN msrp_inv_amt END)   AS eoh_amt_this,
-        SUM(CASE WHEN data_date = '2025-07-26' THEN msrp_inv_amt END)   AS eoh_amt_last,
-        SUM(CASE WHEN data_date = '2026-07-25' THEN inv_qty END)        AS eoh_unit
+        SUM(msrp_inv_amt)                                       AS eoh_amt_this,
+        SUM(inv_qty)                                            AS eoh_unit
     FROM indep_rl_ads.a02_e2e_product_performance_inv_summary_d
-    WHERE data_date IN ('2026-07-25', '2025-07-26')             -- 仅双期期末快照日（单日，不可区间求和）
+    WHERE data_date = '2026-07-25'                              -- 仅 This 期末快照日（单日，不可区间求和）
+      AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26')       -- 【product_type 切片器·当期】
     GROUP BY brand, super_season, product_type, ax_class, md_type, division
 ),
 
--- ── 占比分母：全量合计（对应 DAX ALLSELECTED 六维度；外部筛选全选 = 全量）──
+-- ── LP 期末库存（上年同季）：分组列 product_type → product_type_prev ──
+inv_agg_last AS (
+    SELECT
+        brand,
+        super_season,
+        product_type_prev AS product_type,
+        ax_class,
+        md_type,
+        division,
+        SUM(msrp_inv_amt)                                       AS eoh_amt_last
+    FROM indep_rl_ads.a02_e2e_product_performance_inv_summary_d
+    WHERE data_date = '2025-07-26'                              -- LP 期末快照日（单日）
+      AND product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26')  -- 【product_type 切片器·上期，上年同季】
+    GROUP BY brand, super_season, product_type_prev, ax_class, md_type, division
+),
+
+-- ── 占比分母：全量合计（对应 DAX ALLSELECTED 五维度 + product_type 外部选中值 prev 过滤器；
+--    外部筛选全选 = 全量）──
 sales_total AS (
     SELECT
-        SUM(sls_amt_this)   AS total_sls_amt_this,
-        SUM(sls_amt_last)   AS total_sls_amt_last
-    FROM trade_agg
+        (SELECT SUM(sls_amt_this) FROM trade_agg)     AS total_sls_amt_this,
+        (SELECT SUM(sls_amt_last) FROM trade_agg_last) AS total_sls_amt_last
 ),
 inv_total AS (
     SELECT
-        SUM(eoh_amt_this)   AS total_eoh_amt_this,
-        SUM(eoh_amt_last)   AS total_eoh_amt_last
-    FROM inv_agg
+        (SELECT SUM(eoh_amt_this) FROM inv_agg)       AS total_eoh_amt_this,
+        (SELECT SUM(eoh_amt_last) FROM inv_agg_last)  AS total_eoh_amt_last
 ),
 
--- ── 六种行维度上卷（trade 驱动行值，inv 同维度独立上卷后 LEFT JOIN）──
+-- ── 六种行维度上卷（trade 驱动行值；LP 侧按 prev 分组 CTE 以同维度 LEFT JOIN 并入；
+--    仅当期有记录的维度值出现在行上，与 PBI 行为一致——vs LP 任一期 BLANK 即显示 "-"）──
 rollup AS (
     -- 行维度: label
-    SELECT 'label' AS row_dim, tr.dim_val,
-           tr.sls_amt_this, tr.sls_amt_last, tr.sls_unit, tr.ytd_qty, tr.md_amt, tr.msrp_amt,
-           ir.eoh_amt_this, ir.eoh_amt_last, ir.eoh_unit
+    SELECT 'label' AS row_dim, t0.dim_val,
+           t0.sls_amt_this, tl.sls_amt_last, t0.sls_unit, t0.ytd_qty, t0.md_amt, t0.msrp_amt,
+           i0.eoh_amt_this, il.eoh_amt_last, i0.eoh_unit
     FROM (
         SELECT brand AS dim_val,
-               SUM(sls_amt_this) AS sls_amt_this, SUM(sls_amt_last) AS sls_amt_last,
+               SUM(sls_amt_this) AS sls_amt_this,
                SUM(sls_unit)     AS sls_unit,     SUM(ytd_qty)      AS ytd_qty,
                SUM(md_amt)       AS md_amt,       SUM(msrp_amt)     AS msrp_amt
         FROM trade_agg GROUP BY brand
-    ) tr
+    ) t0
+    LEFT JOIN (SELECT brand AS dim_val, SUM(sls_amt_last) AS sls_amt_last
+               FROM trade_agg_last GROUP BY brand) tl ON t0.dim_val = tl.dim_val
     LEFT JOIN (
-        SELECT brand AS dim_val,
-               SUM(eoh_amt_this) AS eoh_amt_this, SUM(eoh_amt_last) AS eoh_amt_last,
-               SUM(eoh_unit)     AS eoh_unit
+        SELECT brand AS dim_val, SUM(eoh_amt_this) AS eoh_amt_this, SUM(eoh_unit) AS eoh_unit
         FROM inv_agg GROUP BY brand
-    ) ir ON tr.dim_val = ir.dim_val
+    ) i0 ON t0.dim_val = i0.dim_val
+    LEFT JOIN (SELECT brand AS dim_val, SUM(eoh_amt_last) AS eoh_amt_last
+               FROM inv_agg_last GROUP BY brand) il ON t0.dim_val = il.dim_val
 
     UNION ALL
     -- 行维度: super_season
-    SELECT 'super_season', tr.dim_val,
-           tr.sls_amt_this, tr.sls_amt_last, tr.sls_unit, tr.ytd_qty, tr.md_amt, tr.msrp_amt,
-           ir.eoh_amt_this, ir.eoh_amt_last, ir.eoh_unit
+    SELECT 'super_season', t0.dim_val,
+           t0.sls_amt_this, tl.sls_amt_last, t0.sls_unit, t0.ytd_qty, t0.md_amt, t0.msrp_amt,
+           i0.eoh_amt_this, il.eoh_amt_last, i0.eoh_unit
     FROM (
         SELECT super_season AS dim_val,
-               SUM(sls_amt_this) AS sls_amt_this, SUM(sls_amt_last) AS sls_amt_last,
+               SUM(sls_amt_this) AS sls_amt_this,
                SUM(sls_unit)     AS sls_unit,     SUM(ytd_qty)      AS ytd_qty,
                SUM(md_amt)       AS md_amt,       SUM(msrp_amt)     AS msrp_amt
         FROM trade_agg GROUP BY super_season
-    ) tr
+    ) t0
+    LEFT JOIN (SELECT super_season AS dim_val, SUM(sls_amt_last) AS sls_amt_last
+               FROM trade_agg_last GROUP BY super_season) tl ON t0.dim_val = tl.dim_val
     LEFT JOIN (
-        SELECT super_season AS dim_val,
-               SUM(eoh_amt_this) AS eoh_amt_this, SUM(eoh_amt_last) AS eoh_amt_last,
-               SUM(eoh_unit)     AS eoh_unit
+        SELECT super_season AS dim_val, SUM(eoh_amt_this) AS eoh_amt_this, SUM(eoh_unit) AS eoh_unit
         FROM inv_agg GROUP BY super_season
-    ) ir ON tr.dim_val = ir.dim_val
+    ) i0 ON t0.dim_val = i0.dim_val
+    LEFT JOIN (SELECT super_season AS dim_val, SUM(eoh_amt_last) AS eoh_amt_last
+               FROM inv_agg_last GROUP BY super_season) il ON t0.dim_val = il.dim_val
 
     UNION ALL
-    -- 行维度: product_type
-    SELECT 'product_type', tr.dim_val,
-           tr.sls_amt_this, tr.sls_amt_last, tr.sls_unit, tr.ytd_qty, tr.md_amt, tr.msrp_amt,
-           ir.eoh_amt_this, ir.eoh_amt_last, ir.eoh_unit
+    -- 行维度: product_type（行值 = product_type；LP 侧按 product_type_prev 分组后以行值关联，
+    -- 即行 FA26 的 LP = prev = FA26 的去年数据）
+    SELECT 'product_type', t0.dim_val,
+           t0.sls_amt_this, tl.sls_amt_last, t0.sls_unit, t0.ytd_qty, t0.md_amt, t0.msrp_amt,
+           i0.eoh_amt_this, il.eoh_amt_last, i0.eoh_unit
     FROM (
         SELECT product_type AS dim_val,
-               SUM(sls_amt_this) AS sls_amt_this, SUM(sls_amt_last) AS sls_amt_last,
+               SUM(sls_amt_this) AS sls_amt_this,
                SUM(sls_unit)     AS sls_unit,     SUM(ytd_qty)      AS ytd_qty,
                SUM(md_amt)       AS md_amt,       SUM(msrp_amt)     AS msrp_amt
         FROM trade_agg GROUP BY product_type
-    ) tr
+    ) t0
+    LEFT JOIN (SELECT product_type AS dim_val, SUM(sls_amt_last) AS sls_amt_last
+               FROM trade_agg_last GROUP BY product_type) tl ON t0.dim_val = tl.dim_val
     LEFT JOIN (
-        SELECT product_type AS dim_val,
-               SUM(eoh_amt_this) AS eoh_amt_this, SUM(eoh_amt_last) AS eoh_amt_last,
-               SUM(eoh_unit)     AS eoh_unit
+        SELECT product_type AS dim_val, SUM(eoh_amt_this) AS eoh_amt_this, SUM(eoh_unit) AS eoh_unit
         FROM inv_agg GROUP BY product_type
-    ) ir ON tr.dim_val = ir.dim_val
+    ) i0 ON t0.dim_val = i0.dim_val
+    LEFT JOIN (SELECT product_type AS dim_val, SUM(eoh_amt_last) AS eoh_amt_last
+               FROM inv_agg_last GROUP BY product_type) il ON t0.dim_val = il.dim_val
 
     UNION ALL
     -- 行维度: ax_class
-    SELECT 'ax_class', tr.dim_val,
-           tr.sls_amt_this, tr.sls_amt_last, tr.sls_unit, tr.ytd_qty, tr.md_amt, tr.msrp_amt,
-           ir.eoh_amt_this, ir.eoh_amt_last, ir.eoh_unit
+    SELECT 'ax_class', t0.dim_val,
+           t0.sls_amt_this, tl.sls_amt_last, t0.sls_unit, t0.ytd_qty, t0.md_amt, t0.msrp_amt,
+           i0.eoh_amt_this, il.eoh_amt_last, i0.eoh_unit
     FROM (
         SELECT ax_class AS dim_val,
-               SUM(sls_amt_this) AS sls_amt_this, SUM(sls_amt_last) AS sls_amt_last,
+               SUM(sls_amt_this) AS sls_amt_this,
                SUM(sls_unit)     AS sls_unit,     SUM(ytd_qty)      AS ytd_qty,
                SUM(md_amt)       AS md_amt,       SUM(msrp_amt)     AS msrp_amt
         FROM trade_agg GROUP BY ax_class
-    ) tr
+    ) t0
+    LEFT JOIN (SELECT ax_class AS dim_val, SUM(sls_amt_last) AS sls_amt_last
+               FROM trade_agg_last GROUP BY ax_class) tl ON t0.dim_val = tl.dim_val
     LEFT JOIN (
-        SELECT ax_class AS dim_val,
-               SUM(eoh_amt_this) AS eoh_amt_this, SUM(eoh_amt_last) AS eoh_amt_last,
-               SUM(eoh_unit)     AS eoh_unit
+        SELECT ax_class AS dim_val, SUM(eoh_amt_this) AS eoh_amt_this, SUM(eoh_unit) AS eoh_unit
         FROM inv_agg GROUP BY ax_class
-    ) ir ON tr.dim_val = ir.dim_val
+    ) i0 ON t0.dim_val = i0.dim_val
+    LEFT JOIN (SELECT ax_class AS dim_val, SUM(eoh_amt_last) AS eoh_amt_last
+               FROM inv_agg_last GROUP BY ax_class) il ON t0.dim_val = il.dim_val
 
     UNION ALL
     -- 行维度: md_type
-    SELECT 'md_type', tr.dim_val,
-           tr.sls_amt_this, tr.sls_amt_last, tr.sls_unit, tr.ytd_qty, tr.md_amt, tr.msrp_amt,
-           ir.eoh_amt_this, ir.eoh_amt_last, ir.eoh_unit
+    SELECT 'md_type', t0.dim_val,
+           t0.sls_amt_this, tl.sls_amt_last, t0.sls_unit, t0.ytd_qty, t0.md_amt, t0.msrp_amt,
+           i0.eoh_amt_this, il.eoh_amt_last, i0.eoh_unit
     FROM (
         SELECT md_type AS dim_val,
-               SUM(sls_amt_this) AS sls_amt_this, SUM(sls_amt_last) AS sls_amt_last,
+               SUM(sls_amt_this) AS sls_amt_this,
                SUM(sls_unit)     AS sls_unit,     SUM(ytd_qty)      AS ytd_qty,
                SUM(md_amt)       AS md_amt,       SUM(msrp_amt)     AS msrp_amt
         FROM trade_agg GROUP BY md_type
-    ) tr
+    ) t0
+    LEFT JOIN (SELECT md_type AS dim_val, SUM(sls_amt_last) AS sls_amt_last
+               FROM trade_agg_last GROUP BY md_type) tl ON t0.dim_val = tl.dim_val
     LEFT JOIN (
-        SELECT md_type AS dim_val,
-               SUM(eoh_amt_this) AS eoh_amt_this, SUM(eoh_amt_last) AS eoh_amt_last,
-               SUM(eoh_unit)     AS eoh_unit
+        SELECT md_type AS dim_val, SUM(eoh_amt_this) AS eoh_amt_this, SUM(eoh_unit) AS eoh_unit
         FROM inv_agg GROUP BY md_type
-    ) ir ON tr.dim_val = ir.dim_val
+    ) i0 ON t0.dim_val = i0.dim_val
+    LEFT JOIN (SELECT md_type AS dim_val, SUM(eoh_amt_last) AS eoh_amt_last
+               FROM inv_agg_last GROUP BY md_type) il ON t0.dim_val = il.dim_val
 
     UNION ALL
     -- 行维度: division
-    SELECT 'division', tr.dim_val,
-           tr.sls_amt_this, tr.sls_amt_last, tr.sls_unit, tr.ytd_qty, tr.md_amt, tr.msrp_amt,
-           ir.eoh_amt_this, ir.eoh_amt_last, ir.eoh_unit
+    SELECT 'division', t0.dim_val,
+           t0.sls_amt_this, tl.sls_amt_last, t0.sls_unit, t0.ytd_qty, t0.md_amt, t0.msrp_amt,
+           i0.eoh_amt_this, il.eoh_amt_last, i0.eoh_unit
     FROM (
         SELECT division AS dim_val,
-               SUM(sls_amt_this) AS sls_amt_this, SUM(sls_amt_last) AS sls_amt_last,
+               SUM(sls_amt_this) AS sls_amt_this,
                SUM(sls_unit)     AS sls_unit,     SUM(ytd_qty)      AS ytd_qty,
                SUM(md_amt)       AS md_amt,       SUM(msrp_amt)     AS msrp_amt
         FROM trade_agg GROUP BY division
-    ) tr
+    ) t0
+    LEFT JOIN (SELECT division AS dim_val, SUM(sls_amt_last) AS sls_amt_last
+               FROM trade_agg_last GROUP BY division) tl ON t0.dim_val = tl.dim_val
     LEFT JOIN (
-        SELECT division AS dim_val,
-               SUM(eoh_amt_this) AS eoh_amt_this, SUM(eoh_amt_last) AS eoh_amt_last,
-               SUM(eoh_unit)     AS eoh_unit
+        SELECT division AS dim_val, SUM(eoh_amt_this) AS eoh_amt_this, SUM(eoh_unit) AS eoh_unit
         FROM inv_agg GROUP BY division
-    ) ir ON tr.dim_val = ir.dim_val
+    ) i0 ON t0.dim_val = i0.dim_val
+    LEFT JOIN (SELECT division AS dim_val, SUM(eoh_amt_last) AS eoh_amt_last
+               FROM inv_agg_last GROUP BY division) il ON t0.dim_val = il.dim_val
 )
 
 SELECT
@@ -240,9 +295,9 @@ SELECT
     sls_amt_this / NULLIF(st.total_sls_amt_this, 0)               AS SLS_Amt_Pct,     -- SLS Amt%（0.2634 → PBI 显示 26%）
     eoh_amt_this  / NULLIF(it.total_eoh_amt_this, 0)              AS EOH_Amt_Pct,     -- EOH Amt%（快照日时点）
     sls_amt_this / NULLIF(st.total_sls_amt_this, 0)
-      - sls_amt_last / NULLIF(st.total_sls_amt_last, 0)           AS SLS_Amt_Pct_vs_LP,   -- vs LP（原始差值，-0.0152 → PBI 显示 -152bp）
+      - sls_amt_last / NULLIF(st.total_sls_amt_last, 0)           AS SLS_Amt_Pct_vs_LP,   -- vs LP（原始差值，-0.0152 → PBI 显示 -152bp；LP 侧为上年同季口径）
     eoh_amt_this  / NULLIF(it.total_eoh_amt_this, 0)
-      - eoh_amt_last  / NULLIF(it.total_eoh_amt_last, 0)          AS EOH_Amt_Pct_vs_LP,   -- vs LP（双期各自快照日）
+      - eoh_amt_last  / NULLIF(it.total_eoh_amt_last, 0)          AS EOH_Amt_Pct_vs_LP,   -- vs LP（双期各自快照日；LP 侧为上年同季口径）
     sls_amt_this                                                  AS SLS_Amt,         -- 主视图 SLS Amt（This Period 区间金额，CNY 原值；PBI = 原值 ÷ 汇率）
     eoh_amt_this                                                  AS EOH_Amt,         -- 主视图 EOH Amt（期末快照日单日金额，CNY 原值；PBI = 原值 ÷ 汇率）
     sls_unit                                                      AS SLS_Unit,

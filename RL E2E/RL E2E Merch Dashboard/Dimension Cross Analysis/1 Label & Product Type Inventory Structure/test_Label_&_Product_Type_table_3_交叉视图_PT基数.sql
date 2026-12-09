@@ -13,6 +13,8 @@
 -- Store Name:            'ALL'（全选，等价不筛选，SQL 中不附加条件）
 -- Sales This Period:     dt ∈ ['2026-03-29', '2026-07-25']（区间汇总）
 -- Inventory This 时点:   dt = '2026-07-25'（This Period 最后一天，单日快照）
+-- product_type 切片器:   product_type IN ('FA26', 'FA25', 'BSR', 'PF26')（默认模拟多选，
+--                        本视图仅当期数据；LP 基线的 product_type_prev 条件见测试 SQL 1/3）
 -- 其余商品维度切片器:    全选（等价不筛选，不附加条件；如需单项筛选，在
 --                        trade / inv 两侧 WHERE 按已建关系字段同步附加）
 -- sales 表加载过滤:      platform IN ('JD', 'TM', 'RLE', 'DY')（对齐 Power Query
@@ -56,6 +58,7 @@ trade_agg AS (
     FROM indep_rl_ads.a02_e2e_product_performance_sales_summary_d
     WHERE platform IN ('JD', 'TM', 'RLE', 'DY')                 -- 对齐 PBI 数据源加载过滤（与切片器无关）
       AND data_date BETWEEN '2026-03-29' AND '2026-07-25'       -- Sales This Period
+      AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26')       -- 【product_type 切片器·当期】
     GROUP BY brand, super_season, product_type, ax_class, md_type, division
 ),
 
@@ -71,6 +74,7 @@ inv_agg AS (
         SUM(CASE WHEN data_date = '2026-07-25' THEN msrp_inv_amt END)   AS eoh_amt
     FROM indep_rl_ads.a02_e2e_product_performance_inv_summary_d
     WHERE data_date = '2026-07-25'                              -- This 期末快照日（单日，不可区间求和）
+      AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26')       -- 【product_type 切片器·当期】
     GROUP BY brand, super_season, product_type, ax_class, md_type, division
 ),
 

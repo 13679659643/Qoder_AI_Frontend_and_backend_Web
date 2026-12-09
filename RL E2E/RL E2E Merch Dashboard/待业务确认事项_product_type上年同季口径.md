@@ -3,10 +3,13 @@
 - **建立日期**：2026-12-08
 - **状态**：待业务确认（共 2 项，见 §3、§4；确认结论填在各自小节末尾的表格中）
 - **关联改动**：第八轮指令，上期值（LY / Last Period）改为「product_type 上年同季」口径
-- **关联日志**：`changelog.md` 中以下三条
+- **关联日志**：`changelog.md` 中以下条目
   - `[2026-12-08 15:28] DAX 修改 + 测试 SQL 修改 — 上期值改为 product_type 上年同季映射（Merchandising Core KPI v1.5）`
   - `[2026-12-08 15:46] 文档调整 — Merchandising_Core_KPI_ms.md DAX 注释清理`
   - `[2026-12-08 17:20] DAX 修改 — LY 改为 product_type 上年同季映射（Sales & Inventory Penetration Trend：表格 v1.8 / 柱形图 v1.5）`
+  - `[2026-12-09 10:00] DAX 修改 + 测试 SQL 修改 — LY/LP 基线改为 product_type 上年同季映射（Dimension Cross Analysis 五个子模块）`
+  - `[2026-12-09 11:00] DAX 修改 + 测试 SQL 重构 — LP 基线改为 product_type 上年同季映射（Handbags Sales Analysis by Dimension v1.2，字段参数事实表行双层移除）`
+  - `[2026-12-09 12:00] DAX 修改 + 测试 SQL 修改 — LP 基线改为 product_type 上年同季映射（SKU Sales Tracking：Top Size v1.7 / Top Color v1.1）`
 
 ---
 
@@ -57,8 +60,19 @@
 | Sales & Inventory Penetration Trend（表格） | `Merchandise Performance Overview/Sales & Inventory Penetration Trend/Sales_&_Inventory_Table.md`（v1.8） | 见下方表格，8 个度量 | 10 处（销售区间 7 + 库存期末 3） |
 | Sales & Inventory Penetration Trend（柱形图） | `Merchandise Performance Overview/Sales & Inventory Penetration Trend/Sales_&_Inventory_Trend.md`（v1.5） | 见下方表格，4 个度量 | 6 处（销售区间 3 + 库存期末 3） |
 | Sales Performance Details by Channel | `Merchandise Performance Overview/Sales Performance Details by Channel/Sales_Performance_Details_ms.md`（§4.2，v1.5） | `Sales Performance Details LY Base Value` | 1 处（vs LP 分母；行维度含 product_type 时按行值取上一季） |
+| Dimension Cross Analysis - Label & Product Type Inventory Structure | `Dimension Cross Analysis/1 Label & Product Type Inventory Structure/Label_&_Product_Type_table.md`（v1.5） | LP SLS Amt% / LP EOH Amt%（占比基线，§4.3 / §4.8） | 4 处（分子 2 + 分母 2；占比分母用切片器外部选中值） |
+| Dimension Cross Analysis - Product Type Sales & Inventory Structure | `Dimension Cross Analysis/2 Product Type Sales & Inventory Structure/Label_&_Division_table.md`（v1.3） | LP / LY SLS Amt%、LP / LY EOH Amt%（§4.3 / §4.4 / §4.11 / §4.12）+ SLS / EOH Amt LP / LY 金额基线（§4.19 / §4.20 / §4.22 / §4.23） | 8 处（行维度 AX_Class，分子分母共用同一 prev 过滤器） |
+| Dimension Cross Analysis - MD Sales Structure | `Dimension Cross Analysis/3 MD Sales Structure/MD_Sales_table.md`（v1.1） | LP SLS Amt% / LP MSRP Amt%（§4.3 / §4.10） | 4 处（分子 2 + 分母 2；行维度 md_type，分子分母共用同一 prev 过滤器） |
+| Dimension Cross Analysis - Platform Merchandising Performance（矩阵） | `Dimension Cross Analysis/5 Platform Merchandising Performance/Platform_Merchandising_ms.md`（§4.2，v1.3） | `Platform Merchandising LY Base Value` | 2 处（LP 分子 / LP 分母；行维度 framework / category） |
+| Dimension Cross Analysis - Platform Merchandising Performance（卡片） | `Dimension Cross Analysis/5 Platform Merchandising Performance/Platform_Merchandising_Card.md`（§3.3，v1.2） | `Platform Merchandising Card SLS Amt% vs LP Value` | 2 处（LP 分子 / LP 分母；无行维度） |
+| Dimension Cross Analysis - Handbags & Outwear Sales Performance | `Dimension Cross Analysis/7 Handbags Sales Performance/Handbags_&_Outwear_ms.md`（§4.2，v1.2） | `Handbags & Outwear Sales LY Base Value` | 3 处（销售 LP 分子 / 分母 + 库存 LP EOH；行维度 spu_model，销售 / 库存各一个 prev 过滤器） |
+| Dimension Cross Analysis - Handbags Sales Analysis by Dimension | `Dimension Cross Analysis/8 Handbags Sales Analysis by Dimension/Handbags_Sales_ms.md`（§4.5 / §4.12，v1.2） | `Handbags Sales LP SLS Amt% Value` / `Handbags Sales LP EOH Unit Value`（vs LP 基线中间度量值） | 3 处（LP 销售分子 / 分母 + LP EOH；行 = 字段参数事实表列，Season 行按行值取上一季、其余按切片器选中值；需同时移除切片器与事实表 product_type 列两层） |
+| SKU Sales Tracking - Top Size Sales Performance | `SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md`（§4.4 / §4.7，v1.7） | `Top Size Sales LP SLS Amt% Value` / `Top Size Inventory LP EOH Amt% Value` | 4 处（Sales LP 分子 / 分母 + Inventory LP 分子 / 分母；行维度 ax_class / sku_size_category / sku_size，product_type 不上行，仅移除切片器一层） |
+| SKU Sales Tracking - Top Color Sales Performance | `SKU Sales Tracking/2 Top Color Sales Performance/Top_Color_Sales_Performance_table.md`（§4.11 / §4.12，v1.1） | `Top Color Sales LP SLS Amt Value` / `Top Color Sales LP SLS Amt% Value` | 3 处（LP SLS Amt 分子 + LP SLS Amt% 分子 / 分母；行维度 color_name，product_type 不上行，仅移除切片器一层） |
 
-测试 SQL：Merchandising Core KPI（`Merchandising_Core_KPI_test_MySQL.sql`，8 段上期条件已改为 `product_type_prev IN`）与 Sales Performance Details（`test_Sales_Performance_Details_ms.sql`，四段均补 `product_type IN` / `product_type_prev IN` 两组条件）有独立文件；Sales & Inventory 目录没有独立测试 SQL，验证 SQL 写在两份文档的 §8。
+SKU Sales Tracking 的另两个子模块（Emerging Style Identification、Series Sales Performance）只有 This Period / End Period / YTD / LTD 口径，无 vs LP / vs LY 指标，不适用本映射。
+
+测试 SQL：Merchandising Core KPI（`Merchandising_Core_KPI_test_MySQL.sql`，8 段上期条件已改为 `product_type_prev IN`）、Sales Performance Details（`test_Sales_Performance_Details_ms.sql`，四段均补 `product_type IN` / `product_type_prev IN` 两组条件）、Dimension Cross Analysis 五个子模块（`test_Label_&_Product_Type_table_1_主视图.sql` / `test_Label_&_Division_table.sql` / `test_MD_Sales_table.sql` / `test_Handbags_&_Outwear_ms.sql` / `test_Handbags_Sales_ms.sql`）与 SKU Sales Tracking 两个子模块（`test_Top_Size_Sales_Performance_table.sql` / `test_Top_Color_Sales_Performance_table.sql`），当期 CTE 用 `product_type IN`、基线 CTE 用 `product_type_prev IN`，两组条件不合并；Sales & Inventory 目录没有独立测试 SQL，验证 SQL 写在两份文档的 §8。
 
 测试 SQL 默认模拟 product_type 多选 `('FA26', 'FA25', 'BSR', 'PF26')`，改选择时两组 IN 列表同步替换。
 
@@ -154,6 +168,16 @@ B 类的例子：当前最新一季是 FA26，FA26 行的 product_type_prev 是 
 
 Sales Performance Details by Channel：vs LP 的 12 列分母受影响，属 A、B 两类（该模块无库存侧 LY、无 Inbound / Outbound）。
 
+Dimension Cross Analysis 五个子模块：vs LP / vs LY 列的 LP / LY 基线受影响，属 A、B 两类（Label & Product Type 与 MD Sales Structure 还含库存侧基线，兼 B、C 类）——
+Label & Product Type Inventory Structure：SLS Amt% vs LP、EOH Amt% vs LP（占比及金额基线，product_type 可上行，占比分母用外部选中值）；
+Product Type Sales & Inventory Structure（AX_Class × Division/Label）：SLS / EOH Amt 的 vs LP、vs LY（金额同比）；
+MD Sales Structure：SLS Amt% vs LP、MSRP Amt% vs LP（bp 差值）；
+Platform Merchandising Performance（矩阵 + 卡片）：vs LP 列（SLS Amt% 双期占比差值）；
+Handbags & Outwear Sales Performance：Amt vs LP、Amt% vs LP、EOH vs LP（含库存侧基线，兼 B、C 类）；
+Handbags Sales Analysis by Dimension（字段参数行）：SLS Amt% vs LP、EOH Unit vs LP（Season 行按行值的上一季，含库存侧基线，兼 B、C 类）。
+
+SKU Sales Tracking 两个子模块：Top Size（Sales 的 LP SLS Amt%、Inventory 的 LP EOH Amt%）、Top Color（SLS Amt vs LP、SLS Amt% vs LP），属 A、B 两类；Top Size 的 Inventory 侧兼 B、C 类。两模块的行维度均不含 product_type，只需移除切片器一层。
+
 ### 3.4 核对 SQL
 
 以下 SQL 查出会被少算的行。日期请换成页面上 Last Period 的实际日期。示例日期为 2025-01-01 至 2025-11-30、期末日 2025-11-30。
@@ -212,7 +236,7 @@ ORDER BY inv_amt DESC;
 | 方案 | 未选 / 全选时的 LY | 未选与手动全选 | 需要的改动 |
 | --- | --- | --- | --- |
 | 1. 保持现状（当前实现） | 少算 A、B、C 三类行 | 数值相同 | 无 |
-| 2. 加 `ISFILTERED('Slicer_Product_Type')` 判断 | 未选时取 Last Period 全部行，全选时仍按选中值 | 数值可能不同，差额就是这三类行 | 各文件的 LY 度量（Core KPI 1 个、Sales 表格 8 个、柱形图 4 个、Sales Performance Details 1 个）各加一个分支，需重新替换 PBI 度量 |
+| 2. 加 `ISFILTERED('Slicer_Product_Type')` 判断 | 未选时取 Last Period 全部行，全选时仍按选中值 | 数值可能不同，差额就是这三类行 | 各文件的 LY / 基线度量（Core KPI 1 个、Sales 表格 8 个、柱形图 4 个、Sales Performance Details 1 个、Dimension Cross Analysis 17 个、SKU Sales Tracking 4 个，明细见 §2.1）各加一个分支，需重新替换 PBI 度量 |
 
 方案 2 中，未选时 LY 不做上年同季映射；手动全选仍按映射取数，所以两者会差这三类行。
 
@@ -289,8 +313,10 @@ VAR __Stores =
 | 现象 | 最可能的原因 | 位置 |
 | --- | --- | --- |
 | 未选 / 全选切片器时，LY 比 Last Period 原始合计小；选中具体值后差异消失 | §3 待确认 1（A / B / C 类行被排除） | 三个文件的全部 LY 度量；用 §3.4 SQL 核对 |
-| 选 FA26 后 LY 很小或接近空值 | 只加了 `product_type_prev` 条件，没有同时加 `REMOVEFILTERS('Slicer_Product_Type')`；或 SQL 里同时保留了 `product_type IN` 和 `product_type_prev IN` | §2.1 表格中的 17 + 10 + 6 处 LY CALCULATE；测试 SQL 的上期段 |
-| LY 等于全部商品的上期合计，选哪个值都一样 | 只加了 `REMOVEFILTERS('Slicer_Product_Type')`，没有加 `product_type_prev` 条件 | 同上 |
+| 选 FA26 后 LY 很小或接近空值 | 只加了 `product_type_prev` 条件，没有同时加 `REMOVEFILTERS('Slicer_Product_Type')`；或 SQL 里同时保留了 `product_type IN` 和 `product_type_prev IN` | §2.1 表格中的全部 LY CALCULATE；测试 SQL 的上期段 |
+| 字段参数行（Season）的 vs LP 全部为空 | 只移除了 Slicer_Product_Type，没有移除事实表列上的行筛选（`REMOVEFILTERS(trade[product_type])`），导致 `product_type = 当前季` 与 `product_type_prev = 当前季` 同时生效 | Handbags Sales by Dimension §3.5 / §4.5 / §4.12 |
+| 字段参数行（Season）的 LP 占比恒 100% | 分母用了行值构造 prev 过滤器，而不是切片器外部选中值 | Handbags Sales by Dimension §4.5 / §3.5 |
+| LY 等于全部商品的上期合计，选哪个值都一样 | 只加了 `REMOVEFILTERS('Slicer_Product_Type')`，没有加 `product_type_prev` 条件 | §2.1 表格中的全部 LY 度量；测试 SQL 的上期段 |
 | 所有 LY 都为空或明显不对 | 事实表的 `product_type_prev` 字段没有加载数据 | 数据源加载层；两张事实表的 `product_type_prev` |
 | SLS Amt% LY 每一行都是 100% | 占比的分母用了分子的选中值，而不是外部选中值 | 表格 §4.26；柱形图 §4.4、§4.8 |
 | ST%（LY）与 SQL 的上年同季数对不上 | 分母是当期期末库存，本来就按 product_type 筛选，不做映射 | 表格 §4.9（`S&I ST% LY Value`） |

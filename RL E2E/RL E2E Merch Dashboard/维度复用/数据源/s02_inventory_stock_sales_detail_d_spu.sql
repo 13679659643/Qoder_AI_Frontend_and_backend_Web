@@ -12,6 +12,7 @@ SELECT
         )
     ELSE 
         product_type 
+END AS product_type_prev
 FROM " & DW & ".s02_inventory_stock_sales_detail_result_d A
 LEFT JOIN (
     SELECT 
