@@ -37,6 +37,126 @@
 - **关联文件**: Sales Performance Details by Channel/Dim_ColMetric_Sales_Performance_Details.md；Sales_Performance_Details_ms.md；test_Sales_Performance_Details_ms.sql
 - **备注**: MD 口径来源为业务新增指令，原口径文档 §33-§41 未含 MD 待补录；对数假设无外部切片器筛选；金额为 RMB 原值（汇率换算 / 符号拼接在 Display 层不在 SQL 范围）
 
+## [2026-11-25 15:33] DAX 修改 — ST% 改为全渠道口径（Sales & Inventory 表格 v1.7 / Merchandising Core KPI v1.4）
+
+- **模块**: DAX
+- **任务**: ST% 只计算全渠道——库存表无 Platform / Store 维度，销售分子需移除渠道筛选，与分母口径对齐；并核对占比分母 ALLSELECTED 整表写法
+- **操作**: 修改
+- **变更内容**:
+  - `S&I ST% TY Value` / `S&I ST% LY Value`：分子（sales 侧）CALCULATE 内追加 `REMOVEFILTERS('Slicer_Platform_Selection')`、`REMOVEFILTERS('Slicer_Store_Name')`（维度表整表），度量名称不变；分母（inv 侧）不变
+  - `Merchandising Core KPI Act Base Value` / `LY Base Value`：ST%（Metric_ID 5）分子不再复用受渠道筛选的 `__SLS_Act` / `__SLS_LY`，改为新增 `__STSLSAmt_Act` / `__STSLSQty_Act` / `__STSLS_Act`（LY 同构三个变量）独立聚合并移除渠道两张维度表；vs LY 差值 bp（ID 6）自动继承；度量名称不变
+  - 结论（写入两份方案注意事项）：`REMOVEFILTERS` 渠道维度表整表即可切断切片器对事实表的筛选（事实表的渠道过滤是维度表筛选经 1:N 关系传播的结果），**不需要也不应该加 `REMOVEFILTERS(事实表)`**——整表移除会误删商品维度经关系传播的筛选；必须整表而非列级（维度表有按列排序字段）
+  - 核对 ALLSELECTED：Sales_&_Inventory_Trend.md、Sales_&_Inventory_Table.md 六个商品维度表均已是整表写法且 DAX 内已有备注；Merchandising_Core_KPI_ms.md 无 ALLSELECTED 维度表语句，无需修改
+  - `Merchandising_Core_KPI_test_MySQL.sql`：段 2 ST% 注明 sales 分子不附加切片器渠道条件（platform IN 仅对齐加载层过滤）；头部过时注释同步（TAR 类为 actual ÷ target 无 SQL 段、期末无快照日回退）
+- **关联文件**: Merchandise Performance Overview/Sales & Inventory Penetration Trend/Sales_&_Inventory_Table.md（§3.4 / §4.5 / §4.9 / 注意事项 23）；Merchandise Performance Overview/Merchandising Core KPI/Merchandising_Core_KPI_ms.md（§4.1 / §4.2 / 注意事项 4、5）；Merchandise Performance Overview/Merchandising Core KPI/Merchandising_Core_KPI_test_MySQL.sql
+- **备注**: 必须同步操作：PBI 内整段替换四个度量（S&I ST% TY Value、S&I ST% LY Value、Merchandising Core KPI Act Base Value、Merchandising Core KPI LY Base Value）；验证：切换 Platform / Store 切片器，SLS 等销售侧指标随之变化，ST%（TY / LY）与 Core KPI 的 ST% / ST% vs LY 数值不变。前提：渠道筛选只来自这两张维度表、两张维度表到 sales 表的关系为单向；若有筛选器直接使用事实表 platform / shop 字段，需补事实表列级 REMOVEFILTERS。未改动项：Core KPI ST% 的 EOH 空值保护仍待业务确认（注意事项 3）；Sales_Performance_Details_ms.md 的 LTD ST%（分渠道口径，按渠道展示）未在本次范围内
+
+---
+
+## [2026-11-25 16:25] DAX 修改 — LTD ST% 改为全渠道口径（Sales Performance Details by Channel v1.4）
+
+- **模块**: DAX
+- **任务**: Sales_Performance_Details_ms.md 的 LTD ST% 改为全渠道（库存表无 Platform / Store 维度，分子需与分母对齐）；核对文件内已有 ALLSELECTED 是否需要整表写法
+- **操作**: 修改
+- **变更内容**:
+  - `Sales Performance Details Act Base Value`：`__LTDSalesAmt` 不再传入 `__PlatformCtx` / `__ShopNameCtx`（TTL 分支 = ALLSELECTED([platform])，保留外部渠道切片器），改为 `REMOVEFILTERS('Slicer_Platform_Selection')`、`REMOVEFILTERS('Slicer_Store_Name')`（维度表整表）；分母 `__InvAmt_End` 不变；度量名称不变。原写法在外部选了渠道切片器时分子被收窄而分母不变，比率失真
+  - 仅影响 ColType = "LTD ST%"（Platform TTL / Store TTL 各一列），两列同值；其余 8 种基础 ColType 代码零改动；LY Base Value / Base Value / Cell 层度量不涉及
+  - ALLSELECTED 核对结论：六个商品维度表（Slicer_Label / Slicer_Super_Season / Slicer_Product_Type / Slicer_AX_Class / Slicer_Md_Type / Slicer_Division）自 v1.2 已是整表写法；其余为事实表列级 `ALLSELECTED(sales[platform])` / `ALLSELECTED(sales[shop_name])`（渠道上下文构造、Horiz. Amt% 分母）——事实表这两列无按列排序、无排序列隐藏筛选，保持不变；不可改成 `ALLSELECTED(sales)` 整表（会连行维度筛选一并移除，破坏渠道路由）
+  - Sales_Performance_Details_ms.md 升版 v1.3 → v1.4（版本记录、§1.2 TTL 例外与 ALLSELECTED 清单、§1.3、§2、§3.1、§3.2、§3.3、新增 §3.6 LTD ST% 全渠道口径、§4.1 度量代码与头注释、§5、注意事项 3 / 8 / 10 / 14、新增注意事项 18）
+  - `test_Sales_Performance_Details_ms.sql`：仅注释同步（LTD ST% 分子全渠道、ltd_sales CTE 不带渠道条件、外部渠道筛选器下的对数例外说明），SQL 逻辑不变（ltd_sales 原本即无渠道条件）
+  - `Dim_ColMetric_Sales_Performance_Details.md`：Label_Value 字段说明补 LTD ST% 例外；表定义不变，无需在 PBI 内重做
+- **关联文件**: Merchandise Performance Overview/Sales Performance Details by Channel/Sales_Performance_Details_ms.md（§3.6 / §4.1 / 注意事项 18）；同目录 test_Sales_Performance_Details_ms.sql、Dim_ColMetric_Sales_Performance_Details.md
+- **备注**: 必须同步操作：PBI 内整段替换度量 `Sales Performance Details Act Base Value`（度量名称不变）。验证：切换 Platform / Store 切片器，SLS Amt / vs LP / 占比等随切片器变化，LTD ST% 数值不变，且 Platform TTL 与 Store TTL 两列 LTD ST% 同值。前提：渠道筛选只来自这两张维度表、关系单向；若有筛选器直接使用事实表 platform / shop_name 字段，需补事实表列级 REMOVEFILTERS。未改动项：LTD ST% 空值保护（分母缺失返回 BLANK 而非 100%）仍待业务确认（注意事项 11）；§4.1 的 inv 侧代码（`__InvAmt_End` / `__EOHUnit`）实际未写 TREATAS，与文档「TREATAS 传递」的描述不一致，属既有问题，本次未处理
+
+## [2026-12-08 15:28] DAX 修改 + 测试 SQL 修改 — 上期值改为 product_type 上年同季映射（Merchandising Core KPI v1.5）
+
+- **模块**: Merchandise Performance Overview - Merchandising Core KPI
+- **任务**: 第八轮指令——product_type 部分值自带季节年份（FA26 / FA25 / PF26 …），product_type 多选切片器下当期值不变，上期值（Last Period 基线）改为「解除切片器对事实表的筛选 + 用切片器选中值过滤事实表 product_type_prev」；并回答「是否需要先判断切片器有无选中值」
+- **操作**: 修改
+- **变更内容**:
+  - `Merchandising Core KPI LY Base Value`（§4.2）：新增 `__SelectedProductType = VALUES('Slicer_Product_Type'[product_type])`（在所有 CALCULATE 之外捕获）、`__PrevFilter_Sales` / `__PrevFilter_Inv`（`FILTER(ALL(事实表[product_type_prev]), 事实表[product_type_prev] IN __SelectedProductType)`）；全部 17 处 Last Period 聚合（sales 区间 5 处 + Inbound / Outbound 4 处 + inv 期末 6 处 + ST% 分子 2 处）的 CALCULATE 内追加 `REMOVEFILTERS('Slicer_Product_Type')`（维度表整表）与对应的 `__PrevFilter_*`；Inbound / Outbound 的 `__Stores` 由 `VALUES(sales[shop_info_id])` 改为 `CALCULATETABLE(VALUES(sales[shop_info_id]), REMOVEFILTERS('Slicer_Product_Type'))`；度量名称不变
+  - 不做 ISFILTERED 判断（结论）：切片器未选时 `VALUES` 返回切片器表全部值，与全选场景结果相同，直接用 `VALUES` 即可；关键约束是选中值必须在 `REMOVEFILTERS` 之前捕获
+  - 边界说明（写入注意事项 21）：切片器未选时 LY 只统计 product_type_prev 落在切片器表值域内的行，product_type 为空的行、最新一季在 Last Period 已有销售的行（其 product_type_prev = 下一季名称，不在切片器表内）不计入 LY，即未选状态下 LY 与 Last Period 原始合计存在这两类行的差异；备选方案（`ISFILTERED` 分支）已记录，待业务确认
+  - `Merchandising_Core_KPI_ms.md` 升版 v1.4 → v1.5（版本头、§1.2 差异 2、§1.3 时间口径表与说明、§2 现状、§3.1 分层图、§4.1 头注释、§4.2 度量代码与头注释、§5 度量清单、§6 血缘图、注意事项 2、新增注意事项 21）
+  - `Merchandising_Core_KPI_test_MySQL.sql`：头部新增 product_type 切片器测试场景说明（默认模拟多选 FA26 / FA25 / BSR / PF26）与对比说明第 8 条；10 段当期条件追加 `product_type IN (...)`，8 段上期条件追加 `product_type_prev IN (...)`（段 1 / 2 / 3 / 4 / 5 / 6 / 9 / 10；段 7 / 8 仅 Act 无上期）；各段条件带【product_type 切片器】标注，改切片器选择时同步替换 IN 列表
+- **关联文件**: Merchandise Performance Overview/Merchandising Core KPI/Merchandising_Core_KPI_ms.md（§4.2 / 注意事项 21）；Merchandise Performance Overview/Merchandising Core KPI/Merchandising_Core_KPI_test_MySQL.sql
+- **备注**: 必须同步操作：PBI 内整段替换度量 `Merchandising Core KPI LY Base Value`（度量名称不变）；替换前确认两张事实表的 `product_type_prev` 字段已加载数据（数据源加载层生成，规则：以两位数字结尾的 product_type 末两位 +1，其余原值）。验证：① product_type 切片器选 FA26，Act = FA26 当期数据，LY = Last Period 中 product_type = FA25 的数据；② 选 BSR，LY = Last Period 中 BSR 的数据（不变）；③ 全部 vs LY 列（ID 2 / 6 / 8 / 10 / 12 / 14 / 18 / 20）随 LY 同步变化，Act 列（ID 1 / 5 / 7 / 9 / 11 / 13 / 15 / 16 / 17 / 19）与 TAR 类三列数值不变；④ 清空 product_type 切片器，LY 与改动前的差值 = product_type 为空的行 + 最新一季在 Last Period 已销售行的上期数据量。未改动项：Act Base Value / TAR Base Value / Base Value 及 Cell 层各度量；Dim_ColMetric_Merchandising_Core_KPI.md 无需变更
+
+---
+
+## [2026-12-08 15:46] 文档调整 — Merchandising_Core_KPI_ms.md DAX 注释清理（仅注释，度量逻辑不变）
+
+- **模块**: Merchandise Performance Overview - Merchandising Core KPI
+- **任务**: DAX 注释只保留当前逻辑的说明，去掉版本号与「原来怎样、后来改成怎样」的历史描述（版本信息以本日志为准）
+- **操作**: 修改
+- **变更内容**:
+  - `Merchandising_Core_KPI_ms.md` 各 DAX 代码块注释（Act Base Value 头注释与 AVG MD / ST% 段注释、LY Base Value 头注释与 AVG MD / ST% LY 段注释、product_type 选中值与店铺集合注释）删除 v1.3 / v1.4 / v1.5 字样及「原为 / 改为 / 已移除 / 回退」类历史描述，只描述现行口径
+  - §3.1 分层图、§6 血缘图中 LY Base Value 的说明同步去掉版本号
+- **关联文件**: Merchandise Performance Overview/Merchandising Core KPI/Merchandising_Core_KPI_ms.md
+- **备注**: 度量代码与测试 SQL 无变化，PBI 内无需重新替换度量。文档头部版本行及 §1 / §2 / §3.2 / §5 / 注意事项等说明章节中的版本标注未在本次范围内
+
+---
+
+## [2026-12-08 17:20] DAX 修改 — LY 改为 product_type 上年同季映射（Sales & Inventory Penetration Trend：表格 v1.8 / 柱形图 v1.5）
+
+- **模块**: Merchandise Performance Overview - Sales & Inventory Penetration Trend（Sales 表格 / Inventory 表格 + Trend 柱形图）
+- **任务**: 第八轮指令——product_type 部分值自带季节年份（FA26 / FA25 / PF26 …），product_type 多选切片器下当期值不变，上期值（LY）改为「解除切片器对事实表的筛选 + 用切片器选中值过滤事实表 product_type_prev」；写法沿用 Merchandising Core KPI v1.5，表格与柱形图两份方案保持一致
+- **操作**: 修改
+- **变更内容**:
+  - `Sales_&_Inventory_Table.md`（8 个度量，10 处 LY CALCULATE）：`S&I Sales SLS Unit LY Value`（§4.6）、`S&I Sales SLS Amt LY Value`（§4.7）、`S&I ST% LY Value`（§4.9，仅分子）、`S&I Inventory EOH Unit LY Value`（§4.17）、`S&I Inventory EOH Amt LY Value`（§4.18）、`S&I Inventory In-transit Unit LY Value`（§4.20）、`S&I Sales SLS Amt% LY Value`（§4.26，分子 + 分母）、`S&I Sales MD LY Value`（§4.29，两个金额）；各度量新增 `__SelectedProductType = VALUES('Slicer_Product_Type'[product_type])`（所有 CALCULATE 之外）与 `__PrevFilter_Sales` / `__PrevFilter_Inv`，CALCULATE 内追加 `REMOVEFILTERS('Slicer_Product_Type')` 与对应 `__PrevFilter_*`；度量名称均不变
+  - `Sales_&_Inventory_Trend.md`（4 个度量，6 处 LY CALCULATE）：`S&I Trend SLS Amt LY Value`（§4.2）、`S&I Trend SLS Amt% LY Value`（§4.4，分子 + 分母）、`S&I Trend EOH Amt LY Value`（§4.6）、`S&I Trend EOH Amt% LY Value`（§4.8，分子 + 分母），写法同表格
+  - **与 Core KPI 的两处差异**：① 占比 LY 分母（表格 §4.26、柱形图 §4.4 / §4.8）中的 `ALLSELECTED('Slicer_Product_Type')` 不能保留（会让选中值继续过滤 product_type，与 product_type_prev 条件冲突），改为 `REMOVEFILTERS('Slicer_Product_Type')` + `__PrevFilter_*_Total`；且分母的选中值取「外部选中值」`CALCULATETABLE(VALUES(Slicer_Product_Type[product_type]), ALLSELECTED('Slicer_Product_Type'))`，不能用分子用的 `VALUES`——行 / 图例字段可以是 product_type 自身，此时 VALUES 只含当前行一个值，分母会与分子重合，占比恒 100%；其余五个维度表的 ALLSELECTED 整表不变。② `S&I ST% LY Value` 的分母为【当前】交集最后一天库存，属当期值，不做上年同季映射，只改分子
+  - 未改动项：全部 TY 度量；4 个 YOY 与 6 个 Display 为引用层，自动继承；日期条件（单选行预计算 LY 区间 ∩ 全局 LY 区间 / LY 期末日期）原样保留
+  - 不做 ISFILTERED 判断（结论同 Core KPI）：切片器未选时 VALUES 即全表值，等同全选；已知边界（product_type 为空的行、最新一季在 LY 区间已销售的行不计入 LY）与备选方案写入注意事项 24（表格）/ 18（柱形图），待业务确认
+  - 文档同步：表格版本头 v1.7 → v1.8（§1 时间口径表与说明、§2 现状、§3.1 分层图、§3.2 注、§3.3 占比分母例外、§3.4 实现说明、各度量头注释、§6 血缘图、§7.3 切片器、§8.4 验证、新增注意事项 24）；柱形图版本头 v1.4 → v1.5（§1.3 时间口径表与说明、§2 现状、§3.1 分层图、§3.2 实现说明、§3.3 占比分母例外、各度量头注释、§7.3 切片器、§8.3 验证、新增注意事项 18）
+  - 该目录无独立测试 SQL 文件；验证 SQL 位于各文档 §8，LY 段的商品条件按「`product_type IN (...)` 换为 `product_type_prev IN (...)`（同一组选中值，两组条件不可同时保留）」补充说明；ST%（LY）库存侧仍按 product_type
+- **关联文件**: Merchandise Performance Overview/Sales & Inventory Penetration Trend/Sales_&_Inventory_Table.md；Merchandise Performance Overview/Sales & Inventory Penetration Trend/Sales_&_Inventory_Trend.md
+- **备注**: 必须同步操作：PBI 内整段替换 12 个度量（名称均不变）——表格侧 8 个：S&I Sales SLS Unit LY Value、S&I Sales SLS Amt LY Value、S&I ST% LY Value、S&I Inventory EOH Unit LY Value、S&I Inventory EOH Amt LY Value、S&I Inventory In-transit Unit LY Value、S&I Sales SLS Amt% LY Value、S&I Sales MD LY Value；柱形图侧 4 个：S&I Trend SLS Amt LY Value、S&I Trend SLS Amt% LY Value、S&I Trend EOH Amt LY Value、S&I Trend EOH Amt% LY Value。替换前确认两张事实表的 `product_type_prev` 字段已加载数据。验证：① product_type 切片器选 FA26，各 LY 列 = LY 区间内 product_type = FA25 的数据，TY 列不变；② 选 BSR，LY = LY 区间内 BSR 的数据（不变）；③ 行 / 图例字段切到 product_type：各行 LY 有值，SLS Amt% LY 各行之和 = 100%（不会每行都是 100%）；④ SLS Amt YOY / SLS Unit YOY / EOH Amt YOY / EOH Unit YOY 随 LY 同步变化；⑤ 切换 Platform / Store Name 切片器，ST%（LY）分子仍为全渠道。未改动项：全部 TY 度量、Display 度量、S&I TimeFrame Value TY / LY、两个 IsVisible 度量
+
+---
+
+## [2026-12-08 17:40] 文档新增 — 待业务确认事项：product_type 上年同季口径（LY 边界 / Inbound·Outbound 店铺集合）
+
+- **模块**: Merchandise Performance Overview - Merchandising Core KPI / Sales & Inventory Penetration Trend
+- **任务**: 把第八轮改动中待业务确认的点整理成独立文档，写明原因、举例、受影响的模块 / 文件 / 度量与核对 SQL，便于后续出现数据差异时定点排查
+- **操作**: 新增
+- **变更内容**:
+  - 新增 `待业务确认事项_product_type上年同季口径.md`，内容：背景与字段规则、影响范围（Core KPI 1 个度量 17 处 / Sales 表格 8 个度量 10 处 / Sales 柱形图 4 个度量 6 处）、待确认 1（切片器未选或全选时 LY 少算 A 类 product_type 为空、B 类最新一季在去年已有销售、C 类库存表独有 product_type 的行，含举例、核对 SQL、两种方案）、待确认 2（Core KPI Inbound / Outbound LY 的店铺集合同步解除 product_type 筛选，含举例与两种方案）、数据差异排查对照表、易被当成差异的既有口径
+- **关联文件**: 待业务确认事项_product_type上年同季口径.md；Merchandise Performance Overview/Merchandising Core KPI/Merchandising_Core_KPI_ms.md（§4.2 / 注意事项 21）；Merchandise Performance Overview/Sales & Inventory Penetration Trend/Sales_&_Inventory_Table.md（注意事项 24）；Merchandise Performance Overview/Sales & Inventory Penetration Trend/Sales_&_Inventory_Trend.md（注意事项 18）
+- **备注**: 仅新增文档，DAX 与测试 SQL 无变化，PBI 内无需操作。两项待确认的结论填写在文档 §3.6、§4.5
+
+---
+
+## [2026-12-08 17:50] DAX 修改 + 测试 SQL 修改 — LY 改为 product_type 上年同季映射（Sales Performance Details by Channel v1.5）
+
+- **模块**: Merchandise Performance Overview - Sales Performance Details by Channel
+- **任务**: 第八轮指令推广——vs LP 的 Last Period 分母改为 product_type 上年同季（行维度为 product_type 时取该行季度的上一季）；同时按新要求清理本文件 DAX 注释中的版本号 / 变更历史
+- **操作**: 修改
+- **变更内容**:
+  - `Sales Performance Details LY Base Value`（§4.2）：CALCULATE 外新增 `__SelectedProductType = VALUES('Slicer_Product_Type'[product_type])`、`__IsProductTypeRow = ISINSCOPE(sales[product_type])`、`__RowProductType = SELECTEDVALUE(sales[product_type])`、`__PrevFilter_Sales`（ISINSCOPE 为 TRUE 时 prev = 行值，否则 prev ∈ 选中值）；CALCULATE 内新增 `REMOVEFILTERS('Slicer_Product_Type')`、`REMOVEFILTERS(sales[product_type])`（列级）与 `__PrevFilter_Sales`；度量名称不变
+  - 行维度取自事实表（六选一含 product_type），行上下文不反向过滤切片器表，故不能只按选中值取数：不清产品列级筛选则行筛选与 prev 条件互斥、vs LP 为空；只按选中值取则各行分母相同
+  - DAX 注释清理（仅代码块）：§4.1 头注释 LTD ST% 全渠道、MD 段 v1.3 变更说明与「独立演进与回退」措辞、LTD ST% 段「改为」历史描述与 v1.4 标注、vs LP 分支 v1.4 标注、§4.3「同坑已在 Merchandising Core KPI 实证并沉淀」
+  - 文档同步：版本头 v1.4 → v1.5、关联维度补 Slicer_Product_Type、§1.3 时间口径表与说明、§2 现状（product_type_prev 字段与关系方向）、§3.1 分层图、§3.3 vs LP 公式、§5 度量清单、§6 血缘图、新增注意事项 19
+  - `test_Sales_Performance_Details_ms.sql`：四段 CTE 全部补条件——dim_values / trade_this / trade_total / ltd_sales / inv_this / vert_total / horiz_total 加 `product_type IN ('FA26','FA25','BSR','PF26')`，trade_last 加 `product_type_prev IN (...)`；头注释补 product_type 切片器参数与对数要点 10（两组条件不可合并、行 = product_type 时的对数方式）
+  - `待业务确认事项_product_type上年同季口径.md`：影响范围表补本模块（1 个度量 / 1 处 / vs LP 12 列）、度量明细、§3.3 影响表、§3.5 方案 2 范围、新增 §5「写法差异：行维度为事实表 product_type」（原因 / 写法 / 行为对照 / 后续模块判断）、排查表补 2 条、既有口径表补 1 条，原 §5 / §6 顺延为 §6 / §7
+- **关联文件**: Merchandise Performance Overview/Sales Performance Details by Channel/Sales_Performance_Details_ms.md；Merchandise Performance Overview/Sales Performance Details by Channel/test_Sales_Performance_Details_ms.sql；待业务确认事项_product_type上年同季口径.md
+- **备注**: 必须同步操作：PBI 内整段替换 `Sales Performance Details LY Base Value`（名称不变）；替换前确认 sales 表 `product_type_prev` 已加载。验证：① 行 = brand，product_type 切片器选 FA26，vs LP 分母 = Last Period 中 product_type_prev = FA26（去年 FA25）的金额；② 行 = product_type，FA26 行的 vs LP = 今年 FA26 ÷ 去年 FA25 - 1，各行分母不相同；行汇总与选中值口径一致；③ 选 BSR，LY = BSR 自己的数据；④ 清空切片器，LY 与改动前差值 = product_type 为空 + 最新一季在 Last Period 已销售的行（见待确认文档 §3）；⑤ 其余指标（SLS、占比、LTD ST%、EOH、AUR、MD）数值不变
+
+---
+## [2026-12-08 19:10] 修正 — Sales Performance Details LY 还原为维度表行维度标准写法
+
+- **模块**: Merchandise Performance Overview / Sales Performance Details by Channel
+- **任务**: 更正行维度来源误判（方案原描述「行取自 sales 表」有误，页面行字段实际为 `Slicer_Product_Type[product_type]` 等维度表字段）
+- **操作**: 还原 DAX 与文档描述；撤销此前多加的 ISINSCOPE / 事实表列级 REMOVEFILTERS 分支
+- **变更内容**:
+  - `Sales_Performance_Details_ms.md`：§4.2 `Sales Performance Details LY Base Value` 还原为标准范式（外捕获 `VALUES('Slicer_Product_Type'[product_type])` + `REMOVEFILTERS('Slicer_Product_Type')` + `product_type_prev IN 选中值`），行上下文自动按行取上一季；§1.1 / §1.2 / §2 / §3.1 / §3.5 / §6 行维度说明改为六张 Slicer_ 维度表与两张事实表 1:N；注意事项 1 / 2 / 19 与 §4.1 LTD 注释移除 TREATAS / 事实表行维度说法，改为维度表关系传导
+  - `test_Sales_Performance_Details_ms.sql`：四段 `dim_values` 移除 `product_type IN (...)` 过滤（行值域来自维度表，不受切片器收窄）；对数要点 1 改为行值域来自 Slicer_Label；要点 10 改为行 = `Slicer_Product_Type[product_type]` 时 trade_last 按 `product_type_prev` 分组、以「行 = prev」关联；TREATAS 注释改为维度表关系传导
+  - `待业务确认事项_product_type上年同季口径.md`：删除「写法差异：行维度为事实表 product_type」整节（原 §5）及 §1.2 第 4 步，原 §6 / §7 顺延为 §5 / §6；排查表移除 ISINSCOPE / 列级 REMOVEFILTERS 两条，其余行维度说明改为 Slicer_Product_Type
+- **关联文件**: Merchandise Performance Overview/Sales Performance Details by Channel/Sales_Performance_Details_ms.md；Merchandise Performance Overview/Sales Performance Details by Channel/test_Sales_Performance_Details_ms.sql；待业务确认事项_product_type上年同季口径.md
+- **备注**: 度量名称不变；行为不变——行 = product_type 时行 FA26 的 vs LP 分母仍为去年 FA25，汇总行回退切片器选中值。其余三个已改模块（Core KPI、S&I 表格 / 柱形图）未受影响
+
+---
+
 ## [Dimension Cross Analysis] 模块
 
 ## [2026-12-04 16:12] DAX 修改 — Top_SKUs_Analysis_Table v3.0 SKU 颗粒度改 AXC（spu_id）颗粒度
@@ -900,37 +1020,6 @@
 - **备注**: 必须同步操作：PBI 内整段替换 Dim_ColMetric_Platform_Merchandising_Performance 计算表，再依次设置 ColType 按 ColName_Sort 排序、ColName 按 ColType 排序；验证：两个排序均设置成功、矩阵列序不变（SLS Amt% / vs LP / TAR ACH% / MTD TAR Progress / YTD TAR Progress）；若矩阵上有基于 ColName_Sort 的视觉对象筛选器，切换排序列后需复核其是否仍生效。规则与案例已沉淀到 pbi Skill（rules/modeling-standards.md §6、knowledge/slicer-tips.md §7、knowledge/index.md）
 
 
-## [2026-11-25 15:33] DAX 修改 — ST% 改为全渠道口径（Sales & Inventory 表格 v1.7 / Merchandising Core KPI v1.4）
-
-- **模块**: DAX
-- **任务**: ST% 只计算全渠道——库存表无 Platform / Store 维度，销售分子需移除渠道筛选，与分母口径对齐；并核对占比分母 ALLSELECTED 整表写法
-- **操作**: 修改
-- **变更内容**:
-  - `S&I ST% TY Value` / `S&I ST% LY Value`：分子（sales 侧）CALCULATE 内追加 `REMOVEFILTERS('Slicer_Platform_Selection')`、`REMOVEFILTERS('Slicer_Store_Name')`（维度表整表），度量名称不变；分母（inv 侧）不变
-  - `Merchandising Core KPI Act Base Value` / `LY Base Value`：ST%（Metric_ID 5）分子不再复用受渠道筛选的 `__SLS_Act` / `__SLS_LY`，改为新增 `__STSLSAmt_Act` / `__STSLSQty_Act` / `__STSLS_Act`（LY 同构三个变量）独立聚合并移除渠道两张维度表；vs LY 差值 bp（ID 6）自动继承；度量名称不变
-  - 结论（写入两份方案注意事项）：`REMOVEFILTERS` 渠道维度表整表即可切断切片器对事实表的筛选（事实表的渠道过滤是维度表筛选经 1:N 关系传播的结果），**不需要也不应该加 `REMOVEFILTERS(事实表)`**——整表移除会误删商品维度经关系传播的筛选；必须整表而非列级（维度表有按列排序字段）
-  - 核对 ALLSELECTED：Sales_&_Inventory_Trend.md、Sales_&_Inventory_Table.md 六个商品维度表均已是整表写法且 DAX 内已有备注；Merchandising_Core_KPI_ms.md 无 ALLSELECTED 维度表语句，无需修改
-  - `Merchandising_Core_KPI_test_MySQL.sql`：段 2 ST% 注明 sales 分子不附加切片器渠道条件（platform IN 仅对齐加载层过滤）；头部过时注释同步（TAR 类为 actual ÷ target 无 SQL 段、期末无快照日回退）
-- **关联文件**: Merchandise Performance Overview/Sales & Inventory Penetration Trend/Sales_&_Inventory_Table.md（§3.4 / §4.5 / §4.9 / 注意事项 23）；Merchandise Performance Overview/Merchandising Core KPI/Merchandising_Core_KPI_ms.md（§4.1 / §4.2 / 注意事项 4、5）；Merchandise Performance Overview/Merchandising Core KPI/Merchandising_Core_KPI_test_MySQL.sql
-- **备注**: 必须同步操作：PBI 内整段替换四个度量（S&I ST% TY Value、S&I ST% LY Value、Merchandising Core KPI Act Base Value、Merchandising Core KPI LY Base Value）；验证：切换 Platform / Store 切片器，SLS 等销售侧指标随之变化，ST%（TY / LY）与 Core KPI 的 ST% / ST% vs LY 数值不变。前提：渠道筛选只来自这两张维度表、两张维度表到 sales 表的关系为单向；若有筛选器直接使用事实表 platform / shop 字段，需补事实表列级 REMOVEFILTERS。未改动项：Core KPI ST% 的 EOH 空值保护仍待业务确认（注意事项 3）；Sales_Performance_Details_ms.md 的 LTD ST%（分渠道口径，按渠道展示）未在本次范围内
-
----
-
-## [2026-11-25 16:25] DAX 修改 — LTD ST% 改为全渠道口径（Sales Performance Details by Channel v1.4）
-
-- **模块**: DAX
-- **任务**: Sales_Performance_Details_ms.md 的 LTD ST% 改为全渠道（库存表无 Platform / Store 维度，分子需与分母对齐）；核对文件内已有 ALLSELECTED 是否需要整表写法
-- **操作**: 修改
-- **变更内容**:
-  - `Sales Performance Details Act Base Value`：`__LTDSalesAmt` 不再传入 `__PlatformCtx` / `__ShopNameCtx`（TTL 分支 = ALLSELECTED([platform])，保留外部渠道切片器），改为 `REMOVEFILTERS('Slicer_Platform_Selection')`、`REMOVEFILTERS('Slicer_Store_Name')`（维度表整表）；分母 `__InvAmt_End` 不变；度量名称不变。原写法在外部选了渠道切片器时分子被收窄而分母不变，比率失真
-  - 仅影响 ColType = "LTD ST%"（Platform TTL / Store TTL 各一列），两列同值；其余 8 种基础 ColType 代码零改动；LY Base Value / Base Value / Cell 层度量不涉及
-  - ALLSELECTED 核对结论：六个商品维度表（Slicer_Label / Slicer_Super_Season / Slicer_Product_Type / Slicer_AX_Class / Slicer_Md_Type / Slicer_Division）自 v1.2 已是整表写法；其余为事实表列级 `ALLSELECTED(sales[platform])` / `ALLSELECTED(sales[shop_name])`（渠道上下文构造、Horiz. Amt% 分母）——事实表这两列无按列排序、无排序列隐藏筛选，保持不变；不可改成 `ALLSELECTED(sales)` 整表（会连行维度筛选一并移除，破坏渠道路由）
-  - Sales_Performance_Details_ms.md 升版 v1.3 → v1.4（版本记录、§1.2 TTL 例外与 ALLSELECTED 清单、§1.3、§2、§3.1、§3.2、§3.3、新增 §3.6 LTD ST% 全渠道口径、§4.1 度量代码与头注释、§5、注意事项 3 / 8 / 10 / 14、新增注意事项 18）
-  - `test_Sales_Performance_Details_ms.sql`：仅注释同步（LTD ST% 分子全渠道、ltd_sales CTE 不带渠道条件、外部渠道筛选器下的对数例外说明），SQL 逻辑不变（ltd_sales 原本即无渠道条件）
-  - `Dim_ColMetric_Sales_Performance_Details.md`：Label_Value 字段说明补 LTD ST% 例外；表定义不变，无需在 PBI 内重做
-- **关联文件**: Merchandise Performance Overview/Sales Performance Details by Channel/Sales_Performance_Details_ms.md（§3.6 / §4.1 / 注意事项 18）；同目录 test_Sales_Performance_Details_ms.sql、Dim_ColMetric_Sales_Performance_Details.md
-- **备注**: 必须同步操作：PBI 内整段替换度量 `Sales Performance Details Act Base Value`（度量名称不变）。验证：切换 Platform / Store 切片器，SLS Amt / vs LP / 占比等随切片器变化，LTD ST% 数值不变，且 Platform TTL 与 Store TTL 两列 LTD ST% 同值。前提：渠道筛选只来自这两张维度表、关系单向；若有筛选器直接使用事实表 platform / shop_name 字段，需补事实表列级 REMOVEFILTERS。未改动项：LTD ST% 空值保护（分母缺失返回 BLANK 而非 100%）仍待业务确认（注意事项 11）；§4.1 的 inv 侧代码（`__InvAmt_End` / `__EOHUnit`）实际未写 TREATAS，与文档「TREATAS 传递」的描述不一致，属既有问题，本次未处理
-
 ## [2026-11-25 17:10] DAX 修改 — ST% / YTD ST% 改为全渠道口径（Dimension Cross Analysis 五个子模块）
 
 - **模块**: DAX
@@ -979,5 +1068,3 @@
   - 测试 SQL 同步（两段 division / brand 一致改）：`pct` CTE 透出六列原始金额；四个 vs 列由 CASE 相减改为 `本期 / 同期 - 1`（基线空或 0 → NULL，本期空或 0 → -1）；追加 `SLS_Amt_TY / LP / LY`、`EOH_Amt_TY / LP / LY` 六个参照列；头部口径说明 5 / 6 / 7 / 8 更新，新增第 10 条（参照列与列序）
 - **关联文件**: Dimension Cross Analysis/2 Product Type Sales & Inventory Structure/Label_&_Division_table.md；同目录 test_Label_&_Division_table.sql
 - **备注**: 必须同步操作（顺序不可颠倒）：① PBI 内先新建六个金额度量（§4.18–§4.23）；② 再整段替换八个度量（四个 vs Value + 四个 vs Display，名称均不变）。验证：切换 This / Last Period 切片器，四列 vs 随对应金额变化；本期无销售而行内有库存的行显示 -100%；本期与基期均无数据的行为 "-"；IsEmpty（§4.17）判定范围未扩展，仍是原 SLS / EOH 指标，空行隐藏行为不变——金额同比仅被计算，不参与行可见性
-
----

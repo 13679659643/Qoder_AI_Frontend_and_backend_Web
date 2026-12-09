@@ -1,6 +1,6 @@
 # Merchandising Core KPI 矩阵解决方案
 
-> **版本**: v1.4（ST% 改为全渠道口径（业务指令）：Act / LY 两段的 ST% 分子不再复用受渠道筛选的 `__SLS_Act` / `__SLS_LY`，改为独立聚合并以 `REMOVEFILTERS('Slicer_Platform_Selection')` + `REMOVEFILTERS('Slicer_Store_Name')` 移除渠道维度表筛选，与天然全渠道的 EOH 分母对齐；不加 `REMOVEFILTERS(事实表)`，原因见注意事项 4 / 5；vs LY 差值 bp（ID 6）自动继承）。v1.3（AVG MD 口径变更（业务确认）：分子由 md_net_sales_amt 改为 net_sales_amt，AVG MD = 1 - sum(net_sales_amt) / sum(msrp_net_sales_amt)，Act / LY 两段同步，vs LY 差值 bp（ID 8）自动继承）。v1.2（期末时点口径调整：end period 最后一天直接取 Slicer_Time_Frame_Max_This / Max_Last 表 TimeFrame_Max 单日过滤，移除「范围内最后一个有数据的快照日」回退模式）
+> **版本**: v1.5（上期值改为 product_type 上年同季映射（第八轮指令）：`Merchandising Core KPI LY Base Value` 全部 Last Period 聚合先 `REMOVEFILTERS('Slicer_Product_Type')`（维度表整表）解除切片器经 1:N 关系对事实表 product_type 的筛选，再用切片器选中值过滤事实表 `product_type_prev` 字段（sales / inv 两表各自过滤，选中值在移除筛选之前以 `VALUES` 捕获，不选 = 全表值 = 全选，无需 ISFILTERED 判断）；LY 店铺集合 `__Stores` 同步解除切片器筛选。Act Base Value / TAR Base Value / Base Value 及以下各层不变，度量名称不变；vs LY 变化率（ID 2/12/14/18/20）与差值 bp（ID 6/8/10）自动继承。v1.4（ST% 改为全渠道口径（业务指令）：Act / LY 两段的 ST% 分子不再复用受渠道筛选的 `__SLS_Act` / `__SLS_LY`，改为独立聚合并以 `REMOVEFILTERS('Slicer_Platform_Selection')` + `REMOVEFILTERS('Slicer_Store_Name')` 移除渠道维度表筛选，与天然全渠道的 EOH 分母对齐；不加 `REMOVEFILTERS(事实表)`，原因见注意事项 4 / 5；vs LY 差值 bp（ID 6）自动继承）。v1.3（AVG MD 口径变更（业务确认）：分子由 md_net_sales_amt 改为 net_sales_amt，AVG MD = 1 - sum(net_sales_amt) / sum(msrp_net_sales_amt)，Act / LY 两段同步，vs LY 差值 bp（ID 8）自动继承）。v1.2（期末时点口径调整：end period 最后一天直接取 Slicer_Time_Frame_Max_This / Max_Last 表 TimeFrame_Max 单日过滤，移除「范围内最后一个有数据的快照日」回退模式）
 > **模块**: RL E2E Merch Dashboard - Merchandise Performance Overview Tab - Merchandising Core KPI
 > **关联口径**: 口径文档/口径Markdown格式/Merchandise Performance Overview.md - 子模块一【Amt】（§1-§10）+ 子模块二【Unit】（§11-§20）+ 口径文档/口径Markdown格式/actual除target逻辑详情.md（TAR 类指标五粒度规则）
 > **数据底表（销售类）**: a02_e2e_product_performance_sales_summary_d
@@ -30,7 +30,7 @@ TAR 类三指标（TAR ACH% / MTD TAR Progress / YTD TAR Progress）同时用于
 **与 Customer Breakdown 方案的关键差异**：
 
 1. 行路由从 Net/Demand（Dim_RowMetric）改为 **Amt/Unit 按钮 + 商品标签按钮**（两个断开按钮维度）
-2. LY 不再使用 _LY 字段对称映射，改为**直接读 Last Period 筛选器**（Min_Last / Max_Last 表的 TimeFrame_Min / TimeFrame_Max）
+2. LY 不再使用 _LY 字段对称映射，改为**直接读 Last Period 筛选器**（Min_Last / Max_Last 表的 TimeFrame_Min / TimeFrame_Max）；且 LY 为**上年同季口径（v1.5）**——先解除 product_type 切片器对事实表的筛选，再用切片器选中值过滤事实表 `product_type_prev` 字段（Act 仍按 `product_type` 经关系自动过滤，两期过滤字段不同）
 3. 新增**期末时点口径**（EOH / In-Transit / O2O / ST% 分母）：end period 最后一天（= Max_This / Max_Last 表 TimeFrame_Max，直接单日过滤）
 4. 格式驱动为 **Metric_Format_Amt / Metric_Format_Unit 双列**（按模式取一），金额类为 currency（非 currency_M_K_Int_0db），比率类 vs LY 为 delta_bp（基点）
 5. TAR 类三指标（TAR ACH% / MTD TAR Progress / YTD TAR Progress）为 actual ÷ target 真实现（占位符已废弃）：actual 按 Amt/Unit 模式路由 sales 金额/数量字段，target 按模式路由 a05[fcst_sales_amt] / [fcst_sales_qty]，分母区间随时间粒度分支（读 Slicer_Time_Frame[TimeFrame_ID]）
@@ -40,7 +40,7 @@ TAR 类三指标（TAR ACH% / MTD TAR Progress / YTD TAR Progress）同时用于
 | 口径                     | 时间范围                                                                                                                          | 适用指标                                                  |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | This Period（区间类）    | data_date ∈ [Slicer_Time_Frame_Min_This[TimeFrame_Min], Slicer_Time_Frame_Max_This[TimeFrame_Max]]                               | SLS、AVG MD、Fullprice%、AUR、Inbound、Outbound、ST% 分子 |
-| Last Period（LY 对比）   | data_date ∈ [Slicer_Time_Frame_Min_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]]                               | 上述全部指标的 LY 基线                                    |
+| Last Period（LY 对比）   | data_date ∈ [Slicer_Time_Frame_Min_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]] **且 事实表[product_type_prev] ∈ Slicer_Product_Type 切片器选中值（v1.5）** | 上述全部指标的 LY 基线                                    |
 | End Period（期末时点类） | **end period 最后一天** = Slicer_Time_Frame_Max_This[TimeFrame_Max]（单日时点，直接单日过滤） | EOH、In-Transit、O2O、ST% 分母                            |
 | End Period LY            | **end period LY 最后一天** = Slicer_Time_Frame_Max_Last[TimeFrame_Max]（单日时点，直接单日过滤） | 上述期末类指标的 LY 基线                                  |
 | target MTD 区间          | [Slicer_Time_Frame_Max_This[Fiscal_Month_First_Day], Slicer_Time_Frame_Max_This[Fiscal_Month_Last_Day]]（TimeFrame_Max 所在财月） | MTD TAR Progress 分母（Day / Week 不跨财月）              |
@@ -49,6 +49,7 @@ TAR 类三指标（TAR ACH% / MTD TAR Progress / YTD TAR Progress）同时用于
 说明：
 
 - 没有特殊说明的情况下，计算 LY 时使用 Last Period 特定筛选器的结果作为上期时间范围对比
+- **LY 商品维度口径 = 上年同季（v1.5）**：product_type 的部分值自带季节年份（FA26 / FA25 / PF26 …），切片器选中 FA26 / FA25 / BSR / PF26 时，Act（This Period）= 这四个 product_type 的数据；LY（Last Period）= 解除 Slicer_Product_Type 表对事实表的筛选后，事实表 `product_type_prev` 命中这四个值的 Last Period 数据（即 FA25 / FA24 / BSR / PF25 等上年同季的数据；非季节型值如 BSR 的 product_type_prev = 自身）。两期使用不同字段：This Period 看 `product_type`，Last Period 看 `product_type_prev`。切片器未选时 `VALUES` 返回切片器表全部值（= 全选），不做 ISFILTERED 判断，原因与边界见注意事项 21。渠道、商品标签等其他筛选器对两期的作用方式不变
 - ST% 这类跨双表指标需留意：sales 部分（分子）是整个 This Period 的区间汇总，inv 部分（分母）只看 end period 范围的最后一天，不能混用；且 **ST% 只计算全渠道（v1.4）**——分子在度量内移除渠道筛选（Platform / Store 维度表整表），分母（inv 表无渠道字段）天然全渠道，分子分母渠道口径一致
 - 期末时点类实现为「end period 最后一天」：= Max_This 表 TimeFrame_Max（LY 侧 = Max_Last 表 TimeFrame_Max），直接以 inv[data_date] = TimeFrame_Max 单日过滤——原「范围内最后一个有数据的快照日」回退模式已移除；边界：进行中的时间单位（TimeFrame_Max 在未来，如未结束的当月）或该日快照未产出时，期末类指标返回 BLANK（口径忠实：期末未到无期末值）
 - 快照表按日存储，期末时点**只取单日**，若对 end period 整段区间求和会把库存重复计数
@@ -64,6 +65,8 @@ TAR 类三指标（TAR ACH% / MTD TAR Progress / YTD TAR Progress）同时用于
 - 列维度表 `Dim_ColMetric_Merchandising_Core_KPI` 已存在（本目录，21 行），含 Metric_Format_Amt / Metric_Format_Unit 双格式列与 Metric_IsCurrencyAmount 标记
 - Slicer_Time_Frame_Max_This 含 Fiscal_Month_First/Last_Day、Fiscal_Year_First/Last_Day 及 TimeFrame_Max_Month/Year_Value 字段，Slicer_Time_Frame_Min_This 含 TimeFrame_Min_Month/Year_Value——TAR 分母区间与跨期判定字段直接读取
 - Slicer_Platform_Selection、Slicer_Store_Name、Slicer_AX_Class 等筛选器与事实表一对多关联，筛选自动传递，DAX 无需显式处理；**例外：ST%（Metric_ID 5 / 6）为全渠道口径**，分子在度量内 `REMOVEFILTERS` 渠道两张维度表（v1.4，见注意事项 5）
+- 事实表 `a02_e2e_product_performance_sales_summary_d` / `a02_e2e_product_performance_inv_summary_d` 均含 `product_type_prev` 字段（数据源加载层生成）：product_type 以两位数字结尾 → 前缀不变、末两位数字 +1（FA25 行的 product_type_prev = FA26，即该行数据对应的「当季」名称）；其余值 → 与 product_type 相同（BSR 行的 product_type_prev = BSR）；product_type 为空的行该字段也为空
+- `Slicer_Product_Type[product_type]` 与两张事实表 `[product_type]` 一对多关联（单向）：切片器筛选经关系传导到事实表 product_type，**不会**传导到 product_type_prev；切片器表值域 = sales 表非空 distinct product_type（inv 表独有、sales 表没有的 product_type 不在切片器表内）
 - 字段名已逐一核对数据字典（含 md_outbound_amt、msrp_in_trans_inv_amt、msrp_o2o_inv_amt 等）
 
 ---
@@ -74,10 +77,13 @@ TAR 类三指标（TAR ACH% / MTD TAR Progress / YTD TAR Progress）同时用于
 
 ```
 Act Base Value / LY Base Value / TAR Base Value
-    ←  Amt/Unit 路由 + 商品标签路由 + Metric_ID 路由，保留 RMB 原值
+    ←  Amt/Unit 路由 + 商品标签路由 + Metric_ID 路由，保留 RMB 原值（Act 按 product_type 自动过滤）
     ↓
 Base Value（总路由）
     ←  Metric_ID 派生 vs LY（变化率 / 差值 bp）+ TAR 类三分支调用 TAR Base Value
+    ↑
+LY Base Value
+    ←  Last Period；解除 product_type 切片器筛选 + 选中值过滤 product_type_prev（上年同季）
     ↓
 Cell Value
     ←  模式相关金额类汇率换算（÷ Currency_ExchangeRate）
@@ -171,11 +177,12 @@ Merchandising Core KPI Act Base Value =
 //     data_date ∈ [Min_This[TimeFrame_Min], Max_This[TimeFrame_Max]]
 //   期末时点类（EOH/In-Transit/O2O/ST% 分母）:
 //     end period 最后一天 = Max_This[TimeFrame_Max]，inv[data_date] = TimeFrame_Max 直接单日过滤
-//     （原「范围内最后一个有数据的快照日」回退模式已移除，见注意事项 3）
-//   全渠道类（ST% 分子，v1.4）:
+//   全渠道类（ST% 分子）:
 //     区间同上，但移除渠道维度表筛选（REMOVEFILTERS Platform / Store 维度表整表），
 //     与天然全渠道的 ST% 分母（inv 表无渠道字段）口径对齐
 // 汇率换算: 不在此度量值处理，保持原始 RMB，由 Cell Value 层统一换算
+// product_type 切片器: 当期值经 1:N 关系自动过滤事实表 product_type，无需显式处理；
+//   按 product_type_prev 取上期数据的做法只用于 LY Base Value
 // ========================================
 
 // ── 模式路由：Amt / Unit ──
@@ -246,8 +253,7 @@ VAR __NetSalesQty_Act =
         'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax
     )
 VAR __MDNetSalesAmt_Act =
-    // v1.3 口径变更（业务确认）：AVG MD 分子由 md_net_sales_amt 改为 net_sales_amt
-    //（与 __NetSalesAmt_Act 同源；保留独立变量便于 AVG MD 口径独立演进与回退）
+    // AVG MD 分子 = net_sales_amt（与 __NetSalesAmt_Act 同源；保留独立变量便于 AVG MD 口径独立调整）
     CALCULATE(
         SUM('a02_e2e_product_performance_sales_summary_d'[net_sales_amt]),
         __TagFilter_Sales,
@@ -358,7 +364,7 @@ VAR __SLS_Act = IF(__IsAmt, __NetSalesAmt_Act, __NetSalesQty_Act)
 // ═══ Metric_ID=13: EOH（Amt/Unit 模式路由）═══
 VAR __EOH_Act = IF(__IsAmt, __MsrpInvAmt_End, __InvQty_End)
 
-// ═══ Metric_ID=5: ST%（Amt/Unit 结构一致，全渠道，v1.4）═══
+// ═══ Metric_ID=5: ST%（Amt/Unit 结构一致，全渠道）═══
 // Amt: net_sales_amt / (net_sales_amt + msrp_inv_amt)
 // Unit: net_sales_qty / (net_sales_qty + inv_qty)
 // 分子为整个 This Period 区间，分母为期末快照日（跨 sales + inv 双表）
@@ -391,7 +397,7 @@ VAR __STSLS_Act = IF(__IsAmt, __STSLSAmt_Act, __STSLSQty_Act)
 VAR __STPct_Act = DIVIDE(__STSLS_Act, __STSLS_Act + __EOH_Act)
 
 // ═══ Metric_ID=7: AVG MD（Amt/Unit 同一套逻辑，直接复用）═══
-// 1 - sum(net_sales_amt) / sum(msrp_net_sales_amt)（v1.3 口径变更：分子原为 md_net_sales_amt）
+// 1 - sum(net_sales_amt) / sum(msrp_net_sales_amt)
 // 分母空/0 时返回 BLANK，避免 1 - BLANK() = 1 的失真
 VAR __AVGMD_Act =
     IF(
@@ -451,13 +457,25 @@ Merchandising Core KPI LY Base Value =
 // 度量值: Merchandising Core KPI LY Base Value
 // Display Folder: Base Metrics
 // 用途: Last Period 基础值（vs LY 对比基线），结构与 Act Base Value 完全一致，
-//       仅时间范围替换为 Last Period 筛选器（Min_Last / Max_Last 表）
+//       仅时间范围替换为 Last Period 筛选器（Min_Last / Max_Last 表），
+//       商品维度为上年同季口径：解除 product_type 切片器筛选 + 选中值过滤 product_type_prev
 // 依赖: 'IsAmtUnitFilter'[Sort]
 //       'IsProductTagFilter'[computed_product_tag]
 //       'Dim_ColMetric_Merchandising_Core_KPI'[Metric_ID]
 //       Slicer_Time_Frame_Min_Last[TimeFrame_Min] / Slicer_Time_Frame_Max_Last[TimeFrame_Max]
+//       'Slicer_Product_Type'[product_type]（切片器选中值）
+//       事实表 [product_type_prev]（sales / inv 两表，数据源加载层生成）
 // 说明: LY 直接读 Last Period 筛选器的 TimeFrame_Min / TimeFrame_Max（非 _LY 字段对称映射），
 //       依赖模型中 Min_Last / Max_Last 与主时间筛选器的既有关系配置
+// 上年同季口径:
+//   切片器选中 FA26 / FA25 / BSR / PF26 → Act 取 product_type 命中的 This Period 数据；
+//   LY 取 product_type_prev 命中同一组值的 Last Period 数据（FA25 / FA24 / BSR / PF25 等上年同季）。
+//   两步缺一不可：① REMOVEFILTERS('Slicer_Product_Type') 解除切片器经 1:N 关系对事实表
+//   product_type 的筛选（整表移除，兼容按列排序的隐藏筛选；不可写 REMOVEFILTERS(事实表)，
+//   会误删渠道等其他维度经关系传导的筛选）；② 用选中值过滤事实表 product_type_prev
+//   （该字段不被切片器筛选覆盖，直接施加新筛选即可）。
+//   未做 ISFILTERED 判断：切片器未选时 VALUES 返回切片器表全部值（= 全选），
+//   与全选场景写法一致；边界见注意事项 21。
 // 汇率换算: 不在此度量值处理，保持原始 RMB
 // ========================================
 
@@ -478,8 +496,32 @@ VAR __PeriodMax_LY = SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Max])
 // ── 期末日期（LY）：end period LY 最后一天 = Max_Last 表 TimeFrame_Max（直接单日过滤）──
 VAR __EndPeriodDate_LY = SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Max])
 
+// ── product_type 切片器选中值（上年同季口径）──
+// 必须在移除筛选【之前】的上下文捕获：下方各 CALCULATE 内已 REMOVEFILTERS('Slicer_Product_Type')，
+// 在其内部取 VALUES 会还原成全表值，等于没有过滤。未选时 VALUES 即全表值 = 全选
+VAR __SelectedProductType = VALUES('Slicer_Product_Type'[product_type])
+
+// ── 上期商品过滤器：事实表 product_type_prev 命中选中值（sales / inv 各一）──
+// 用 ALL(列) + FILTER 构造：product_type_prev 上没有既有筛选，整列替换为新筛选即可
+VAR __PrevFilter_Sales =
+    FILTER(
+        ALL('a02_e2e_product_performance_sales_summary_d'[product_type_prev]),
+        'a02_e2e_product_performance_sales_summary_d'[product_type_prev] IN __SelectedProductType
+    )
+VAR __PrevFilter_Inv =
+    FILTER(
+        ALL('a02_e2e_product_performance_inv_summary_d'[product_type_prev]),
+        'a02_e2e_product_performance_inv_summary_d'[product_type_prev] IN __SelectedProductType
+    )
+
 // ── 店铺集合一个shop_name对应多个shop_info_id（表变量，供 Inbound/Outbound LY 去重取单值）──
-VAR __Stores = VALUES('a02_e2e_product_performance_sales_summary_d'[shop_info_id])
+// 先解除 product_type 切片器筛选再取店铺集合，否则只卖过上年同季商品、
+// 从未卖过当期选中 product_type 的店铺会被排除在迭代集合之外，上期 Inbound / Outbound 少算,店铺A在FA26没有卖过，但是FA25卖过，计入LY。
+VAR __Stores =
+    CALCULATETABLE(
+        VALUES('a02_e2e_product_performance_sales_summary_d'[shop_info_id]),
+        REMOVEFILTERS('Slicer_Product_Type')
+    )
 
 // ── 商品标签过滤器（sales 表）──
 VAR __TagFilter_Sales =
@@ -518,6 +560,8 @@ VAR __NetSalesAmt_LY =
     CALCULATE(
         SUM('a02_e2e_product_performance_sales_summary_d'[net_sales_amt]),
         __TagFilter_Sales,
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Sales,
         'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin_LY,
         'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax_LY
     )
@@ -525,15 +569,18 @@ VAR __NetSalesQty_LY =
     CALCULATE(
         SUM('a02_e2e_product_performance_sales_summary_d'[net_sales_qty]),
         __TagFilter_Sales,
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Sales,
         'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin_LY,
         'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax_LY
     )
 VAR __MDNetSalesAmt_LY =
-    // v1.3 口径变更（业务确认）：AVG MD 分子由 md_net_sales_amt 改为 net_sales_amt
-    //（与 __NetSalesAmt_LY 同源；保留独立变量便于 AVG MD 口径独立演进与回退）
+    // AVG MD 分子 = net_sales_amt（与 __NetSalesAmt_LY 同源；保留独立变量便于 AVG MD 口径独立调整）
     CALCULATE(
         SUM('a02_e2e_product_performance_sales_summary_d'[net_sales_amt]),
         __TagFilter_Sales,
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Sales,
         'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin_LY,
         'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax_LY
     )
@@ -541,6 +588,8 @@ VAR __MsrpNetSalesAmt_LY =
     CALCULATE(
         SUM('a02_e2e_product_performance_sales_summary_d'[msrp_net_sales_amt]),
         __TagFilter_Sales,
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Sales,
         'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin_LY,
         'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax_LY
     )
@@ -548,6 +597,8 @@ VAR __FPNetSalesAmt_LY =
     CALCULATE(
         SUM('a02_e2e_product_performance_sales_summary_d'[net_sales_amt]),
         __TagFilter_Sales,
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Sales,
         'a02_e2e_product_performance_sales_summary_d'[md_type] = "FP",
         'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin_LY,
         'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax_LY
@@ -559,6 +610,8 @@ VAR __MsrpInboundAmt_LY =
         CALCULATE(
             SUM('a02_e2e_product_performance_sales_summary_d'[msrp_inbound_amt]),
             __TagFilter_Sales,
+            REMOVEFILTERS('Slicer_Product_Type'),
+            __PrevFilter_Sales,
             'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin_LY,
             'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax_LY
         )
@@ -569,6 +622,8 @@ VAR __InboundQty_LY =
         CALCULATE(
             SUM('a02_e2e_product_performance_sales_summary_d'[inbound_qty]),
             __TagFilter_Sales,
+            REMOVEFILTERS('Slicer_Product_Type'),
+            __PrevFilter_Sales,
             'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin_LY,
             'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax_LY
         )
@@ -579,6 +634,8 @@ VAR __MDOutboundAmt_LY =
         CALCULATE(
             SUM('a02_e2e_product_performance_sales_summary_d'[md_outbound_amt]),
             __TagFilter_Sales,
+            REMOVEFILTERS('Slicer_Product_Type'),
+            __PrevFilter_Sales,
             'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin_LY,
             'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax_LY
         )
@@ -589,6 +646,8 @@ VAR __OutboundQty_LY =
         CALCULATE(
             SUM('a02_e2e_product_performance_sales_summary_d'[outbound_qty]),
             __TagFilter_Sales,
+            REMOVEFILTERS('Slicer_Product_Type'),
+            __PrevFilter_Sales,
             'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin_LY,
             'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax_LY
         )
@@ -599,36 +658,48 @@ VAR __MsrpInvAmt_End_LY =
     CALCULATE(
         SUM('a02_e2e_product_performance_inv_summary_d'[msrp_inv_amt]),
         __TagFilter_Inv,
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Inv,
         'a02_e2e_product_performance_inv_summary_d'[data_date] = __EndPeriodDate_LY
     )
 VAR __InvQty_End_LY =
     CALCULATE(
         SUM('a02_e2e_product_performance_inv_summary_d'[inv_qty]),
         __TagFilter_Inv,
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Inv,
         'a02_e2e_product_performance_inv_summary_d'[data_date] = __EndPeriodDate_LY
     )
 VAR __MsrpInTransInvAmt_End_LY =
     CALCULATE(
         SUM('a02_e2e_product_performance_inv_summary_d'[msrp_in_trans_inv_amt]),
         __TagFilter_Inv,
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Inv,
         'a02_e2e_product_performance_inv_summary_d'[data_date] = __EndPeriodDate_LY
     )
 VAR __InTransInvQty_End_LY =
     CALCULATE(
         SUM('a02_e2e_product_performance_inv_summary_d'[in_trans_inv_qty]),
         __TagFilter_Inv,
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Inv,
         'a02_e2e_product_performance_inv_summary_d'[data_date] = __EndPeriodDate_LY
     )
 VAR __MsrpO2OInvAmt_End_LY =
     CALCULATE(
         SUM('a02_e2e_product_performance_inv_summary_d'[msrp_o2o_inv_amt]),
         __TagFilter_Inv,
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Inv,
         'a02_e2e_product_performance_inv_summary_d'[data_date] = __EndPeriodDate_LY
     )
 VAR __O2OInvQty_End_LY =
     CALCULATE(
         SUM('a02_e2e_product_performance_inv_summary_d'[o2o_inv_qty]),
         __TagFilter_Inv,
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Inv,
         'a02_e2e_product_performance_inv_summary_d'[data_date] = __EndPeriodDate_LY
     )
 
@@ -638,15 +709,18 @@ VAR __SLS_LY = IF(__IsAmt, __NetSalesAmt_LY, __NetSalesQty_LY)
 // ═══ Metric_ID=13: EOH LY ═══
 VAR __EOH_LY = IF(__IsAmt, __MsrpInvAmt_End_LY, __InvQty_End_LY)
 
-// ═══ Metric_ID=5: ST% LY（全渠道，v1.4，机制同 Act）═══
+// ═══ Metric_ID=5: ST% LY（全渠道，机制同 Act；上年同季）═══
 // 分子不复用 __SLS_LY，独立聚合并 REMOVEFILTERS 渠道两张维度表【整表】；
-// 不要写 REMOVEFILTERS(sales)，会误删商品维度筛选
+// 不要写 REMOVEFILTERS(sales)，会误删商品维度筛选；
+// 同时与 __SLS_LY 一样解除 product_type 切片器筛选并按 product_type_prev 过滤（分母 EOH LY 已同口径）
 VAR __STSLSAmt_LY =
     CALCULATE(
         SUM('a02_e2e_product_performance_sales_summary_d'[net_sales_amt]),
         __TagFilter_Sales,
         REMOVEFILTERS('Slicer_Platform_Selection'),
         REMOVEFILTERS('Slicer_Store_Name'),
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Sales,
         'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin_LY,
         'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax_LY
     )
@@ -656,6 +730,8 @@ VAR __STSLSQty_LY =
         __TagFilter_Sales,
         REMOVEFILTERS('Slicer_Platform_Selection'),
         REMOVEFILTERS('Slicer_Store_Name'),
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Sales,
         'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin_LY,
         'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax_LY
     )
@@ -1210,7 +1286,7 @@ Merchandising Core KPI Cell Background Color =
 | 序号 | 度量值名称                                   | Display Folder | 用途                                                                                          |
 | ---- | -------------------------------------------- | -------------- | --------------------------------------------------------------------------------------------- |
 | 1    | Merchandising Core KPI Act Base Value        | Base Metrics   | This Period 基础值（区间类 + 期末时点类）；Amt/Unit + 商品标签 + Metric_ID 三重路由；RMB 原值 |
-| 2    | Merchandising Core KPI LY Base Value         | Base Metrics   | Last Period 基础值（vs LY 对比基线，读 Min_Last / Max_Last 筛选器）                           |
+| 2    | Merchandising Core KPI LY Base Value         | Base Metrics   | Last Period 基础值（vs LY 对比基线，读 Min_Last / Max_Last 筛选器；上年同季口径：解除 product_type 切片器筛选 + 选中值过滤 product_type_prev，v1.5） |
 | 3    | Merchandising Core KPI TAR Base Value        | Base Metrics   | TAR 类三指标（TAR ACH% / MTD / YTD TAR Progress）：actual ÷ target；Amt/Unit 字段路由 + 时间粒度分支 |
 | 4    | Merchandising Core KPI Base Value            | Base Metrics   | 总路由（Act + vs LY 变化率 / 差值 bp + TAR 类三分支 + REMOVEFILTERS）；21 列全覆盖            |
 | 5    | Merchandising Core KPI Cell Value            | Cell Values    | 对外值：当前模式金额类触发汇率换算（÷ Currency_ExchangeRate），其余直接返回                  |
@@ -1227,13 +1303,15 @@ Merchandising Core KPI Cell Background Color =
 │                        数据源层                                      │
 │  a02_e2e_product_performance_sales_summary_d（销售类，日粒度）       │
 │  字段: data_date, platform, shop_name, label, division,             │
-│        product_type, framework, category, ax_class,                 │
+│        product_type, product_type_prev, framework, category,        │
+│        ax_class,                                                       │
 │        category_summary, special_supply, predictive_buy,            │
 │        super_season, md_type, computed_product_tag,                 │
 │        net_sales_amt/qty, md_net_sales_amt, msrp_net_sales_amt,     │
 │        msrp_inbound_amt, inbound_qty, md_outbound_amt, outbound_qty │
 │  a02_e2e_product_performance_inv_summary_d（库存类，日快照）        │
 │  字段: data_date + 商品维度（无 platform/shop_name）,                │
+│        product_type_prev,                                              │
 │        msrp_inv_amt, inv_qty, msrp_in_trans_inv_amt,                │
 │        in_trans_inv_qty, msrp_o2o_inv_amt, o2o_inv_qty              │
 │  a05_e2e_product_fcst_data_d（目标类，无 computed_product_tag）     │
@@ -1248,7 +1326,9 @@ Merchandising Core KPI Cell Background Color =
 │  ┌───────────────────────────┐   ┌───────────────────────────┐      │
 │  │ Merchandising Core KPI    │   │ Merchandising Core KPI    │      │
 │  │ Act Base Value            │   │ LY Base Value             │      │
-│  │ (This Period 区间/期末)   │   │ (Last Period 区间/期末)   │      │
+│  │ (This Period 区间/期末)   │   │ (Last Period 区间/期末;   │      │
+│  │                          │   │  product_type_prev       │      │
+│  │                          │   │  上年同季映射)             │      │
 │  └────────────┬──────────────┘   └────────────┬──────────────┘      │
 │               │        ┌──────────────────────────────┐             │
 │               │◄───────│ IsAmtUnitFilter              │             │
@@ -1315,7 +1395,7 @@ Merchandising Core KPI Cell Background Color =
 ## 7. 注意事项
 
 1. **TAR 类三指标真实现（占位符已废弃）**：TAR ACH%（Metric_ID=21）= This actual / This target（date to date，全粒度）；MTD TAR Progress（3）actual 恒为 This Period 区间，Day/Week 不跨财月取 TimeFrame_Max 所在财月汇总 target（跨财月不计算）、Month This/This、Quarter/Year 不计算；YTD TAR Progress（4）Day/Week/Month/Quarter 不跨财年取所在财年汇总 target（跨财年不计算）、Year 始终计算且 This/This。计算在 TAR Base Value 内完成（粒度分支 + 跨期判定），“不计算”返回 BLANK → Display 显示 "-"（卡片显示空）。
-2. **LY = Last Period 筛选器**：本方案 LY 直接读 Slicer_Time_Frame_Min_Last[TimeFrame_Min] / Slicer_Time_Frame_Max_Last[TimeFrame_Max]（非 _LY 字段对称映射，与 Customer 模块不同）；期末时点类 LY 取 Max_Last 表的 TimeFrame_Max（end period LY 最后一天）。依赖模型中 Last 表与主时间筛选器的既有关系配置。
+2. **LY = Last Period 筛选器**：本方案 LY 直接读 Slicer_Time_Frame_Min_Last[TimeFrame_Min] / Slicer_Time_Frame_Max_Last[TimeFrame_Max]（非 _LY 字段对称映射，与 Customer 模块不同）；期末时点类 LY 取 Max_Last 表的 TimeFrame_Max（end period LY 最后一天）。依赖模型中 Last 表与主时间筛选器的既有关系配置。LY 的商品维度为上年同季口径（v1.5，见注意事项 21），时间口径不变。
 3. **期末时点口径（调整：直接取 end period 最后一天）**：EOH / In-Transit / O2O / ST% 分母取 **end period 最后一天** = `Slicer_Time_Frame_Max_This[TimeFrame_Max]`（LY 侧 = `Slicer_Time_Frame_Max_Last[TimeFrame_Max]`），`inv[data_date] = __EndPeriodDate` 直接单日过滤——语义贴合口径原文、免 REMOVEFILTERS(inv) 全表扫描（原「范围内最后一个有数据的快照日」回退模式已移除）；快照表按日存储，只取单日，对整段区间求和会重复计数库存。边界：进行中的时间单位（TimeFrame_Max 在未来，如未结束的当月）或该日快照未产出时，期末类指标返回 BLANK（口径忠实：期末未到无期末值）；如业务需展示最近可得快照，可改回 `CALCULATE(MAX(inv[data_date]), REMOVEFILTERS(inv), 区间谓词)` 回退模式，需业务确认。另：ST% 在分母（期末库存）缺失而分子（销售）有值时会失真为 100%（DIVIDE(SLS, SLS + BLANK)），建议比照 Sales & Inventory 表格方案 §4.5 加空值保护（__EOH_Act 为 BLANK 时 ST% 返回 BLANK），待业务确认是否统一补上。
 4. **ST% 跨双表口径 + 全渠道（v1.4）**：分子（sales）为整个 This Period 区间汇总，分母（inv）为期末最后一天单日值，两者时间口径不同，不可混用（提示词第 4 点）。ST% 只计算全渠道：Act / LY 两段的 ST% 分子均**独立聚合**（不复用 `__SLS_Act` / `__SLS_LY`）并在 CALCULATE 内 `REMOVEFILTERS('Slicer_Platform_Selection')`、`REMOVEFILTERS('Slicer_Store_Name')`，分母复用 EOH（天然全渠道）。**移除渠道维度表整表即可切断切片器对事实表的筛选，不需要再加 `REMOVEFILTERS(事实表)`**——渠道筛选落在维度表列上，事实表对渠道的过滤只是它经 1:N 关系传播的结果（筛选上下文展开），维度表整表移除后无渠道筛选可传播；而 `REMOVEFILTERS('a02_e2e_product_performance_sales_summary_d')` 会把商品维度切片器经关系传播过来的筛选一并清掉，分子变全部商品、分母 EOH 仍受商品筛选，比率失真，故禁用。整表而非列级的原因同按列排序规则：只移除值列时排序列隐藏筛选独自存活，渠道筛选切不干净。生效前提：渠道筛选只来自这两张维度表、两张维度表到 sales 的关系为单向、没有其他视觉对象按事实表 platform / shop 字段分组后交叉筛选本矩阵；若将来有筛选器直接使用事实表渠道字段，补事实表**列级** `REMOVEFILTERS(sales[platform])` 类写法，仍不可用整表移除。vs LY 差值 bp（Metric_ID 6）引用 Act / LY 自动继承。与 Sales & Inventory 表格方案 ST%（v1.7）同口径。
 5. **inv 表无渠道字段**：a02_e2e_product_performance_inv_summary_d 无 platform / shop_name 字段，渠道筛选（Slicer_Platform_Selection / Slicer_Store_Name）不影响 EOH / In-Transit / O2O 及 ST% 分母；ST% 分子自 v1.4 起在度量内移除渠道筛选——**ST% 全渠道，分子分母渠道口径一致**（切换 Platform / Store 切片器时 SLS 等指标变化、ST% 及其 vs LY 不变）；其余 sales 侧指标（SLS / AVG MD / Fullprice% / AUR / Inbound / Outbound / TAR actual）仍受渠道筛选影响。
@@ -1334,3 +1414,12 @@ Merchandising Core KPI Cell Background Color =
 18. **TAR 类 Amt/Unit 字段路由**：actual = sales[net_sales_amt]（Amt）/ [net_sales_qty]（Unit）；target = a05[fcst_sales_amt]（Amt）/ [fcst_sales_qty]（Unit）。三指标双模式格式列相同（TAR ACH% 为 percent_0dp、MTD / YTD 为 percent_1dp）；比率为同模式同币种相除，不受币种选择影响（Cell Value 层仅 currency 格式触发换算，percent 类不涉及）。
 19. **TAR 类标签口径不对称（物理限制）**：actual 侧受 IsProductTagFilter 商品标签过滤（与模块其他指标一致）；a05 无 computed_product_tag 字段，target 侧无法按标签过滤——选中非 ALL 标签时分子分母标签口径不对称，需业务知悉。
 20. **a05 关系与日期断开**：a05 与日期筛选器断开维度，target 三区间（This Period / 财月 / 财年）在 TAR Base Value 内 data_date 显式过滤；渠道（platform / shop_name）与商品维度（brand / framework / category 等）切片器与 a05 一对多关联自动传导，actual / target 维度口径天然一致。
+21. **LY 上年同季口径（v1.5，product_type_prev 映射）**：product_type 的季节型值自带年份（FA26 / FA25 / PF26 …），切片器选中 FA26 / FA25 / BSR / PF26 时，Act = 这四个 product_type 的 This Period 数据（切片器经 1:N 关系自动过滤，不变）；LY = Last Period 中 `product_type_prev` 命中这四个值的行（FA25 / FA24 / BSR / PF25 等上年同季数据）。实现在 LY Base Value：
+    - **选中值必须在移除筛选之前捕获**：`VAR __SelectedProductType = VALUES('Slicer_Product_Type'[product_type])` 定义在各 CALCULATE 之外；写进 `CALCULATE(..., REMOVEFILTERS('Slicer_Product_Type'), VALUES(...))` 会让 VALUES 还原成全表值，等于没过滤。
+    - **两步缺一不可**：每个 Last Period 聚合（sales 11 处 + inv 6 处，含 ST% 分子）都加 `REMOVEFILTERS('Slicer_Product_Type')`（维度表整表，兼容按列排序的隐藏筛选）+ `__PrevFilter_Sales` / `__PrevFilter_Inv`（`FILTER(ALL(事实表[product_type_prev]), 事实表[product_type_prev] IN __SelectedProductType)`）。只加第二步不加第一步：product_type 与 product_type_prev 两个条件同时生效，Last Period 几乎无数据命中（FA26 行的 prev 是 FA27，FA25 行的 product_type 又不等于 FA26），LY 接近空值。只加第一步不加第二步：LY 变成全部商品的上期合计。
+    - **不可写 `REMOVEFILTERS(事实表)`**：会把渠道等其他维度经关系传导的筛选一并清掉（同注意事项 4 的渠道场景）。
+    - **不做 ISFILTERED 判断**：切片器未选时没有筛选，`VALUES` 返回切片器表全部值，与「全选」时 `VALUES` 的结果相同，两种状态数值一致，所以不需要先判断「有没有选中值」再决定走哪条分支。
+    - **店铺集合同步解除筛选**：Inbound / Outbound 的 `__Stores` 由 `VALUES(sales[shop_info_id])` 改为 `CALCULATETABLE(VALUES(sales[shop_info_id]), REMOVEFILTERS('Slicer_Product_Type'))`。否则只卖过上年同季商品、从未卖过当期选中 product_type 的店铺不在迭代集合内，其上期数据被漏算。
+    - **边界（未选 / 全选时的已知差异）**：LY 只统计 `product_type_prev` 落在切片器表值域内的行。切片器表值域 = sales 表非空 distinct product_type，因此以下两类 Last Period 行不计入 LY，而它们在 Act（This Period）中是计入的：① product_type 为空的行（product_type_prev 也为空）；② 最新一季在 Last Period 已有销售的行（其 product_type_prev = 下一季名称，如 FA26 行的 prev = FA27，切片器表中不存在 FA27）。即未选状态下 LY 与「Last Period 原始合计」不再完全相等，差异 = 这两类行的 Last Period 数据量；如业务要求未选时 LY 必须等于原始合计，可在 `__PrevFilter_Sales` / `__PrevFilter_Inv` 前加 `ISFILTERED('Slicer_Product_Type')` 分支（未选时不施加 prev 过滤），但需接受「未选」与「手动全选」可能数值不同，待业务确认。
+    - **inv 表**：inv 表独有、sales 表没有的 product_type 不在切片器表内，同属上述边界；EOH LY / In-Transit / O2O（Act，无 LY）/ ST% 分母 LY 按同一规则处理。
+    - **不在本次范围**：TAR 类三指标无上期值，TAR Base Value 不变；a05 目标表无 product_type_prev，actual / target 两侧仍按 product_type 经关系自动过滤，口径一致。

@@ -122,3 +122,24 @@ D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Merch Da
 此外，涉及ALLSELECTED的必须移除整个维度表，因为Power BI 中“按列排序（Sort by Column）”功能的隐藏筛选传播，参考以下说法，提炼总结为注释信息标注在dax中：
 * “强绑定”的引擎术语是 auto-existence（同表共存）：md_type 一旦配置按列排序，视觉对象查询的 GroupBy 就不只是 Slicer_Md_Type[md_type] 一列，Slicer_Md_Type[_Sort] 被隐式带入；同表两列共存于查询时引擎将其合并为表粒度的组合筛选。这就是“为了后台执行排序，同时对两列施加筛选上下文”的底层实现——绑定发生在查询生成阶段，不是计算阶段。
 * 为什么存活的 _Sort 一个筛选就足够钉死分母：因为排序键与业务值是 1:1 对应（sort-by-column 的配置前提就是 Sort 在表内唯一）。删掉 mdtype 筛选后，Sort=Y 独自存活，但 1:1 反推回去等价于 mdtype=X——维度表仍被钉在当前行那一行，经一对多关系向事实表传导，分母与分子的聚合范围完全重合。若 Sort 不唯一（多行共享一个排序值），钉死就只是部分的，现象会变成“占比异常但不是恒 100%”——恒 100% 正是 1:1 的指纹。
+
+
+# MPO第八轮提示词 Product Type:
+现状：
+Slicer_Product_Type[product_type]和事实表一对多关联，比如a02_e2e_product_performance_inv_summary_d[product_type]，每个事实表新增了一个product_type_prev用于接下来的逻辑需求使用。
+看板中存在product_type多选筛选器，使用Slicer_Product_Type[product_type]字段，以及一个时间粒度筛选器，一个This Period筛选器，由两个文本筛选器构成，一个Last Period筛选器，也是两个文本筛选器构成。
+其中，所有日期和事实表断开维度，时间粒度：Slicer_Time_Frame[TimeFrame_ID]
+This Period: data_date ∈ [Slicer_Time_Frame_Min_This[TimeFrame_Min], Slicer_Time_Frame_Max_This[TimeFrame_Max]]
+Last Period: data_date ∈ [Slicer_Time_Frame_Min_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]]
+在没有特殊说明的情况下，计算LY/LP的时候，使用Last Period特定筛选器的结果作为上期时间范围对比,这个具体看已有的解决方案中的写法，这部分不变，是正确的。
+需求：
+现在由于product_type存在某些字段值自带时间属性，比如FA26、FA25等等；计算当期值的时候，不受影响，但是由于存在product_type多选筛选器，计算LY/LP的时候，需要调整逻辑，比如我看板筛选了product_type为FA26、FA25、BSR、PF26四个值，当期值就是这四个值加上This Period范围以及其他筛选器共同筛选事实表后的结果，上期值，由于受到一对多关系的影响，需要先移除Slicer_Product_Type表对事实表的筛选，再把FA26、FA25、BSR、PF26四个值去过滤表中预先加好的product_type_prev字段，日期范围使用Last Period，这样得到的上期值才是对的。需要思考一下，筛选器不选就默认为全选，我们目前新逻辑，是需要判断product_type多选筛选器是否有选中值，才做逻辑，还是直接就Values表字段。
+不懂就问，看看我的理解是否有不对的地方，不正确就指出。
+先看看D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Merch Dashboard\Merchandise Performance Overview\Merchandising Core KPI\Merchandising_Core_KPI_ms.md哪儿有需要修改的地方，已经同目录下的测试文件，日志信息写入changelog对应模块中。
+
+此外优化一下解决方案中的注释，只保留当前最新逻辑的说明，不要出现v1.3等版本号说辞，版本信息可以从日志中查看，不要冗余进dax中。
+
+D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Merch Dashboard
+在这个目录下，把上述待业务确认的点，详细写入新的文件中，比如你写的举例也需要，标注好哪个模块哪个文件影响，后续如果存在数据差异，我好定点查找问题。
+
+每次执行都要做这些调整：如果同目录下存在测试SQL需要一起修改，优化一下解决方案中的注释，只保留当前最新逻辑的说明，不要出现v1.3等版本号说辞，版本信息可以从日志中查看，不要冗余进dax中，待业务确认事项_product_type上年同季口径和changelog文件，也需要同步修改。

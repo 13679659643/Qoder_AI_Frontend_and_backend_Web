@@ -1,11 +1,11 @@
 # Sales Performance Details by Channel 矩阵解决方案
 
-> **版本**: v1.4（LTD ST% 改为全渠道口径：分子（sales 侧）整表 REMOVEFILTERS Slicer_Platform_Selection / Slicer_Store_Name，与无渠道维度的分母库存对齐，度量名称不变；核对 ALLSELECTED：六个商品维度表已是整表写法，其余为事实表列级 ALLSELECTED（platform / shop_name）保持不变，详见 §3.6 / §4.1 / 注意事项 18）。v1.3（MD 口径变更（业务确认）：分子由 md_net_sales_amt 改为 net_sales_amt，MD = 1 - sum(net_sales_amt) / sum(msrp_net_sales_amt)，时间范围仍 This Period，详见 §1.1 / §3.3 / 注意事项 17）。v1.2（商品维度 category → ax_class 字段替换（度量名称不变，仅改度量内字段引用与描述）；占比分母 ALLSELECTED 由列级改为六个商品维度表【整表】移除——按列排序 auto-existence 隐藏筛选传播，详见 §4.1 / 注意事项 5）。v1.1（期末时点口径调整：end period 最后一天直接取 Slicer_Time_Frame_Max_This 表 TimeFrame_Max 单日过滤，移除「范围内最后一个有数据的快照日」回退模式）
+> **版本**: v1.5（LY 商品维度改为上年同季：vs LP 分母移除 Slicer_Product_Type 筛选，改按事实表 product_type_prev 过滤；行维度为 Slicer_Product_Type[product_type] 时行上下文自动按该行取上一季；度量名称不变，详见 §4.2 / 注意事项 19）。v1.4（LTD ST% 改为全渠道口径：分子（sales 侧）整表 REMOVEFILTERS Slicer_Platform_Selection / Slicer_Store_Name，与无渠道维度的分母库存对齐，度量名称不变；核对 ALLSELECTED：六个商品维度表已是整表写法，其余为事实表列级 ALLSELECTED（platform / shop_name）保持不变，详见 §3.6 / §4.1 / 注意事项 18）。v1.3（MD 口径变更（业务确认）：分子由 md_net_sales_amt 改为 net_sales_amt，MD = 1 - sum(net_sales_amt) / sum(msrp_net_sales_amt)，时间范围仍 This Period，详见 §1.1 / §3.3 / 注意事项 17）。v1.2（商品维度 category → ax_class 字段替换（度量名称不变，仅改度量内字段引用与描述）；占比分母 ALLSELECTED 由列级改为六个商品维度表【整表】移除——按列排序 auto-existence 隐藏筛选传播，详见 §4.1 / 注意事项 5）。v1.1（期末时点口径调整：end period 最后一天直接取 Slicer_Time_Frame_Max_This 表 TimeFrame_Max 单日过滤，移除「范围内最后一个有数据的快照日」回退模式）
 > **模块**: RL E2E Merch Dashboard - Merchandise Performance Overview Tab - Sales Performance Details by Channel
 > **关联口径**: 口径文档/口径Markdown格式/Merchandise Performance Overview.md - 子模块六：Sales Performance Details by Channel（§33-§41）
 > **数据底表（销售类）**: a02_e2e_product_performance_sales_summary_d
 > **数据底表（库存类）**: a02_e2e_product_performance_inv_summary_d
-> **关联维度**: Dim_ColMetric_Sales_Performance_Details（列，三层 ChannelGroup > Label > ColName）、Slicer_Time_Frame_Min_This / Max_This / Min_Last / Max_Last（时间）、Slicer_Currency_Selection（币种）
+> **关联维度**: Dim_ColMetric_Sales_Performance_Details（列，三层 ChannelGroup > Label > ColName）、Slicer_Time_Frame_Min_This / Max_This / Min_Last / Max_Last（时间）、Slicer_Currency_Selection（币种）、Slicer_Product_Type（商品维度，行字段来源 + LY 上年同季映射）
 
 ---
 
@@ -21,7 +21,7 @@ Sales Performance Details by Channel 是按渠道展开的销售明细矩阵：
   - TTL 列组合：SLS Unit、SLS Amt、vs LP、SLS Amt%、LTD ST%、EOH Unit、AUR、MD
   - 非 TTL 列组合：SLS Unit、SLS Amt、vs LP、Vert. Amt%、Horiz. Amt%、AUR、MD
   - MD（本次新增，12 列每组末位）：1 - sum(net_sales_amt) / sum(msrp_net_sales_amt)（v1.3 口径变更：分子原为 md_net_sales_amt，业务确认），percent_0dp；口径来源为业务新增指令（原口径文档 §33-§41 未含 MD）
-- **行**：商品维度字段六选一拉到矩阵（`brand` / `super_season` / `product_type` / `ax_class` / `md_type` / `division`，均取自 sales 表）
+- **行**：商品维度字段六选一拉到矩阵（`Slicer_Label[brand]` / `Slicer_Super_Season[super_season]` / `Slicer_Product_Type[product_type]` / `Slicer_AX_Class[ax_class]` / `Slicer_Md_Type[md_type]` / `Slicer_Division[division]`，六张维度表与两张事实表一对多关联）
 
 ### 1.2 路由维度
 
@@ -29,7 +29,7 @@ Sales Performance Details by Channel 是按渠道展开的销售明细矩阵：
 | -------- | --------------------------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------- |
 | 渠道     | Dim_ColMetric_Sales_Performance_Details 的 ChannelGroup + Label_Value | 断开列维度 | Platform 组过滤事实表 [platform]，Store 组过滤 [shop_name]；Label_Value = "TTL" 时走 ALLSELECTED 全渠道合计 |
 | 指标     | Dim_ColMetric_Sales_Performance_Details 的 ColType                    | 断开列维度 | 10 种：SLS Unit / SLS Amt / vs LP / SLS Amt% / Vert. Amt% / Horiz. Amt% / LTD ST% / EOH Unit / AUR / MD     |
-| 行维度   | sales 表商品维度字段六选一                                            | 事实表字段 | 一次只使用一个字段；占比分母类别总计用 ALLSELECTED 移除该行维度筛选                                         |
+| 行维度   | Slicer_ 商品维度表字段六选一                                          | 维度表字段 | 一次只使用一个字段；占比分母类别总计用 ALLSELECTED 移除该行维度筛选                                         |
 
 **Label → 事实表实际值映射**（已核对 Slicer_Platform_Selection / Slicer_Store_Name）：
 
@@ -52,13 +52,14 @@ Sales Performance Details by Channel 是按渠道展开的销售明细矩阵：
 | 口径                      | 时间范围                                                                                                       | 适用指标                                                                  |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | This Period（区间类）     | data_date ∈ [Slicer_Time_Frame_Min_This[TimeFrame_Min], Slicer_Time_Frame_Max_This[TimeFrame_Max]]            | SLS Unit、SLS Amt、vs LP 分子、SLS Amt%、Vert. Amt%、Horiz. Amt%、AUR、MD |
-| Last Period（vs LP 基线） | data_date ∈ [Slicer_Time_Frame_Min_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]]            | vs LP 分母                                                                |
+| Last Period（vs LP 基线） | data_date ∈ [Slicer_Time_Frame_Min_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]] **且 事实表[product_type_prev] ∈ 切片器选中值（上年同季）**            | vs LP 分母                                                                |
 | End Period（期末时点类）  | **end period 最后一天** = Slicer_Time_Frame_Max_This[TimeFrame_Max]（单日时点，直接单日过滤）            | EOH Unit、LTD ST% 分母库存                                                |
 | LTD 区间                  | data_date ∈ [Slicer_Time_Frame_Max_This[Fiscal_Year_First_Day]（end period 所在财年第一天）, This Period end] | LTD ST% 分子销售（全渠道，v1.4）                                                         |
 
 说明：
 
 - vs LP 是 this period 和 last period 对比，受 last period 时间筛选器影响
+- vs LP 分母的商品维度为上年同季：product_type 切片器选 FA26 时，Last Period 取 product_type_prev = FA26 的销售（即去年 FA25 的数据）；行维度为 product_type 时，每一行取该行季度的上一季（行 FA26 → 去年 FA25）；切片器未选时见注意事项 19
 - LTD ST% 销售区间 = end period 所在财年第一天起算至 This Period end（起点读 Slicer_Time_Frame_Max_This[Fiscal_Year_First_Day] 财年日历字段，非固定日期）
 - LTD ST% 为全渠道口径（v1.4）：分子不受 Slicer_Platform_Selection / Slicer_Store_Name 渠道切片器影响，与无渠道维度的分母库存对齐
 - 期末时点类实现为「end period 最后一天」：= Max_This 表 TimeFrame_Max，inv[data_date] = TimeFrame_Max 直接单日过滤——原「范围内最后一个有数据的快照日」回退模式已移除；快照表按日存储只取单日，整段区间求和会重复计数库存；边界：进行中的时间单位（TimeFrame_Max 在未来）或该日快照未产出时，EOH Unit / LTD ST% 分母返回 BLANK（口径忠实：期末未到无期末值）
@@ -69,9 +70,10 @@ Sales Performance Details by Channel 是按渠道展开的销售明细矩阵：
 
 - 数据底表 `a02_e2e_product_performance_sales_summary_d`（日粒度）：net_sales_amt / net_sales_qty / md_net_sales_amt / msrp_net_sales_amt 及全部商品维度字段（brand、super_season、product_type、ax_class、md_type、division、framework、category_summary、special_supply、predictive_buy、computed_product_tag）+ platform / shop_name 渠道字段；platform 已在数据源层过滤 IN ('JD','TM','RLE','DY')
 - 数据底表 `a02_e2e_product_performance_inv_summary_d`（日快照）：msrp_inv_amt / inv_qty，商品维度字段与 sales 表同名同构；**无 platform / shop_name 字段**，渠道筛选不影响库存侧；LTD ST% 分子自 v1.4 同步改为全渠道
+- 事实表 `product_type_prev`（数据源加载层生成）：product_type 以两位数字结尾时末两位 +1（FA25 行的 prev = FA26，即充当哪位季度的上年同季），其余原值；Slicer_Product_Type 与两张事实表 `product_type` 一对多关联，筛选只传导到 product_type、不传导到 product_type_prev，LY 需在度量内显式处理
 - 商品维度字段为 `brand`（品牌标签：W Polo、FJ、CL、PL、CW、M Polo、RRL、HM、Lauren；数据字典已由 label 统一更新为 brand），口径中的 "Label / Brand" 维度即该字段，本方案按 `brand` 实现
 - 列维度表 `Dim_ColMetric_Sales_Performance_Details` 已存在（本目录），含 ChannelGroup / Label / Label_Value / ColName / ColType / Metric_Format / Metric_IsCurrencyAmount / 颜色字段
-- 行维度六个字段取自 sales 表；inv 侧指标（EOH Unit、LTD ST% 分母）通过 TREATAS 将 sales 侧行维度筛选传递到 inv 表
+- 行维度六个字段取自六张 `Slicer_` 商品维度表，维度表与 sales、inv 两张事实表均一对多关联，行筛选经模型关系同时传导到两张表，度量内无需 TREATAS 或显式传递
 - Slicer_Platform_Selection、Slicer_Store_Name、Slicer_AX_Class 等筛选器与事实表一对多关联，筛选自动传递，DAX 无需显式处理；例外：LTD ST% 分子整表 REMOVEFILTERS Slicer_Platform_Selection / Slicer_Store_Name 切断该传递（v1.4）
 - Slicer_Time_Frame_Max_This 含 Fiscal_Year_First_Day 字段（按 TimeFrame_Min 落入的财年区间自关联财年日历生成），LTD ST% 区间起点直接读取（end period 所在财年第一天，非固定日期）
 - 字段名已逐一核对数据字典
@@ -86,6 +88,8 @@ Sales Performance Details by Channel 是按渠道展开的销售明细矩阵：
 Act Base Value / LY Base Value
     ←  渠道上下文路由（ChannelGroup + Label_Value，TTL 走 ALLSELECTED；LTD ST% 例外 → 全渠道）
        + ColType 指标路由 + 行维度自然筛选，保留 RMB 原始值
+       LY 商品维度：REMOVEFILTERS('Slicer_Product_Type') + 事实表 product_type_prev 命中选中值
+       （行维度为 product_type 时，行上下文中的选中值即当前行值）
     ↓
 Base Value（总路由）
     ←  vs LP = SLS Amt This / SLS Amt Last - 1（整表 REMOVEFILTERS + 渠道三条件重路由取分子）
@@ -119,7 +123,7 @@ Cell Font Color / Cell Background Color
 | ----------- | ----------- | ----------------------- | ---------------------------------------------------------------------------------------------- | ------------- |
 | SLS Unit    | sales       | This Period 区间        | sum(net_sales_qty)                                                                             | integer       |
 | SLS Amt     | sales       | This Period 区间        | sum(net_sales_amt)                                                                             | currency      |
-| vs LP       | sales       | This / Last 区间        | SLS Amt This / SLS Amt Last - 1                                                                | delta_pct_0dp |
+| vs LP       | sales       | This / Last 区间        | SLS Amt This / SLS Amt Last - 1（Last 侧按 product_type 上年同季取数）                        | delta_pct_0dp |
 | SLS Amt%    | sales       | This Period 区间        | 单元格 SLS Amt / 该列渠道全部商品维度合计                                                      | percent_0dp   |
 | Vert. Amt%  | sales       | This Period 区间        | 单元格 SLS Amt / 该列渠道全部商品维度合计（与 SLS Amt% 公式结构相同，渠道上下文为对应 Label）  | percent_0dp   |
 | Horiz. Amt% | sales       | This Period 区间        | 单元格 SLS Amt / 该行商品维度全渠道合计                                                        | percent_0dp   |
@@ -140,9 +144,7 @@ ALLSELECTED 六商品维度表【整表】：`Slicer_Label` / `Slicer_Super_Seas
 
 ### 3.5 inv 侧行维度筛选传递
 
-EOH Unit 与 LTD ST% 分母取数 inv 表，行维度字段在 sales 表上，通过 TREATAS 传递：
-`TREATAS(VALUES(sales[字段]), inv[字段])` × 六字段——上行字段传递行筛选，未上行字段传递外部切片器上下文（或全量无操作）。inv 表无渠道字段，渠道上下文不作用于 inv 侧。
-说明：sales 与 inv 为两张独立事实表，筛选只沿模型关系传递，同名字段之间不会自动传递（且两表之间最多一条活动关系，无法覆盖六个可切换行维度），故 inv 侧需显式传递；共享维度替代方案见注意事项 2。
+EOH Unit 与 LTD ST% 分母取数 inv 表。行维度字段取自六张 `Slicer_` 商品维度表（`Slicer_Label` / `Slicer_Super_Season` / `Slicer_Product_Type` / `Slicer_AX_Class` / `Slicer_Md_Type` / `Slicer_Division`），六张维度表与 sales、inv 两张事实表均一对多关联：行筛选沿关系同时传导到两张事实表，sales 侧与 inv 侧指标口径自然一致，度量内无需 TREATAS 或任何显式传递。inv 表无渠道字段，渠道上下文只作用于 sales 侧。
 
 ---
 
@@ -164,7 +166,7 @@ Sales Performance Details Act Base Value =
 //       Slicer_Time_Frame_Max_This[Fiscal_Year_First_Day]（LTD 起算日 = end period 所在财年第一天）
 // 数据底表: a02_e2e_product_performance_sales_summary_d（销售类）
 //           a02_e2e_product_performance_inv_summary_d（库存类：EOH Unit / LTD ST% 分母）
-// 口径备注: LTD ST% 分子全渠道（v1.4）——整表 REMOVEFILTERS 两张渠道维度表，不传渠道上下文，与无渠道维度的分母对齐
+// 口径备注: LTD ST% 分子全渠道——整表 REMOVEFILTERS 两张渠道维度表，不传渠道上下文，与无渠道维度的分母对齐
 // 汇率换算: 不在此度量值处理，保持原始 RMB，由 Cell Value 层统一换算
 // ========================================
 
@@ -250,11 +252,10 @@ VAR __SLSUnit_This =
 VAR __AUR = DIVIDE(__SLSAmt_This, __SLSUnit_This)
 
 // ═══ MD（平均折扣 = 1 - sum(net_sales_amt) / sum(msrp_net_sales_amt)；12 列，每组末位）═══
-// v1.3 口径变更（业务确认）：分子由 md_net_sales_amt 改为 net_sales_amt
 // 边界: 分母（吊牌金额）空或 0 时返回 BLANK，避免 1 - BLANK() = 1（即 100% 折扣）失真；
 //       分子分母为同表金额字段（底表 RMB），折扣率不受币种选择影响
 VAR __MdAmt =
-    //（v1.3 后与 __SLSAmt_This 同源；保留独立变量便于 MD 口径独立演进与回退）
+    //（与 __SLSAmt_This 同源；保留独立变量便于 MD 口径独立调整）
     CALCULATE(
         SUM('a02_e2e_product_performance_sales_summary_d'[net_sales_amt]),
         __PlatformCtx,
@@ -315,17 +316,17 @@ VAR __SLSAmt_Total_Row =
     )
 VAR __HorizAmtPct = DIVIDE(__SLSAmt_This, __SLSAmt_Total_Row)
 
-// ═══ LTD ST%（LTD 售罄率%金额，仅 TTL 列；跨 sales + inv 双表；v1.4 全渠道口径）═══
+// ═══ LTD ST%（LTD 售罄率%金额，仅 TTL 列；跨 sales + inv 双表；全渠道口径）═══
 // 分子: LTD 销售金额 = 财年第一天（Fiscal_Year_First_Day）至 This Period end 的 net_sales_amt 合计（全渠道）
 // 分母: LTD 销售金额 + 期末库存金额（inv 表期末快照日单日时点）
-// 全渠道实现：分子不传 __PlatformCtx / __ShopNameCtx（TTL 分支 = ALLSELECTED([platform])，仍保留外部
-//   渠道切片器），改为 REMOVEFILTERS 渠道两张维度表【整表】——inv 表无 platform / shop_name，分母天然全渠道，
+// 全渠道实现：分子不传 __PlatformCtx / __ShopNameCtx，改为 REMOVEFILTERS 渠道两张维度表【整表】——
+//   inv 表无 platform / shop_name，分母天然全渠道，
 //   分子同步全渠道才与分母口径对齐。切片器筛选落在维度表上，经 1:N 关系传播到 sales；移除维度表整表即无
 //   渠道筛选可传播。整表而非列级：维度表有按列排序字段，只移除值列时排序列隐藏筛选独自存活，渠道切不干净。
 //   不要写 REMOVEFILTERS(sales)：会把行字段 / 商品切片器经关系传播过来的筛选一并清掉。
 //   Platform TTL 与 Store TTL 两列同值；切换 Platform / Store 切片器，LTD ST% 不变
-// inv 侧行维度筛选通过 TREATAS 从 sales 表六个商品维度字段传递（上行字段传行筛选，
-// 未上行字段传外部切片器上下文）
+// 行维度筛选通过六张商品维度表与 sales / inv 的 1:N 关系同时传导到两张事实表，
+// 商品上下文（行字段与商品切片器）在度量内无需显式传递
 VAR __LTDSalesAmt =
     CALCULATE(
         SUM('a02_e2e_product_performance_sales_summary_d'[net_sales_amt]),
@@ -358,7 +359,7 @@ RETURN
         "SLS Amt%",    __SLSAmtPct,      // SLS Amt% Act（仅 TTL 列）
         "Vert. Amt%",  __SLSAmtPct,      // Vert. Amt% Act（非 TTL 列，渠道上下文自动区分）
         "Horiz. Amt%", __HorizAmtPct,    // Horiz. Amt% Act（非 TTL 列）
-        "LTD ST%",     __LTDSTPct,       // LTD ST% Act（仅 TTL 列；全渠道，v1.4）
+        "LTD ST%",     __LTDSTPct,       // LTD ST% Act（仅 TTL 列；全渠道）
         "EOH Unit",    __EOHUnit,        // EOH Unit Act（仅 TTL 列）
         "AUR",         __AUR,            // AUR Act
         "MD",          __MD,             // MD Act（12 列，每组末位）
@@ -375,6 +376,9 @@ Sales Performance Details LY Base Value =
 // Display Folder: Base Metrics
 // 用途: vs LP 对比基线 = SLS Amt Last Period（受 last period 时间筛选器影响）
 //       渠道上下文与 Act Base Value 完全一致（同列同渠道对比）
+// 商品维度: 上年同季——Last Period 按事实表 product_type_prev 取数，不用 product_type；
+//       行维度为 product_type（Slicer_Product_Type 字段）时选中值即当前行值，
+//       该行 LY = 去年同季（行 FA26 的 LY = 去年 FA25 的销售）；其余行维度按切片器选中值取数
 // 说明: 仅在 Base Value 总路由的 vs LP 分支中被调用（ColType = "vs LP" 时有效）；
 //       Last Period 直接读 Slicer_Time_Frame_Min_Last / Max_Last 筛选器，
 //       依赖模型中 Last 表与主时间筛选器的既有关系配置
@@ -392,6 +396,20 @@ VAR __ColType = SELECTEDVALUE('Dim_ColMetric_Sales_Performance_Details'[ColType]
 // ── Last Period 时间区间 ──
 VAR __PeriodMin_LY = SELECTEDVALUE(Slicer_Time_Frame_Min_Last[TimeFrame_Min])
 VAR __PeriodMax_LY = SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Max])
+
+// ── 商品维度（上年同季）：切片器选中值 ──
+// 必须在移除筛选【之前】的上下文捕获：下方 CALCULATE 内已 REMOVEFILTERS('Slicer_Product_Type')，
+// 在其内部取 VALUES 会还原成全表值，等于没有过滤。未选时 VALUES 即全表值 = 全选；
+// 行维度使用 Slicer_Product_Type[product_type] 时，行上下文中的 VALUES 即当前行值，
+// 该行自动按「上一季」取数（行 FA26 → 去年 FA25）
+VAR __SelectedProductType = VALUES('Slicer_Product_Type'[product_type])
+
+// ── 上期商品过滤器 ──
+VAR __PrevFilter_Sales =
+    FILTER(
+        ALL('a02_e2e_product_performance_sales_summary_d'[product_type_prev]),
+        'a02_e2e_product_performance_sales_summary_d'[product_type_prev] IN __SelectedProductType
+    )
 
 // ── 渠道上下文过滤器（platform 侧，构造逻辑同 Act Base Value）──
 VAR __PlatformCtx =
@@ -436,6 +454,8 @@ RETURN
             SUM('a02_e2e_product_performance_sales_summary_d'[net_sales_amt]),
             __PlatformCtx,
             __ShopNameCtx,
+            REMOVEFILTERS('Slicer_Product_Type'),
+            __PrevFilter_Sales,
             'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin_LY,
             'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax_LY
         )
@@ -457,7 +477,7 @@ Sales Performance Details Base Value =
 //   矩阵列头三层（ChannelGroup > Label > ColName）在视觉对象查询（SUMMARIZECOLUMNS）中
 //   以 GroupBy 组合筛选形式存在，REMOVEFILTERS(Dim[ColName]) 单列写法无法从组合筛选中
 //   剥离 ColName 部分——ColName（vs LP 列）筛选残留，与新加的 ColType = "SLS Amt" 互斥
-//   → Dim 表空集 → 分子始终 BLANK（同坑已在 Merchandising Core KPI 实证并沉淀）
+//   → Dim 表空集 → 分子始终 BLANK
 //   正确做法：CALCULATE 外先捕获当前列 ChannelGroup / Label_Value 标量值，
 //   REMOVEFILTERS(整表) 清除断开维度全部筛选，再以 ChannelGroup + Label_Value +
 //   ColType = "SLS Amt" 三条件重建，唯一定位同渠道的 SLS Amt 列取分子
@@ -685,7 +705,7 @@ Sales Performance Details Cell Background Color =
 | 序号 | 度量值名称                                      | Display Folder | 用途                                                                                      |
 | ---- | ----------------------------------------------- | -------------- | ----------------------------------------------------------------------------------------- |
 | 1    | Sales Performance Details Act Base Value        | Base Metrics   | This Period 基础值（9 种基础 ColType）；渠道上下文 + ColType 路由（LTD ST% 分子全渠道，v1.4）；RMB 原值               |
-| 2    | Sales Performance Details LY Base Value         | Base Metrics   | Last Period SLS Amt 基线（vs LP 分母）                                                    |
+| 2    | Sales Performance Details LY Base Value         | Base Metrics   | Last Period SLS Amt 基线（vs LP 分母）；商品维度按 product_type 上年同季（行维度为 product_type 时取该行上一季）                                                    |
 | 3    | Sales Performance Details Base Value            | Base Metrics   | 总路由（vs LP 派生 + 整表 REMOVEFILTERS + 渠道三条件重路由；其余直接取 Act）；86 列全覆盖 |
 | 4    | Sales Performance Details Cell Value            | Cell Values    | 对外值：金额类（SLS Amt / AUR）汇率换算（÷ Currency_ExchangeRate）                       |
 | 5    | Sales Performance Details Cell Display          | Formatting     | 格式化显示文本（integer / currency / delta_pct_0dp / percent_0dp + 扩展格式）             |
@@ -728,6 +748,9 @@ Sales Performance Details Cell Background Color =
 │               │        ├──────────────────────────────┤             │
 │               │◄───────│ Slicer_Time_Frame_Min/Max_   │             │
 │               │        │ This / Min/Max_Last          │             │
+│               │        ├──────────────────────────────┤             │
+│               │◄───────│ Slicer_Product_Type          │             │
+│               │        │ (LY 按 product_type_prev)    │             │
 │               │        └──────────────────────────────┘             │
 │               ▼                                                     │
 │  ┌──────────────────────────────────────────────────────┐           │
@@ -758,9 +781,11 @@ Sales Performance Details Cell Background Color =
 │  列: 'Dim_ColMetric_Sales_Performance_Details'[ChannelGroup]        │
 │      > [Label] > [ColName]（ChannelGroup_Sort / Label_Sort /        │
 │      ColName_Sort 排序）                                             │
-│  行: sales 表商品维度字段六选一                                      │
-│      (brand / super_season / product_type / ax_class /              │
-│       md_type / division)，一次只用一个字段                          │
+│  行: Slicer_ 商品维度表字段六选一                                    │
+│      (Slicer_Label[brand] / Slicer_Super_Season[super_season] /     │
+│       Slicer_Product_Type[product_type] / Slicer_AX_Class[ax_class] /│
+│       Slicer_Md_Type[md_type] / Slicer_Division[division])，        │
+│      一次只用一个字段                                                │
 │  值: [Sales Performance Details Cell Display]                       │
 │  条件格式: 字体颜色 → Cell Font Color；背景色 → Cell Background     │
 └─────────────────────────────────────────────────────────────────────┘
@@ -770,8 +795,8 @@ Sales Performance Details Cell Background Color =
 
 ## 7. 注意事项
 
-1. **Brand 字段说明**：商品维度字段为 `brand`（品牌标签：W Polo、FJ、CL、PL、CW、M Polo、RRL、HM、Lauren），数据字典已由 label 统一更新为 brand，口径中的 "Label / Brand" 维度即该字段，全部 ALLSELECTED / TREATAS 均按 `brand` 实现。
-2. **inv 侧 TREATAS 的原因与替代方案**：六个商品维度行字段取自 sales 表，行筛选只作用于 sales 表本身——sales 侧指标（SLS / vs LP / 占比 / AUR）全部依赖模型自然传递，无显式 DAX。inv 是另一张独立事实表，Power BI 筛选只沿模型关系传递，同名字段之间没有关系不会自动传递；且 sales 与 inv 两表之间最多只能存在一条活动关系，无法覆盖六个可切换的行维度字段 ID 字段，故 inv 侧（EOH Unit、LTD ST% 分母）通过 `TREATAS(VALUES(sales[字段]), inv[字段])` × 六字段显式传递（上行字段传行筛选，未上行字段传外部切片器上下文）。替代方案：六个字段各建 distinct 维度表并与两张事实表分别建 1:N 关系、行维度从维度表字段拉取，行筛选即可由模型自动传递到两张事实表（TREATAS 全部移除，ALLSELECTED 六字段目标同步改为维度表字段）；现有 Slicer_Label / Slicer_Product_Type / Slicer_AX_Class / Slicer_Division 为 distinct 维度表可复用，super_season / md_type 无对应维度表需补建。
+1. **Brand 字段说明**：商品维度字段为 `brand`（品牌标签：W Polo、FJ、CL、PL、CW、M Polo、RRL、HM、Lauren），数据字典已由 label 统一更新为 brand，口径中的 "Label / Brand" 维度即 `Slicer_Label[brand]`，全部 ALLSELECTED 按该字段实现。
+2. **行维度与双事实表的传导**：六个商品维度行字段均取自六张 `Slicer_` 维度表，六张维度表与 sales、inv 两张事实表分别建立一对多关系。矩阵行筛选与商品切片器筛选都落在维度表上，经 1:N 关系同时传播到两张事实表——sales 侧指标（SLS / vs LP / 占比 / AUR）与 inv 侧指标（EOH Unit、LTD ST% 分母）口径自然一致，度量内无需 TREATAS 或任何显式传递。
 
 ### 3.6 LTD ST% 全渠道口径（v1.4）
 
@@ -801,3 +826,8 @@ Sales Performance Details Cell Background Color =
 16. **DAX 语法规范**：文本常量使用双引号（如 [md_type] = "FP"），单引号仅用于表名，列名使用方括号；与解决方案存在争议时一切以口径文档为准。
 17. **MD 指标（本次新增，12 列，每组末位 ColName_Sort=600）**：1 - sum(net_sales_amt) / sum(msrp_net_sales_amt)（**v1.3 口径变更（业务确认）：分子由 md_net_sales_amt 改为 net_sales_amt，原 md_net_sales_amt 分子口径废止**——底表字段保留），This Period 区间，渠道上下文随列位置（TTL = ALLSELECTED 全渠道；非 TTL = 对应 Label_Value 渠道）；percent_0dp 不含正号；分母（吊牌金额）空或 0 时返回 BLANK（避免 1 - BLANK() = 1 即 100% 折扣伪值，与 Label & Product Type 板块 MD 同款保护）；分子分母同表同币种，折扣率不受币种选择影响（Metric_IsCurrencyAmount = FALSE 不换算）。口径来源为业务新增指令，原口径文档 §33-§41 未含 MD，待口径文档同步补录。
 18. **LTD ST% 全渠道（v1.4）**：LTD ST% 分子（sales 侧 LTD 区间净销售金额）不再传入 `__PlatformCtx` / `__ShopNameCtx`，改为 `REMOVEFILTERS('Slicer_Platform_Selection')` + `REMOVEFILTERS('Slicer_Store_Name')`（渠道两张维度表【整表】）；分母 `__InvAmt_End` 不变；度量名称不变，与 Sales & Inventory 表格、Merchandising Core KPI 的 ST% 全渠道口径一致。三条结论：① `REMOVEFILTERS` 渠道维度表整表即可切断切片器对事实表的筛选（事实表的渠道过滤是维度表筛选经 1:N 关系传播的结果），**不需要也不应该加 `REMOVEFILTERS(sales)`**——整表移除会误删行字段 / 商品切片器经关系传播的筛选；② 必须整表而非列级（维度表有按列排序字段，排序列隐藏筛选会独自存活）；③ 前提是渠道筛选只来自这两张维度表且关系单向，若有筛选器直接使用事实表 platform / shop_name 字段，需补事实表列级 REMOVEFILTERS。**ALLSELECTED 核对**：本模块六个商品维度表的 ALLSELECTED 已是整表写法（v1.2）；其余 `ALLSELECTED(sales[platform])` / `ALLSELECTED(sales[shop_name])` 为事实表列级，事实表这两列无按列排序、无排序列隐藏筛选，保持不变，且不可改成 `ALLSELECTED(sales)` 整表（会连行维度筛选一并移除，破坏渠道路由）。与注意事项 11 的关系：LTD ST% 空值保护（分母缺失返回 BLANK）仍待业务确认，本次未改动。
+19. **LY 商品维度 = 上年同季（product_type_prev 映射，v1.5）**：vs LP 分母 `Sales Performance Details LY Base Value` 把 Last Period 的商品条件由 product_type 改为事实表 product_type_prev：
+    - **两步缺一不可**：CALCULATE 之外捕获 `__SelectedProductType = VALUES('Slicer_Product_Type'[product_type])`；CALCULATE 内加 `REMOVEFILTERS('Slicer_Product_Type')` + `__PrevFilter_Sales`。只加第二步不加第一步：product_type 与 product_type_prev 两个条件同时生效，vs LP 几乎无数据；只加第一步不加第二步：Last Period 变成全部商品合计。选中值必须在移除筛选之前捕获，写进 CALCULATE 内会被还原成全表值。
+    - **行维度为 product_type**：行字段为 `Slicer_Product_Type[product_type]`，行上下文中的 `VALUES` 即当前行值，每行 LY 自动取该行季度的上一季（行 FA26 → 去年 FA25）；行 / 列汇总单元格回退切片器选中值。
+    - **未选 / 全选切片器**：LY 只统计 product_type_prev 落在切片器表值域内的行，product_type 为空的行、最新一季在 Last Period 已有销售的行（prev = 下一季名称，不在切片器表内）不计入 LY；差异与备选方案见 `待业务确认事项_product_type上年同季口径.md`。
+    - **不受影响的指标**：Act / 占比 / LTD ST% / EOH Unit / AUR / MD 仍按 product_type 经关系自动筛选；LTD ST% 为 TY 口径，无 LY，不涉及本次映射。度量名称不变。

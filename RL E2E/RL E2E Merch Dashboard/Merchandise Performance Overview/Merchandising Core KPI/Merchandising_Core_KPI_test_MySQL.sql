@@ -12,6 +12,19 @@
 --   期末快照日  : This = '2026-09-26'；LY = '2025-09-27'（单日时点）
 --   商品标签    : IsProductTagFilter = "ALL"
 --                 → computed_product_tag IN ('hero model', 'slow mover', 'normal')
+--   product_type 切片器: 模拟多选 ('FA26', 'FA25', 'BSR', 'PF26')（v1.5 上年同季口径测试场景）
+--                 当期 This Period 行: product_type IN (...)      （切片器经关系自动过滤）
+--                 上期 Last Period 行: product_type_prev IN (...) （同一组选中值；度量内先
+--                   REMOVEFILTERS('Slicer_Product_Type') 解除 product_type 条件，再过滤 product_type_prev）
+--                 product_type_prev 规则（数据源加载层生成）: 以两位数字结尾 → 末两位 +1
+--                   （FA25 行的 product_type_prev = 'FA26'，即该行数据对应的「当季」名称）；
+--                   其他值（如 BSR）→ 与 product_type 相同
+--                 各段标注【product_type 切片器】的两行为该场景条件，改切片器选择时同步替换这两行的 IN 列表
+--                 （上期行不要误写成 product_type IN：Last Period 里 FA26 的 prev 是 FA27、
+--                   FA25 的 product_type 不是 FA26，用 product_type 过滤上期几乎取不到数据）
+--                 切片器未选（全选）时: 度量里 VALUES = 切片器表全部值，SQL 等价写法为两处 IN 列表
+--                   改成切片器表全部 product_type；直接删掉这两行并不完全等价——会多算
+--                   product_type 为空的行、以及 product_type_prev 不在切片器表内的行（如 FA26 行的 prev = FA27）
 --   其余筛选器  : 全选（platform / shop_name / label / division / ... 不附加条件）；
 --                 页面若选择了渠道 / 商品维度切片器，各段按选择附加条件——
 --                 例外: 段 2 ST% 的 sales 分子【不】附加切片器渠道条件（全渠道口径，v1.4）
@@ -42,6 +55,9 @@
 --   6. 期末快照日缺数时 Power BI 度量值返回 BLANK（v1.2 起无「范围内最近快照日」回退），
 --      SQL 对比时如发现快照日无数据，PBI 对应单元格应为空（"-"）
 --   7. 除法分母为 0 或 NULL 时 MySQL 返回 NULL，对应 Power BI 的 BLANK（显示 "-"）
+--   8. v1.5 起 This Period 行与 Last Period 行的商品过滤条件不同（product_type vs product_type_prev），
+--      每段 WHERE 用两组括号条件分别限定（AND 优先级高于 OR，括号不可省）；
+--      段 1 / 3 / 4 / 5 / 9 / 10 的 CASE WHEN 只判断日期，商品条件在 WHERE 已按日期段分别生效
 -- ========================================
 
 
@@ -62,8 +78,10 @@ WITH agg AS (
     WHERE computed_product_tag IN ('hero model', 'slow mover', 'normal')   -- IsProductTagFilter = ALL
       AND platform IN ('JD', 'TM', 'RLE', 'DY')                            -- 对齐 PBI 数据源加载过滤
       AND (
-            data_date BETWEEN '2026-03-29' AND '2026-09-26'                -- This Period
-         OR data_date BETWEEN '2025-03-30' AND '2025-09-27'                -- Last Period
+            (data_date BETWEEN '2026-03-29' AND '2026-09-26'                -- This Period
+         AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26'))              -- 【product_type 切片器】当期按 product_type
+         OR (data_date BETWEEN '2025-03-30' AND '2025-09-27'                -- Last Period
+        AND product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26'))         -- 【product_type 切片器】上期按 product_type_prev（v1.5）
       )
 )
 SELECT
@@ -100,8 +118,10 @@ WITH sales_agg AS (
       -- 【不加】切片器渠道条件（platform = / shop_name = ...）—— ST% 全渠道
       AND platform IN ('JD', 'TM', 'RLE', 'DY')                            -- 仅对齐 PBI 数据源加载过滤
       AND (
-            data_date BETWEEN '2026-03-29' AND '2026-09-26'                -- This Period（分子 = 整个区间）
-         OR data_date BETWEEN '2025-03-30' AND '2025-09-27'                -- Last Period
+            (data_date BETWEEN '2026-03-29' AND '2026-09-26'                -- This Period（分子 = 整个区间）
+         AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26'))              -- 【product_type 切片器】当期按 product_type
+         OR (data_date BETWEEN '2025-03-30' AND '2025-09-27'                -- Last Period
+        AND product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26'))         -- 【product_type 切片器】上期按 product_type_prev（v1.5）
       )
 ),
 inv_end AS (
@@ -115,6 +135,10 @@ inv_end AS (
     FROM indep_rl_ads.a02_e2e_product_performance_inv_summary_d
     WHERE computed_product_tag IN ('hero model', 'slow mover', 'normal')   -- inv 无渠道维度，仅标签过滤
       AND data_date IN ('2026-09-26', '2025-09-27')                        -- 仅期末快照日（单日，不可区间求和）
+      AND (
+            (data_date = '2026-09-26' AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26'))           -- 【product_type 切片器】This 期末按 product_type
+         OR (data_date = '2025-09-27' AND product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26'))    -- 【product_type 切片器】LY 期末按 product_type_prev（v1.5）
+      )
 )
 SELECT
     -- Metric_ID=5  ST% Amt Act（0.6234 → PBI 显示 62%）
@@ -150,8 +174,10 @@ WITH agg AS (
     WHERE computed_product_tag IN ('hero model', 'slow mover', 'normal')   -- IsProductTagFilter = ALL
       AND platform IN ('JD', 'TM', 'RLE', 'DY')                            -- 对齐 PBI 数据源加载过滤
       AND (
-            data_date BETWEEN '2026-03-29' AND '2026-09-26'                -- This Period
-         OR data_date BETWEEN '2025-03-30' AND '2025-09-27'                -- Last Period
+            (data_date BETWEEN '2026-03-29' AND '2026-09-26'                -- This Period
+         AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26'))              -- 【product_type 切片器】当期按 product_type
+         OR (data_date BETWEEN '2025-03-30' AND '2025-09-27'                -- Last Period
+        AND product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26'))         -- 【product_type 切片器】上期按 product_type_prev（v1.5）
       )
 )
 SELECT
@@ -183,8 +209,10 @@ WITH agg AS (
     WHERE computed_product_tag IN ('hero model', 'slow mover', 'normal')   -- IsProductTagFilter = ALL
       AND platform IN ('JD', 'TM', 'RLE', 'DY')                            -- 对齐 PBI 数据源加载过滤
       AND (
-            data_date BETWEEN '2026-03-29' AND '2026-09-26'                -- This Period
-         OR data_date BETWEEN '2025-03-30' AND '2025-09-27'                -- Last Period
+            (data_date BETWEEN '2026-03-29' AND '2026-09-26'                -- This Period
+         AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26'))              -- 【product_type 切片器】当期按 product_type
+         OR (data_date BETWEEN '2025-03-30' AND '2025-09-27'                -- Last Period
+        AND product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26'))         -- 【product_type 切片器】上期按 product_type_prev（v1.5）
       )
 )
 SELECT
@@ -218,8 +246,10 @@ WITH agg AS (
     WHERE computed_product_tag IN ('hero model', 'slow mover', 'normal')   -- IsProductTagFilter = ALL
       AND platform IN ('JD', 'TM', 'RLE', 'DY')                            -- 对齐 PBI 数据源加载过滤
       AND (
-            data_date BETWEEN '2026-03-29' AND '2026-09-26'                -- This Period
-         OR data_date BETWEEN '2025-03-30' AND '2025-09-27'                -- Last Period
+            (data_date BETWEEN '2026-03-29' AND '2026-09-26'                -- This Period
+         AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26'))              -- 【product_type 切片器】当期按 product_type
+         OR (data_date BETWEEN '2025-03-30' AND '2025-09-27'                -- Last Period
+        AND product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26'))         -- 【product_type 切片器】上期按 product_type_prev（v1.5）
       )
 )
 SELECT
@@ -246,6 +276,10 @@ WITH agg AS (
     FROM indep_rl_ads.a02_e2e_product_performance_inv_summary_d
     WHERE computed_product_tag IN ('hero model', 'slow mover', 'normal')   -- inv 无渠道维度，仅标签过滤
       AND data_date IN ('2026-09-26', '2025-09-27')                        -- 仅期末快照日
+      AND (
+            (data_date = '2026-09-26' AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26'))           -- 【product_type 切片器】This 期末按 product_type
+         OR (data_date = '2025-09-27' AND product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26'))    -- 【product_type 切片器】LY 期末按 product_type_prev（v1.5）
+      )
 )
 SELECT
     eoh_amt_this,                                                    -- Metric_ID=13 EOH Amt Act（RMB 原值）
@@ -266,6 +300,7 @@ SELECT
     SUM(in_trans_inv_qty)      AS in_transit_unit_this               -- Metric_ID=15 In-Transit Unit Act（Unit 模式）
 FROM indep_rl_ads.a02_e2e_product_performance_inv_summary_d
 WHERE computed_product_tag IN ('hero model', 'slow mover', 'normal')   -- inv 无渠道维度，仅标签过滤
+  AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26')                      -- 【product_type 切片器】当期按 product_type（仅 Act，无上期）
   AND data_date = '2026-09-26';                                         -- This 期末快照日（单日时点）
 
 
@@ -278,6 +313,7 @@ SELECT
     SUM(o2o_inv_qty)      AS o2o_unit_this                           -- Metric_ID=16 O2O Unit Act（Unit 模式）
 FROM indep_rl_ads.a02_e2e_product_performance_inv_summary_d
 WHERE computed_product_tag IN ('hero model', 'slow mover', 'normal')   -- inv 无渠道维度，仅标签过滤
+  AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26')                      -- 【product_type 切片器】当期按 product_type（仅 Act，无上期）
   AND data_date = '2026-09-26';                                         -- This 期末快照日（单日时点）
 
 
@@ -298,8 +334,10 @@ WITH agg AS (
     WHERE computed_product_tag IN ('hero model', 'slow mover', 'normal')   -- IsProductTagFilter = ALL
       AND platform IN ('JD', 'TM', 'RLE', 'DY')                            -- 对齐 PBI 数据源加载过滤
       AND (
-            data_date BETWEEN '2026-03-29' AND '2026-09-26'                -- This Period
-         OR data_date BETWEEN '2025-03-30' AND '2025-09-27'                -- Last Period
+            (data_date BETWEEN '2026-03-29' AND '2026-09-26'                -- This Period
+         AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26'))              -- 【product_type 切片器】当期按 product_type
+         OR (data_date BETWEEN '2025-03-30' AND '2025-09-27'                -- Last Period
+        AND product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26'))         -- 【product_type 切片器】上期按 product_type_prev（v1.5）
       )
 )
 SELECT
@@ -329,8 +367,10 @@ WITH agg AS (
     WHERE computed_product_tag IN ('hero model', 'slow mover', 'normal')   -- IsProductTagFilter = ALL
       AND platform IN ('JD', 'TM', 'RLE', 'DY')                            -- 对齐 PBI 数据源加载过滤
       AND (
-            data_date BETWEEN '2026-03-29' AND '2026-09-26'                -- This Period
-         OR data_date BETWEEN '2025-03-30' AND '2025-09-27'                -- Last Period
+            (data_date BETWEEN '2026-03-29' AND '2026-09-26'                -- This Period
+         AND product_type IN ('FA26', 'FA25', 'BSR', 'PF26'))              -- 【product_type 切片器】当期按 product_type
+         OR (data_date BETWEEN '2025-03-30' AND '2025-09-27'                -- Last Period
+        AND product_type_prev IN ('FA26', 'FA25', 'BSR', 'PF26'))         -- 【product_type 切片器】上期按 product_type_prev（v1.5）
       )
 )
 SELECT
