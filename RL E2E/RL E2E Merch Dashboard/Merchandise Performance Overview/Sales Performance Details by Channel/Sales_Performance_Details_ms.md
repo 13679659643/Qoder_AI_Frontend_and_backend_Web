@@ -590,7 +590,7 @@ Sales Performance Details Cell Display =
     RETURN
         IF(
             ISBLANK(__Value),
-            "-",
+            BLANK(), // 过滤前端整行数据为空的，pbi为自动过滤，'-'不会。
             SWITCH(
                 __Format,
                 // ─── 金额类（货币符号 + 千分位整数）───

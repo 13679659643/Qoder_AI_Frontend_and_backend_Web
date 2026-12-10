@@ -5,6 +5,10 @@
 ![1796292291639](image/RLE2E书签与按钮交互/1796292291639.png)
 ![1796292886911](image/RLE2E书签与按钮交互/1796292886911.png)
 
+## Dimension Cross Analysis
+2 Label & Division 两元按钮涉及到的选择和书签态：
+![1796887821435](image/RLE2E书签与按钮交互/1796887821435.png)
+
 
 # Customer_Dashboard
 ## 图表存储本地电脑位置

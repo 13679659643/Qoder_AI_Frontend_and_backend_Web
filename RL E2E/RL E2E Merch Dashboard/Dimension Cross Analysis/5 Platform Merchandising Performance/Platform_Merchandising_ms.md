@@ -32,11 +32,11 @@ Platform Merchandising Performance 是按 Framework + Category 展开的渠道 �
 
 ### 1.2 路由维度
 
-| 路由维度 | 来源                                                                           | 类型       | 说明                                                                                                        |
-| -------- | ------------------------------------------------------------------------------ | ---------- | ----------------------------------------------------------------------------------------------------------- |
-| 渠道     | Dim_ColMetric_Platform_Merchandising_Performance 的 ChannelGroup + Label_Value | 断开列维度 | Platform 组过滤事实表 [platform]，Store 组过滤 [shop_name]；Label_Value = "TTL" 时走 ALLSELECTED 全渠道合计 |
-| 指标     | Dim_ColMetric_Platform_Merchandising_Performance 的 ColType                    | 断开列维度 | 9 种：SLS Amt% / vs LP / EOH Units / EOH Amt / EOH Amt% / ST% / TAR ACH% / MTD TAR Progress / YTD TAR Progress                         |
-| 行维度   | Slicer_Framework[framework] + Slicer_Category[category]                        | 维度表字段 | 层级行维度（framework 父层 + category 子层）；与三张事实表一对多关联，筛选自动传导，DAX 无需显式处理        |
+| 路由维度 | 来源                                                                           | 类型       | 说明                                                                                                           |
+| -------- | ------------------------------------------------------------------------------ | ---------- | -------------------------------------------------------------------------------------------------------------- |
+| 渠道     | Dim_ColMetric_Platform_Merchandising_Performance 的 ChannelGroup + Label_Value | 断开列维度 | Platform 组过滤事实表 [platform]，Store 组过滤 [shop_name]；Label_Value = "TTL" 时走 ALLSELECTED 全渠道合计    |
+| 指标     | Dim_ColMetric_Platform_Merchandising_Performance 的 ColType                    | 断开列维度 | 9 种：SLS Amt% / vs LP / EOH Units / EOH Amt / EOH Amt% / ST% / TAR ACH% / MTD TAR Progress / YTD TAR Progress |
+| 行维度   | Slicer_Framework[framework] + Slicer_Category[category]                        | 维度表字段 | 层级行维度（framework 父层 + category 子层）；与三张事实表一对多关联，筛选自动传导，DAX 无需显式处理           |
 
 **Label → 事实表实际值映射**（已核对 Slicer_Platform_Selection / Slicer_Store_Name）：
 
@@ -54,13 +54,13 @@ Platform Merchandising Performance 是按 Framework + Category 展开的渠道 �
 
 ### 1.3 时间口径
 
-| 口径                      | 时间范围                                                                                                                          | 适用                                                         |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| This Period（区间类）     | data_date ∈ [Slicer_Time_Frame_Min_This[TimeFrame_Min], Slicer_Time_Frame_Max_This[TimeFrame_Max]]                               | SLS Amt% 分子分母、TAR 三指标 actual、TAR ACH% 分母          |
-| Last Period（vs LP 基线） | data_date ∈ [Slicer_Time_Frame_Min_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]]（商品维度为 product_type_prev 上年同季）                               | vs LP 分子分母（占比差值双期）                               |
-| End Period（期末时点类）  | end period 最后一天 = Slicer_Time_Frame_Max_This[TimeFrame_Max]（直接单日过滤） | EOH Units / EOH Amt / EOH Amt% / ST% 分母库存                    |
-| target MTD 区间           | [Slicer_Time_Frame_Max_This[Fiscal_Month_First_Day], Slicer_Time_Frame_Max_This[Fiscal_Month_Last_Day]]（TimeFrame_Max 所在财月） | MTD TAR Progress 分母（Day / Week 不跨月）                   |
-| target YTD 区间           | [Slicer_Time_Frame_Max_This[Fiscal_Year_First_Day], Slicer_Time_Frame_Max_This[Fiscal_Year_Last_Day]]（TimeFrame_Max 所在财年）   | YTD TAR Progress 分母（Day / Week / Month / Quarter 不跨年） |
+| 口径                      | 时间范围                                                                                                                                     | 适用                                                         |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| This Period（区间类）     | data_date ∈ [Slicer_Time_Frame_Min_This[TimeFrame_Min], Slicer_Time_Frame_Max_This[TimeFrame_Max]]                                          | SLS Amt% 分子分母、TAR 三指标 actual、TAR ACH% 分母          |
+| Last Period（vs LP 基线） | data_date ∈ [Slicer_Time_Frame_Min_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]]（商品维度为 product_type_prev 上年同季） | vs LP 分子分母（占比差值双期）                               |
+| End Period（期末时点类）  | end period 最后一天 = Slicer_Time_Frame_Max_This[TimeFrame_Max]（直接单日过滤）                                                              | EOH Units / EOH Amt / EOH Amt% / ST% 分母库存                |
+| target MTD 区间           | [Slicer_Time_Frame_Max_This[Fiscal_Month_First_Day], Slicer_Time_Frame_Max_This[Fiscal_Month_Last_Day]]（TimeFrame_Max 所在财月）            | MTD TAR Progress 分母（Day / Week 不跨月）                   |
+| target YTD 区间           | [Slicer_Time_Frame_Max_This[Fiscal_Year_First_Day], Slicer_Time_Frame_Max_This[Fiscal_Year_Last_Day]]（TimeFrame_Max 所在财年）              | YTD TAR Progress 分母（Day / Week / Month / Quarter 不跨年） |
 
 说明：
 
@@ -93,25 +93,25 @@ Platform Merchandising Performance 是按 Framework + Category 展开的渠道 �
 
 **Day 粒度交叉点对照示例**：
 
-| 所选区间                                | TAR ACH%                                  | MTD TAR Progress                                                   | YTD TAR Progress                                                 |
-| --------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| 所选区间                                | TAR ACH%                                   | MTD TAR Progress                                                    | YTD TAR Progress                                                  |
+| --------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | 2026-03-29 ~ 2026-04-03（不跨月不跨年） | actual[03-29~04-03] / target[03-29~04-03] | actual[03-29~04-03] / target[2026-03-29~2026-04-25]（FY2701 财月） | actual[03-29~04-03] / target[2026-03-29~2027-04-03]（FY27 财年） |
-| 2026-03-29 ~ 2026-05-03（跨月不跨年）   | actual[03-29~05-03] / target[03-29~05-03] | 不计算（BLANK）                                                    | actual[03-29~05-03] / target[FY27 财年]                          |
-| 跨财年区间                              | actual / target 同区间                    | 视是否跨财月                                                       | 不计算（BLANK）                                                  |
+| 2026-03-29 ~ 2026-05-03（跨月不跨年）   | actual[03-29~05-03] / target[03-29~05-03] | 不计算（BLANK）                                                     | actual[03-29~05-03] / target[FY27 财年]                           |
+| 跨财年区间                              | actual / target 同区间                     | 视是否跨财月                                                        | 不计算（BLANK）                                                   |
 
 ### 1.5 指标口径（§34-§39 → 9 种 ColType）
 
-| ColType          | 口径出处        | 计算逻辑                                                                                | 格式        |
-| ---------------- | --------------- | --------------------------------------------------------------------------------------- | ----------- |
-| SLS Amt%         | §34-§37       | 单元格 SLS Amt / 该列渠道全部行合计（占比；随行维度切换承载 framework / category 占比） | percent_0dp |
-| vs LP            | §34-§37 附属  | SLS Amt% This - SLS Amt% Last（占比差值，原始小数，×10000 转 bp 在 Display 层）        | integer_bp  |
-| EOH Units        | §38 拆分       | 期末库存数量 = end period 最后一天（TimeFrame_Max 单日过滤）`sum(inv_qty)`，仅 TTL 列   | integer     |
+| ColType          | 口径出处        | 计算逻辑                                                                                                                                                        | 格式        |
+| ---------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| SLS Amt%         | §34-§37       | 单元格 SLS Amt / 该列渠道全部行合计（占比；随行维度切换承载 framework / category 占比）                                                                         | percent_0dp |
+| vs LP            | §34-§37 附属  | SLS Amt% This - SLS Amt% Last（占比差值，原始小数，×10000 转 bp 在 Display 层）                                                                                | integer_bp  |
+| EOH Units        | §38 拆分       | 期末库存数量 = end period 最后一天（TimeFrame_Max 单日过滤）`sum(inv_qty)`，仅 TTL 列                                                                         | integer     |
 | EOH Amt          | §38 拆分       | 期末库存金额 = end period 最后一天（TimeFrame_Max 单日过滤）`sum(msrp_inv_amt)`（业务定义 EOH Units × msrp，与原 EOH 口径相同；ST% 分母沿用此值），仅 TTL 列 | currency    |
-| EOH Amt%         | §38 拆分       | 期末库存金额占比 = 当前行 framework / category EOH Amt ÷ 全部行合计（计算同 SLS Amt% 模式），仅 TTL 列 | percent_0dp |
-| ST%              | §39            | This Period 销售金额 /（This Period 销售金额 + 期末库存金额），仅 TTL 列                | percent_0dp |
-| TAR ACH%         | 子模块八 TAR 类 | 见 §1.4 粒度矩阵                                                                       | percent_0dp |
-| MTD TAR Progress | 子模块八 TAR 类 | 见 §1.4 粒度矩阵                                                                       | percent_0dp |
-| YTD TAR Progress | 子模块八 TAR 类 | 见 §1.4 粒度矩阵                                                                       | percent_0dp |
+| EOH Amt%         | §38 拆分       | 期末库存金额占比 = 当前行 framework / category EOH Amt ÷ 全部行合计（计算同 SLS Amt% 模式），仅 TTL 列                                                         | percent_0dp |
+| ST%              | §39            | This Period 销售金额 /（This Period 销售金额 + 期末库存金额），仅 TTL 列                                                                                        | percent_0dp |
+| TAR ACH%         | 子模块八 TAR 类 | 见 §1.4 粒度矩阵                                                                                                                                               | percent_0dp |
+| MTD TAR Progress | 子模块八 TAR 类 | 见 §1.4 粒度矩阵                                                                                                                                               | percent_0dp |
+| YTD TAR Progress | 子模块八 TAR 类 | 见 §1.4 粒度矩阵                                                                                                                                               | percent_0dp |
 
 **§34-§36（Foundation / Acceleration / Complementary 销售金额占比）与 §37（Category SLS Amt%）的承载方式**：四者均为「该行 framework / category 销售金额 ÷ 该列渠道全部行合计」的占比，公式结构相同——行维度为 framework 时 SLS Amt% 列分别给出三个 framework 的占比（§34-§36），行维度展开到 category 时给出各 category 的占比（§37）。一套 SLS Amt% 逻辑覆盖全部四个口径，列指标表不单独建 Foundation / Acceleration / Complementary 列。
 
@@ -168,24 +168,24 @@ Cell Font Color / Cell Background Color
 
 ### 3.3 指标口径（ColType 路由）
 
-| ColType          | 数据底表    | 时间口径             | 公式                                                                                  | 格式        |
-| ---------------- | ----------- | -------------------- | ------------------------------------------------------------------------------------- | ----------- |
+| ColType          | 数据底表    | 时间口径             | 公式                                                                                            | 格式        |
+| ---------------- | ----------- | -------------------- | ----------------------------------------------------------------------------------------------- | ----------- |
 | SLS Amt%         | sales       | This Period 区间     | 单元格 SLS Amt / 该列渠道全部行合计（分母 ALLSELECTED framework + category 两行维度表【整表】） | percent_0dp |
-| vs LP            | sales       | This / Last 区间     | SLS Amt% This - SLS Amt% Last（差值原始小数）                                         | integer_bp  |
-| EOH Units        | inv         | 期末快照单日         | sum(inv_qty)                                                                          | integer     |
-| EOH Amt          | inv         | 期末快照单日         | sum(msrp_inv_amt)（业务定义 EOH Units × msrp）                                        | currency    |
+| vs LP            | sales       | This / Last 区间     | SLS Amt% This - SLS Amt% Last（差值原始小数）                                                   | integer_bp  |
+| EOH Units        | inv         | 期末快照单日         | sum(inv_qty)                                                                                    | integer     |
+| EOH Amt          | inv         | 期末快照单日         | sum(msrp_inv_amt)（业务定义 EOH Units × msrp）                                                 | currency    |
 | EOH Amt%         | inv         | 期末快照单日         | 当前行 EOH Amt ÷ ALLSELECTED 行维度下全部行合计（分母 ALLSELECTED 整表，计算同 SLS Amt% 模式） | percent_0dp |
-| ST%              | sales + inv | This 区间 / 期末快照 | This SLS Amt（全渠道）/（This SLS Amt + 期末库存金额）                                | percent_0dp |
-| TAR ACH%         | sales + a05 | This / This 区间     | This actual / This target                                                             | percent_0dp |
-| MTD TAR Progress | sales + a05 | 见 §1.4 粒度矩阵    | This actual / 分母区间 target（随粒度分支）                                           | percent_0dp |
-| YTD TAR Progress | sales + a05 | 见 §1.4 粒度矩阵    | This actual / 分母区间 target（随粒度分支）                                           | percent_0dp |
+| ST%              | sales + inv | This 区间 / 期末快照 | This SLS Amt（全渠道）/（This SLS Amt + 期末库存金额）                                          | percent_0dp |
+| TAR ACH%         | sales + a05 | This / This 区间     | This actual / This target                                                                       | percent_0dp |
+| MTD TAR Progress | sales + a05 | 见 §1.4 粒度矩阵    | This actual / 分母区间 target（随粒度分支）                                                     | percent_0dp |
+| YTD TAR Progress | sales + a05 | 见 §1.4 粒度矩阵    | This actual / 分母区间 target（随粒度分支）                                                     | percent_0dp |
 
 ### 3.4 占比与 bp 差值口径
 
-| 指标             | 分子                                                             | 分母                                                                                                                                                |
-| ---------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SLS Amt%         | 当前单元格 SLS Amt（列渠道上下文 + 当前行 framework / category） | 同渠道上下文 + ALLSELECTED(Slicer_Framework) + ALLSELECTED(Slicer_Category)（两行维度表【整表】，该列渠道全部行合计）                                  |
-| vs LP（bp 差值） | SLS Amt% This（同渠道上下文，This Period 区间）                  | SLS Amt% Last（同渠道上下文，Last Period 区间，分母 ALLSELECTED 同构）                                                                              |
+| 指标             | 分子                                                             | 分母                                                                                                                  |
+| ---------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| SLS Amt%         | 当前单元格 SLS Amt（列渠道上下文 + 当前行 framework / category） | 同渠道上下文 + ALLSELECTED(Slicer_Framework) + ALLSELECTED(Slicer_Category)（两行维度表【整表】，该列渠道全部行合计） |
+| vs LP（bp 差值） | SLS Amt% This（同渠道上下文，This Period 区间）                  | SLS Amt% Last（同渠道上下文，Last Period 区间，分母 ALLSELECTED 同构）                                                |
 
 - ALLSELECTED 两个行维度表【整表】：移除视觉对象内部的行维度筛选、保留外部切片器；framework 上行时 category 无内部筛选（整表 ALLSELECTED 为无操作），展开到 category 时同理——一套分母逻辑同时覆盖 §34-§36（framework 行）与 §37（category 行）
 - **SLS Amt% 与 EOH Amt% 分母的 ALLSELECTED 写法已统一为整表（v1.2）**：两者均按 `ALLSELECTED(Slicer_Framework)` / `ALLSELECTED(Slicer_Category)` 整表移除——Slicer_ 维度表含 sort_order 排序列并经按列排序绑定，列级写法（含 v1.0 的列级 + 显式排序列组合）在排序列 1:1 反推（auto-existence）下排序列筛选独自存活，分母退化为当前行、占比恒 100%；整表移除一并清除值列与排序列筛选，分母恢复外部筛选下的全量
@@ -200,8 +200,8 @@ Cell Font Color / Cell Background Color
 
 ### 3.6 ST% 全渠道口径（v1.2）
 
-| 指标 | 分子                                       | 分母                                          |
-| ---- | ------------------------------------------ | --------------------------------------------- |
+| 指标 | 分子                                              | 分母                                                 |
+| ---- | ------------------------------------------------- | ---------------------------------------------------- |
 | ST%  | This Period 净销售金额（sales，**全渠道**） | This Period 销售金额 + 期末库存金额（inv，期末单日） |
 
 - **实现**：新增 `__STSLSAmt_This`（不传 `__PlatformCtx` / `__ShopNameCtx`，改为 `REMOVEFILTERS('Slicer_Platform_Selection')` + `REMOVEFILTERS('Slicer_Store_Name')` 整表），`__STPct = DIVIDE(__STSLSAmt_This, __STSLSAmt_This + __EOHAmt)`；品牌过滤 `[brand] IN __Labels` 保留。
@@ -771,7 +771,7 @@ Platform Merchandising Cell Display =
     RETURN
         IF(
             ISBLANK(__Value),
-            BLANK(),
+            BLANK(), // 过滤前端整行数据为空的，pbi为自动过滤，'-'不会。
             SWITCH(
                 __Format,
                 // ─── 金额类（货币符号 + 千分位整数）───
@@ -885,15 +885,15 @@ Platform Merchandising Cell Background Color =
 
 ## 5. 度量值清单与 Display Folder
 
-| 序号 | 度量值名称                                   | Display Folder | 用途                                                                                       |
-| ---- | -------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------ |
+| 序号 | 度量值名称                                   | Display Folder | 用途                                                                                                                            |
+| ---- | -------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | 1    | Platform Merchandising Act Base Value        | Base Metrics   | This Period 基础值（8 种基础 ColType）；渠道上下文 + 品牌 VALUES+IN 显式过滤（断开维度）+ ColType 路由 + TAR 粒度分支；RMB 原值 |
-| 2    | Platform Merchandising LY Base Value         | Base Metrics   | Last Period SLS Amt% 基线（vs LP 分母，占比差值双期口径；品牌过滤同 Act）                                                  |
-| 3    | Platform Merchandising Base Value            | Base Metrics   | 总路由（vs LP 派生 + 整表 REMOVEFILTERS + 渠道三条件重路由；其余直接取 Act）；68 列全覆盖  |
-| 4    | Platform Merchandising Cell Value            | Cell Values    | 对外值：金额类（EOH Amt）汇率换算（÷ Currency_ExchangeRate）                              |
-| 5    | Platform Merchandising Cell Display          | Formatting     | 格式化显示文本（percent_0dp / currency / integer_bp + 扩展格式）；空值返回 BLANK()         |
-| 6    | Platform Merchandising Cell Font Color       | Formatting     | 字体颜色（基础指标 = fixed_black；vs LP = pos_neg_zero 三色）                              |
-| 7    | Platform Merchandising Cell Background Color | Formatting     | 背景色（ColName 层 #FFFFFF vs 上层 #E6D9C7）                                               |
+| 2    | Platform Merchandising LY Base Value         | Base Metrics   | Last Period SLS Amt% 基线（vs LP 分母，占比差值双期口径；品牌过滤同 Act）                                                       |
+| 3    | Platform Merchandising Base Value            | Base Metrics   | 总路由（vs LP 派生 + 整表 REMOVEFILTERS + 渠道三条件重路由；其余直接取 Act）；68 列全覆盖                                       |
+| 4    | Platform Merchandising Cell Value            | Cell Values    | 对外值：金额类（EOH Amt）汇率换算（÷ Currency_ExchangeRate）                                                                   |
+| 5    | Platform Merchandising Cell Display          | Formatting     | 格式化显示文本（percent_0dp / currency / integer_bp + 扩展格式）；空值返回 BLANK()                                              |
+| 6    | Platform Merchandising Cell Font Color       | Formatting     | 字体颜色（基础指标 = fixed_black；vs LP = pos_neg_zero 三色）                                                                   |
+| 7    | Platform Merchandising Cell Background Color | Formatting     | 背景色（ColName 层#FFFFFF vs 上层 #E6D9C7）                                                                                     |
 
 ---
 

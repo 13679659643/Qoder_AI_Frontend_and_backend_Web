@@ -24,18 +24,18 @@ Handbags Sales Performance 是 Handbags/Outerwear 前置品类筛选下的 Model
 
 ### 1.2 路由维度
 
-| 路由维度 | 来源 | 类型 | 说明 |
-| -------- | ---- | ---- | ---- |
-| 渠道 | Dim_ColMetric_Handbags&Outwear_Sales_ms 的 Label_Value | 断开列维度 | 过滤事实表 [shop_name]；Label_Value = "TTL" 时走 ALLSELECTED 全店铺合计。**例外：ST% 销售侧为全渠道（v1.1）**——整表 `REMOVEFILTERS('Slicer_Platform_Selection')` / `REMOVEFILTERS('Slicer_Store_Name')`，不随渠道列 / 店铺切片器变化，与库存侧口径对齐（见 3.5） |
-| 指标 | Dim_ColMetric_Handbags&Outwear_Sales_ms 的 ColType | 断开列维度 | 8 种：SLS Unit / SLS Amt / SLS Amt% / Amt vs LP / ST% / EOH / EOH vs LP / Amt% vs LP |
-| 行维度 | Slicer_Spu_Model[spu_model] | 维度表字段（一对多关系 × 2） | 行筛选经模型关系自动传导到 trade / inv 双表（Slicer_Spu_Model 与两张事实表均一对多关系）；占比分母移除行维度筛选用 ALLSELECTED 整表（见 3.4） |
+| 路由维度 | 来源                                                   | 类型                          | 说明                                                                                                                                                                                                                                                                         |
+| -------- | ------------------------------------------------------ | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 渠道     | Dim_ColMetric_Handbags&Outwear_Sales_ms 的 Label_Value | 断开列维度                    | 过滤事实表 [shop_name]；Label_Value = "TTL" 时走 ALLSELECTED 全店铺合计。**例外：ST% 销售侧为全渠道（v1.1）**——整表 `REMOVEFILTERS('Slicer_Platform_Selection')` / `REMOVEFILTERS('Slicer_Store_Name')`，不随渠道列 / 店铺切片器变化，与库存侧口径对齐（见 3.5） |
+| 指标     | Dim_ColMetric_Handbags&Outwear_Sales_ms 的 ColType     | 断开列维度                    | 8 种：SLS Unit / SLS Amt / SLS Amt% / Amt vs LP / ST% / EOH / EOH vs LP / Amt% vs LP                                                                                                                                                                                         |
+| 行维度   | Slicer_Spu_Model[spu_model]                            | 维度表字段（一对多关系 × 2） | 行筛选经模型关系自动传导到 trade / inv 双表（Slicer_Spu_Model 与两张事实表均一对多关系）；占比分母移除行维度筛选用 ALLSELECTED 整表（见 3.4）                                                                                                                                |
 
 **Label → 事实表实际值映射**（已核对 Slicer_Store_Name）：
 
-| ChannelGroup | Label | Label_Value | 说明 |
-| ------------ | ----- | ----------- | ---- |
-| Store | TTL | TTL（特殊标记） | ALLSELECTED 移除视觉对象内部 shop_name 筛选，保留外部切片器 |
-| Store | Tmall / JD / RLE / DY_Family / DY_W / DY_MN | TM / JD / RLE_CN / DY_Family / DY_W / DY_M | 过滤 [shop_name] |
+| ChannelGroup | Label                                       | Label_Value                                | 说明                                                        |
+| ------------ | ------------------------------------------- | ------------------------------------------ | ----------------------------------------------------------- |
+| Store        | TTL                                         | TTL（特殊标记）                            | ALLSELECTED 移除视觉对象内部 shop_name 筛选，保留外部切片器 |
+| Store        | Tmall / JD / RLE / DY_Family / DY_W / DY_MN | TM / JD / RLE_CN / DY_Family / DY_W / DY_M | 过滤 [shop_name]                                            |
 
 **TTL 特殊处理**：度量值中对 [shop_name] 应用 ALLSELECTED——移除视觉对象内部的渠道筛选，保留外部切片器（Slicer_Store_Name 等）的筛选，即 TTL = 外部筛选上下文下的全店铺合计。
 
@@ -43,12 +43,12 @@ Handbags Sales Performance 是 Handbags/Outerwear 前置品类筛选下的 Model
 
 ### 1.3 时间口径
 
-| 口径 | 时间范围 | 适用指标 |
-| ---- | -------- | -------- |
-| This Period（区间类） | dt ∈ [Slicer_Time_Frame_Min_This[TimeFrame_Min], Slicer_Time_Frame_Max_This[TimeFrame_Max]] | SLS Unit、SLS Amt、SLS Amt% 分子分母、Amt vs LP 分子、Amt% vs LP this 侧占比分子分母、ST% 销售侧（全渠道，v1.1） |
-| Last Period（vs LP 基线，区间类） | dt ∈ [Slicer_Time_Frame_Min_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]]（商品维度为 product_type_prev 上年同季） | Amt vs LP 分母、Amt% vs LP last 侧占比分子分母 |
-| End Period This（期末时点类） | end period 最后一天 = Slicer_Time_Frame_Max_This[TimeFrame_Max]（直接单日过滤） | EOH、EOH vs LP this 侧、ST% 库存侧 |
-| End Period LP（期末时点类） | end period LP 最后一天 = Slicer_Time_Frame_Max_Last[TimeFrame_Max]（直接单日过滤；商品维度为 product_type_prev 上年同季） | EOH vs LP 分母 |
+| 口径                              | 时间范围                                                                                                                              | 适用指标                                                                                                         |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| This Period（区间类）             | dt ∈ [Slicer_Time_Frame_Min_This[TimeFrame_Min], Slicer_Time_Frame_Max_This[TimeFrame_Max]]                                          | SLS Unit、SLS Amt、SLS Amt% 分子分母、Amt vs LP 分子、Amt% vs LP this 侧占比分子分母、ST% 销售侧（全渠道，v1.1） |
+| Last Period（vs LP 基线，区间类） | dt ∈ [Slicer_Time_Frame_Min_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]]（商品维度为 product_type_prev 上年同季） | Amt vs LP 分母、Amt% vs LP last 侧占比分子分母                                                                   |
+| End Period This（期末时点类）     | end period 最后一天 = Slicer_Time_Frame_Max_This[TimeFrame_Max]（直接单日过滤）                                                       | EOH、EOH vs LP this 侧、ST% 库存侧                                                                               |
+| End Period LP（期末时点类）       | end period LP 最后一天 = Slicer_Time_Frame_Max_Last[TimeFrame_Max]（直接单日过滤；商品维度为 product_type_prev 上年同季）             | EOH vs LP 分母                                                                                                   |
 
 说明：
 
@@ -107,9 +107,9 @@ Cell Font Color / Cell Background Color
 
 ### 3.2 渠道上下文构造（度量值内统一模式）
 
-| 列位置 | shop_name 上下文 |
-| ------ | ---------------- |
-| TTL | ALLSELECTED([shop_name])：移除视觉内部筛选，保留外部切片器 |
+| 列位置         | shop_name 上下文                                                     |
+| -------------- | -------------------------------------------------------------------- |
+| TTL            | ALLSELECTED([shop_name])：移除视觉内部筛选，保留外部切片器           |
 | Store 组非 TTL | [shop_name] = Label_Value（基于 ALLSELECTED 集，与外部切片器取交集） |
 
 实现为表变量 `__ShopNameCtx`（UNION+FILTER 构造，保证表类型稳定——IF 分支返回表表达式会被降级为标量，禁用），作为 CALCULATE 过滤器统一传入所有 trade 侧聚合。ChannelGroup 仅 Store 一组，无需 ChannelGroup 分支判定。
@@ -118,16 +118,16 @@ Cell Font Color / Cell Background Color
 
 ### 3.3 指标口径（ColType 路由）
 
-| ColType | 数据底表 | 时间口径 | 公式 | 格式 |
-| ------- | -------- | -------- | ---- | ---- |
-| SLS Unit | trade | This Period 区间 | sum(product_qty)（§43） | integer |
-| SLS Amt | trade | This Period 区间 | sum(net_sales_amt)（§44） | currency |
-| SLS Amt% | trade | This Period 区间 | 单元格 SLS Amt / Handbags/Outerwear 筛选范围内全 model 合计（§45） | percent_0dp |
-| Amt vs LP | trade | This / Last 区间 | SLS Amt This / SLS Amt Last - 1（§44 附属） | percent_0dp |
-| ST% | trade + inv | This 区间 / This 快照单日 | SLS Amt /（SLS Amt + 期末库存金额 msrp_inv_amt）；销售侧全渠道（整表 REMOVEFILTERS Slicer_Platform_Selection / Slicer_Store_Name，v1.1）（§46） | percent_0dp |
-| EOH | inv | This 快照单日 | sum(stock_inv_qty)（§47） | integer |
-| EOH vs LP | inv | 双期快照单日 | EOH This / EOH LP - 1（§47 附属） | percent_0dp |
-| Amt% vs LP | trade | This / Last 区间 | SLS Amt% This - SLS Amt% Last（差值，×10000 转 bp 在 Display 层）（§45 附属） | integer_bp |
+| ColType    | 数据底表    | 时间口径                  | 公式                                                                                                                                             | 格式        |
+| ---------- | ----------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| SLS Unit   | trade       | This Period 区间          | sum(product_qty)（§43）                                                                                                                         | integer     |
+| SLS Amt    | trade       | This Period 区间          | sum(net_sales_amt)（§44）                                                                                                                       | currency    |
+| SLS Amt%   | trade       | This Period 区间          | 单元格 SLS Amt / Handbags/Outerwear 筛选范围内全 model 合计（§45）                                                                              | percent_0dp |
+| Amt vs LP  | trade       | This / Last 区间          | SLS Amt This / SLS Amt Last - 1（§44 附属）                                                                                                     | percent_0dp |
+| ST%        | trade + inv | This 区间 / This 快照单日 | SLS Amt /（SLS Amt + 期末库存金额 msrp_inv_amt）；销售侧全渠道（整表 REMOVEFILTERS Slicer_Platform_Selection / Slicer_Store_Name，v1.1）（§46） | percent_0dp |
+| EOH        | inv         | This 快照单日             | sum(stock_inv_qty)（§47）                                                                                                                       | integer     |
+| EOH vs LP  | inv         | 双期快照单日              | EOH This / EOH LP - 1（§47 附属）                                                                                                               | percent_0dp |
+| Amt% vs LP | trade       | This / Last 区间          | SLS Amt% This - SLS Amt% Last（差值，×10000 转 bp 在 Display 层）（§45 附属）                                                                  | integer_bp  |
 
 ### 3.4 SLS Amt% 占比分母（ALLSELECTED 整表）
 
@@ -558,7 +558,7 @@ Handbags & Outwear Sales Cell Display =
     RETURN
         IF(
             ISBLANK(__Value),
-            "-", 
+            BLANK(), // 过滤前端整行数据为空的，pbi为自动过滤，'-'不会。
             SWITCH(
                 __Format,
                 // ─── 金额类（货币符号 + 千分位整数）───
@@ -670,15 +670,15 @@ Handbags & Outwear Sales Cell Background Color =
 
 ## 5. 度量值清单与 Display Folder
 
-| 序号 | 度量值名称 | Display Folder | 用途 |
-| ---- | ---------- | -------------- | ---- |
-| 1 | Handbags & Outwear Sales Act Base Value | Base Metrics | This Period 基础值（5 种基础 ColType）；渠道上下文 + ColType 路由；CNY 原值 |
-| 2 | Handbags & Outwear Sales LY Base Value | Base Metrics | Last Period 基线（按 vs LP 类 ColType 路由：LP SLS Amt / LP SLS Amt% / LP EOH） |
-| 3 | Handbags & Outwear Sales Base Value | Base Metrics | 总路由（vs LP 三种派生 + 整表 REMOVEFILTERS + 三条件重路由；其余直接取 Act）；31 列全覆盖 |
-| 4 | Handbags & Outwear Sales Cell Value | Base Metrics | 对外值：金额类（SLS Amt）汇率换算（÷ Currency_ExchangeRate） |
-| 5 | Handbags & Outwear Sales Cell Display | Formatting | 格式化显示文本（integer / currency / percent_0dp / integer_bp + 5 种扩展格式）；BLANK 返回 BLANK() |
-| 6 | Handbags & Outwear Sales Cell Font Color | Formatting | 字体颜色（基础指标 = fixed_black；vs LP 类 = pos_neg_zero 三色） |
-| 7 | Handbags & Outwear Sales Cell Background Color | Formatting | 背景色（ColName 层 #FFFFFF vs 上层 #E6D9C7） |
+| 序号 | 度量值名称                                     | Display Folder | 用途                                                                                               |
+| ---- | ---------------------------------------------- | -------------- | -------------------------------------------------------------------------------------------------- |
+| 1    | Handbags & Outwear Sales Act Base Value        | Base Metrics   | This Period 基础值（5 种基础 ColType）；渠道上下文 + ColType 路由；CNY 原值                        |
+| 2    | Handbags & Outwear Sales LY Base Value         | Base Metrics   | Last Period 基线（按 vs LP 类 ColType 路由：LP SLS Amt / LP SLS Amt% / LP EOH）                    |
+| 3    | Handbags & Outwear Sales Base Value            | Base Metrics   | 总路由（vs LP 三种派生 + 整表 REMOVEFILTERS + 三条件重路由；其余直接取 Act）；31 列全覆盖          |
+| 4    | Handbags & Outwear Sales Cell Value            | Base Metrics   | 对外值：金额类（SLS Amt）汇率换算（÷ Currency_ExchangeRate）                                      |
+| 5    | Handbags & Outwear Sales Cell Display          | Formatting     | 格式化显示文本（integer / currency / percent_0dp / integer_bp + 5 种扩展格式）；BLANK 返回 BLANK() |
+| 6    | Handbags & Outwear Sales Cell Font Color       | Formatting     | 字体颜色（基础指标 = fixed_black；vs LP 类 = pos_neg_zero 三色）                                   |
+| 7    | Handbags & Outwear Sales Cell Background Color | Formatting     | 背景色（ColName 层#FFFFFF vs 上层 #E6D9C7）                                                        |
 
 - 全部度量值存放于 `_Measures` 隐藏表；Display Folder：`Handbags Sales Performance\Base Metrics`（1-4）、`Handbags Sales Performance\Formatting`（5-7）
 - 无 LP 中间度量值拆分——LY 基线统一收敛在 LY Base Value 单度量值内按 ColType 路由（区别于 Handbags_Sales_ms 的多 LP 中间度量值模式）
