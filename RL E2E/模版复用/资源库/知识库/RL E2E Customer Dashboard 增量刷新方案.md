@@ -122,7 +122,7 @@ SELECT
 FROM indep_rl_dw.t05_customer_info;
 ```
 
-> `register_date` 为空的行会被时间条件排除。看板里这张表只用于"注册日期在所选时间范围内的会员人数"，空注册日期本来就不在任何时间范围内，所以不影响指标。
+> `register_date` 为空的行按原来的写法会被时间条件排除。本方案增加了 `register_date_key` 列来加载这类行，见 4.5 节。`empty_cnt` 是这类行的数量。
 
 ### 2.4 三张表的最早数据日期（用于确定存档期）
 
@@ -275,6 +275,8 @@ let
 SELECT
     `etl_time`,                        -- etl时间
     `dt`,                              -- 数据日期
+    -- 增量刷新用的日期列：dt 为空时取上个月 1 日，这类记录每次刷新都会重新读取
+    IF(COALESCE(`dt`, '') = '', DATE_FORMAT(DATE_SUB(CURRENT_DATE(), INTERVAL 1 MONTH), '%Y-%m-01'), `dt`) AS dt_key,
     `user_id`       AS `user_id_origin`,-- 用户id（原始值）
     MD5(`user_id`)  AS `user_id`,      -- 用户id（MD5）
     `user_name`,                       -- 用户名
@@ -308,20 +310,20 @@ SELECT
     `cancel_qty`,                      -- 取消商品数量
     STR_TO_DATE(register_time, '%Y-%m-%d') AS register_date   -- 注册日期
 FROM `" & DW & "`.`t05_customer_order_data_d`
-WHERE `dt` >= '" & StartDateText & "' -- 含起点
-  AND `dt` <  '" & EndDateText & "'  -- 不含终点
+WHERE dt_key >= '" & StartDateText & "' -- 含起点（dt 为空的记录按 dt_key 判断）
+  AND dt_key <  '" & EndDateText & "'  -- 不含终点
 "),
-    更改的类型 = Table.TransformColumnTypes(源, {{"dt", type date}}),
+    更改的类型 = Table.TransformColumnTypes(源, {{"dt", type date}, {"dt_key", type date}}),
     // 增量刷新策略要求存在这一步：按参数筛选，条件与 SQL 中的 WHERE 一致
     筛选的行 = Table.SelectRows(
         更改的类型,
-        each [dt] >= Date.From(RangeStart) and [dt] < Date.From(RangeEnd)
+        each [dt_key] >= Date.From(RangeStart) and [dt_key] < Date.From(RangeEnd)
     )
 in
     筛选的行
 ```
 
-> 时间条件直接写在 `dt` 列上，不要写成 `toDate(dt) >= ...` 这类带函数的形式，否则数据库可能无法只扫描相关分区。
+> 时间条件写在 `dt_key` 上。`dt_key` 是对 `dt` 做了空值处理后的列，处理方法见 4.5 节。
 
 ### 4.3 t05_customer_info
 
@@ -352,6 +354,8 @@ SELECT
     `create_date`,                     -- 创建日期
     `create_time`,                     -- 创建时间
     `register_date`,                   -- 注册日期
+    -- 增量刷新用的日期列：注册日期为空时取上个月 1 日，这类记录每次刷新都会重新读取
+    IF(COALESCE(`register_date`, '') = '', DATE_FORMAT(DATE_SUB(CURRENT_DATE(), INTERVAL 1 MONTH), '%Y-%m-01'), `register_date`) AS register_date_key,
     `register_time`,                   -- 注册时间
     `first_login_channel`,             -- 首次登录渠道
     `last_login_channel`,              -- 最近登录渠道
@@ -388,14 +392,14 @@ SELECT
     `total_cancel_order_cnt`,          -- 累计取消订单数
     `total_cancel_qty`                  -- 累计取消商品数量
 FROM `" & DW & "`.`t05_customer_info`
-WHERE `register_date` >= '" & StartDateText & "'   -- 含起点
-  AND `register_date` <  '" & EndDateText & "'    -- 不含终点
+WHERE register_date_key >= '" & StartDateText & "'   -- 含起点（注册日期为空的记录按 register_date_key 判断）
+  AND register_date_key <  '" & EndDateText & "'    -- 不含终点
 "),
-    更改的类型 = Table.TransformColumnTypes(源, {{"register_date", type date}}),
+    更改的类型 = Table.TransformColumnTypes(源, {{"register_date", type date}, {"register_date_key", type date}}),
     // 增量刷新策略要求存在这一步：按参数筛选，条件与 SQL 中的 WHERE 一致
     筛选的行 = Table.SelectRows(
         更改的类型,
-        each [register_date] >= Date.From(RangeStart) and [register_date] < Date.From(RangeEnd)
+        each [register_date_key] >= Date.From(RangeStart) and [register_date_key] < Date.From(RangeEnd)
     )
 in
     筛选的行
@@ -410,6 +414,20 @@ in
 1. 在 Power Query 编辑器中选中表，在右侧"查询设置 → 应用的步骤"中右键最后一步 **筛选的行**。
 2. 如果菜单中的 **查看本机查询** 可以点击，打开后应能看到带有 `data_date >= ...`（或 `dt >= ...`、`register_date >= ...`）条件的 SQL。
 3. 如果 **查看本机查询** 是灰色，不代表条件没生效：时间条件已经写在 SQL 文本里，数据库收到的 SQL 本身就带着 WHERE 条件。最终以第九节的行数核对为准。
+
+### 4.5 日期为空的记录如何处理
+
+订单日表的 `dt` 和会员表的 `register_date` 存在空值。增量刷新按日期划分时间范围，日期为空的记录不属于任何范围，按原来的写法在首次刷新和之后的增量刷新中都不会加载。
+
+处理方法是增加一列只供增量刷新使用的日期列，订单日表为 `dt_key`，会员表为 `register_date_key`：
+
+- 日期不为空的记录，这一列的值等于原日期。
+- 日期为空的记录，这一列的值取上个月 1 日。上个月一定在刷新期内，所以这类记录每次刷新都会重新读取，并且只会出现在一个分区中，不会重复。
+- 报表中仍然使用原来的 `dt` 和 `register_date`，这两列对空值记录仍为空，与之前整表加载时的结果一致。
+
+增量刷新策略中选择的日期列也要换成新列：订单日表选 `dt_key`，会员表选 `register_date_key`。新列不用于报表，可以在模型中隐藏。
+
+a03 表按 `data_date` 做增量，行数已经与数据库一致，不需要处理。
 
 ---
 
@@ -430,6 +448,7 @@ in
 | 增量刷新此表                                      | 开                                          | 如果开关是灰色，见第十一节问题 1               |
 | 存档数据起始时间                                  | 覆盖全部历史的年数，例如 10，单位选"年"     | 模型保留全部历史数据，年数的确定方法见下方说明 |
 | 增量刷新数据起始时间                              | a03 和订单日表填 13，会员表填 2，单位选"月" | 每次刷新重新读取刷新期内的数据，见第十节       |
+| 筛选时间范围时选择的日期列                        | a03 选 `data_date`，订单日表选 `dt_key`，会员表选 `register_date_key` | 日期为空的记录按新列参与刷新，见 4.5 节 |
 | 使用 DirectQuery 实时获取最新数据（仅限 Premium） | 不勾选                                      | 本方案只使用导入模式                           |
 | 仅刷新完整天数                                    | 不勾选                                      | 刷新期是按月计算的，不需要按天截断             |
 | 检测数据更改                                      | 不勾选                                      | 仅 Premium 容量支持，本方案不需要              |
@@ -875,6 +894,12 @@ Desktop 加载的数据量由参数当前值决定。日常开发时，可以把
 ### 问题 15：如何确认增量刷新已经生效
 
 第一次刷新完成后，再手动刷新一次，对比两次刷新的耗时。第二次明显比第一次快，说明增量刷新已经生效。
+
+### 问题 16：register_date 或 dt 为空的记录能加载到模型中吗
+
+直接按原日期列做增量时不能加载：这类记录不属于任何一个时间范围，首次刷新和之后的增量刷新都不会加载。
+
+本方案的处理方法是增加只供增量刷新使用的日期列（`dt_key`、`register_date_key`），日期为空的记录按上个月 1 日参与刷新，每次刷新都会重新读取，见 4.5 节。按这个方案配置后，模型中三张表的行数与数据库的总行数一致。
 
 ---
 
