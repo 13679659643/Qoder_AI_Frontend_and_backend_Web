@@ -18,11 +18,10 @@ let
 FROM 
 	    indep_rl_dim.dim_t00_bi_fiscal_calendar t1
 WHERE (t1.`TimeFrame_ID` = 'Day' AND t1.`timeframe_value` >='2025-01-01' AND t1.`timeframe_value` < CURDATE()) 
-OR (t1.`TimeFrame_ID` = 'Week' AND t1.`TimeFrame_Key` >=202540)
-OR (t1.`TimeFrame_ID` = 'Month' AND t1.`TimeFrame_Key` >=202510)
-OR (t1.`TimeFrame_ID` = 'Quarter' AND t1.`TimeFrame_Key` >=202504)
-OR (t1.`TimeFrame_ID` = 'Year' AND t1.`TimeFrame_Key` >=2025)
-ORDER BY ID_Sort DESC
+OR (t1.`TimeFrame_ID` = 'Week' AND t1.`TimeFrame_Key` >=202540 AND t2.`timeframe_max` < CURDATE())
+OR (t1.`TimeFrame_ID` = 'Month' AND t1.`TimeFrame_Key` >=202510 AND t2.`timeframe_max` < CURDATE())
+OR (t1.`TimeFrame_ID` = 'Quarter' AND t1.`TimeFrame_Key` >=202504 AND t2.`timeframe_max` < CURDATE())
+OR (t1.`TimeFrame_ID` = 'Year' AND t1.`TimeFrame_Key` >=2025 AND t2.`timeframe_max` < CURDATE())
     ")
 in
     源

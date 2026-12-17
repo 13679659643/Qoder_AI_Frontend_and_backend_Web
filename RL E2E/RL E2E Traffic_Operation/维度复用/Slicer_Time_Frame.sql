@@ -96,11 +96,11 @@ FROM (
 LEFT JOIN indep_rl_dim.dim_t00_bi_fiscal_calendar t2
     ON  t2.`timeframe_label` = '月'
     AND t2.`timeframe_value` = t1.`First_Fiscal_Month`
-WHERE (t1.`TimeFrame_ID` = 'Day' AND t1.`timeframe_value` >='2025-01-01') 
-OR (t1.`TimeFrame_ID` = 'Week' AND t1.`TimeFrame_Key` >=202540)
-OR (t1.`TimeFrame_ID` = 'Month' AND t1.`TimeFrame_Key` >=202510)
-OR (t1.`TimeFrame_ID` = 'Quarter' AND t1.`TimeFrame_Key` >=202504)
-OR (t1.`TimeFrame_ID` = 'Year' AND t1.`TimeFrame_Key` >=2025)
+WHERE (t1.`TimeFrame_ID` = 'Day' AND t1.`timeframe_value` >='2025-01-01' AND t1.`timeframe_max` < CURDATE()) 
+OR (t1.`TimeFrame_ID` = 'Week' AND t1.`TimeFrame_Key` >=202540  AND t1.`timeframe_max` < CURDATE())
+OR (t1.`TimeFrame_ID` = 'Month' AND t1.`TimeFrame_Key` >=202510 AND t1.`timeframe_max` < CURDATE())
+OR (t1.`TimeFrame_ID` = 'Quarter' AND t1.`TimeFrame_Key` >=202504  AND t1.`timeframe_max` < CURDATE())
+OR (t1.`TimeFrame_ID` = 'Year' AND t1.`TimeFrame_Key` >=2025 AND t1.`timeframe_max` < CURDATE())
 ORDER BY t1.`ID_Sort` DESC;
     "),
     筛选的行 = Table.SelectRows(源, each ([TimeFrame_ID] = "Month" or [TimeFrame_ID] = "Year"))

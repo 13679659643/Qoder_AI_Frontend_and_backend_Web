@@ -16,8 +16,9 @@ let
     `ly_timeframe_min` AS `TimeFrame_Min_LY`, -- 去年同期起始自然日
     `ly_timeframe_max` AS `TimeFrame_Max_LY` -- 去年同期结束自然日
 FROM 
-	    indep_rl_dim.dim_t00_bi_fiscal_calendar
-        ORDER BY ID_Sort DESC
+	    indep_rl_dim.dim_t00_bi_fiscal_calendar t1
+    WHERE t1.`TimeFrame_ID` = 'Month' AND t1.`TimeFrame_Key` >=202510 AND t1.`timeframe_max` < CURDATE()
+        ORDER BY t1.`ID_Sort` DESC
     "),
     筛选的行 = Table.SelectRows(源, each ([TimeFrame_ID] = "Month"))
 in
