@@ -1,0 +1,9 @@
+计算项 = SELECTEDMEASURE()
+
+空值变0 = COALESCE ( SELECTEDMEASURE(), 0 )
+
+空值变横杠 = IF (
+    ISSELECTEDMEASURE ( [S&I Inventory EOH Amt TY Value] ), -- , [排序度量]后续加
+    SELECTEDMEASURE (),   -- 排除的度量原样返回，保持数值，排序按数值
+    IF ( ISBLANK ( SELECTEDMEASURE() ), "-", SELECTEDMEASURE() )
+)

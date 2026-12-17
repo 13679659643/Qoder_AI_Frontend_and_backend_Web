@@ -155,6 +155,54 @@
 - **关联文件**: Merchandise Performance Overview/Sales Performance Details by Channel/Sales_Performance_Details_ms.md；Merchandise Performance Overview/Sales Performance Details by Channel/test_Sales_Performance_Details_ms.sql；待业务确认事项_product_type上年同季口径.md
 - **备注**: 度量名称不变；行为不变——行 = product_type 时行 FA26 的 vs LP 分母仍为去年 FA25，汇总行回退切片器选中值。其余三个已改模块（Core KPI、S&I 表格 / 柱形图）未受影响
 
+## [2026-12-17 09:00] DAX 新建 — Sales Performance Details 矩阵行过滤 + 空值显示 "-"（v1.6）
+
+- **模块**: Merchandise Performance Overview - Sales Performance Details by Channel
+- **任务**: 矩阵只保留 TTL 本期 / 上期有销售或期末有库存的商品行，保留行内的空值显示 "-"
+- **操作**: 新建 + 修改
+- **变更内容**:
+  - 新增 `Sales Performance Details Row IsVisible`（§4.8）：固定到 Platform / TTL 列判断 `[SLS Amt TY] <> 0 OR [EOH Unit TY] > 0 OR [SLS Amt LY] <> 0` → 1，否则 0；三个值分别引用 Act Base Value（ColType = "SLS Amt" / "EOH Unit"）与 LY Base Value（ColType = "vs LP"），度量内先 `REMOVEFILTERS` 整张列维度表再以 ChannelGroup + Label_Value + ColType 三条件重建；比较前用 `ISNUMBER` 判断，非数字按无数据处理
+  - `Sales Performance Details Cell Display`（§4.5）：空值分支由 `BLANK()` 改为 `"-"`；原注释说明靠矩阵自动隐藏全空行，现改由行过滤度量隐藏
+  - 矩阵视觉对象级别筛选加入 `[Sales Performance Details Row IsVisible] = 1`
+  - 同步更新 §3.1 分层 / §5 度量值清单（7 → 8 个）/ §6 血缘图可视化层 / 注意事项 20
+- **关联文件**: Sales Performance Details by Channel/Sales_Performance_Details_ms.md（Dim_ColMetric_Sales_Performance_Details.md 未改动）
+- **备注**: 整列为空时照常显示整列 "-"（业务确认）。本模块无 EOH Unit LY 指标，行过滤不涉及库存上期值。上线后需核对：总计行是否只统计保留的行（EOH Unit / MD / LTD ST% 的合计或分母可能包含被隐藏的行，尚未在模型中验证）；行过滤度量在每个单元格上多计算三个基础值，矩阵 86 列，需观察打开速度。本矩阵不需要再挂「空值变横杠」计算组。
+
+## [2026-12-17 09:30] DAX 新建 — Sales & Inventory 表格行过滤度量（v1.9）
+
+- **模块**: Merchandise Performance Overview - Sales & Inventory Penetration Trend（Sales / Inventory 两张表格）
+- **任务**: 隐藏所选期间 TY / LY 均无销售且无库存的商品行
+- **操作**: 新建
+- **变更内容**:
+  - 新增 `S&I Row IsVisible`（§4.31）：`[S&I Sales SLS Amt TY Value] <> 0 OR [S&I Inventory EOH Unit TY Value] > 0 OR [S&I Sales SLS Amt LY Value] <> 0 OR [S&I Inventory EOH Unit LY Value] > 0` → 1，否则 0；Display Folder 为 `Sales & Inventory Penetration Trend\Visual Filters`
+  - 比较前用 `ISNUMBER` 判断：表格视觉对象上挂了「空值变横杠」计算组（计算项改写计算表达式），其引用的四个 Value 度量在空值时返回文本 "-"，文本与数字比较恒为不相等且文本恒大于数字，不加判断时空值行会被错误保留
+  - Sales / Inventory 两表视觉对象级别筛选加入 `[S&I Row IsVisible] = 1`
+  - 同步更新 §3.1 / §3.2 指标口径清单（#23）/ §3.5 / §5 度量值清单（30 → 31 个）/ §6 血缘图 / §7.1 §7.2 表格配置 / 新增 §8.8 验证 SQL / 注意事项 25
+- **关联文件**: Sales & Inventory Penetration Trend/Sales_&_Inventory_Table.md
+- **备注**: SLS Amt 用 `<> 0`（负值净销售的行也保留），EOH Unit 用 `> 0`，按业务给定的条件实现。
+
+## [2026-12-17 10:00] 文档规范 — 方案文档正文不再保留版本标注
+
+- **模块**: 全部方案文档
+- **任务**: 统一方案文档的版本写法
+- **操作**: 文档调整（度量逻辑不变）
+- **变更内容**:
+  - 新规范：方案文档正文不出现 "vX.Y" 版本标注，只保留当前功能状态的功能说明或注释；文件顶部统一为 `> **版本**: vX.Y` 与 `> **功能说明**: ...` 两行，不再罗列历史版本；版本变更的信息和细节统一写入本 changelog
+  - 本次已按新规范处理 `Sales_Performance_Details_ms.md`（v1.6，正文 34 处版本标注移除）与 `Sales_&_Inventory_Table.md`（v1.9，正文 57 处版本标注移除）；两份文件顶部的版本历史替换为当前功能说明，DAX 代码未改动
+- **关联文件**: Sales Performance Details by Channel/Sales_Performance_Details_ms.md；Sales & Inventory Penetration Trend/Sales_&_Inventory_Table.md
+- **备注**: 其余 20 份带 `> **版本**` 行的方案文档尚未按新规范处理，待确认后统一清理。
+
+## [2026-12-17 10:30] 历史版本补录 — Sales Performance Details / Sales & Inventory 表格顶部版本历史（原文迁移）
+
+- **模块**: Merchandise Performance Overview - Sales Performance Details by Channel；Sales & Inventory Penetration Trend
+- **任务**: 两份方案文档顶部的版本历史按新规范移除后，原文补录到本日志，避免信息丢失
+- **操作**: 文档调整
+- **变更内容**（以下为移除前文件顶部版本行的原文）:
+  - Sales_Performance_Details_ms.md：v1.5（LY 商品维度改为上年同季：vs LP 分母移除 Slicer_Product_Type 筛选，改按事实表 product_type_prev 过滤；行维度为 Slicer_Product_Type[product_type] 时行上下文自动按该行取上一季；度量名称不变）。v1.4（LTD ST% 改为全渠道口径：分子（sales 侧）整表 REMOVEFILTERS Slicer_Platform_Selection / Slicer_Store_Name，与无渠道维度的分母库存对齐，度量名称不变；核对 ALLSELECTED：六个商品维度表已是整表写法，其余为事实表列级 ALLSELECTED（platform / shop_name）保持不变）。v1.3（MD 口径变更（业务确认）：分子由 md_net_sales_amt 改为 net_sales_amt，MD = 1 - sum(net_sales_amt) / sum(msrp_net_sales_amt)，时间范围仍 This Period）。v1.2（商品维度 category → ax_class 字段替换（度量名称不变，仅改度量内字段引用与描述）；占比分母 ALLSELECTED 由列级改为六个商品维度表【整表】移除——按列排序 auto-existence 隐藏筛选传播）。v1.1（期末时点口径调整：end period 最后一天直接取 Slicer_Time_Frame_Max_This 表 TimeFrame_Max 单日过滤，移除「范围内最后一个有数据的快照日」回退模式）
+  - Sales_&_Inventory_Table.md：v1.8（LY 商品维度口径改为 product_type 上年同季：全部 LY 聚合先 `REMOVEFILTERS('Slicer_Product_Type')`，再用切片器选中值过滤事实表 `product_type_prev`；LY 占比分母中的 Slicer_Product_Type 由 ALLSELECTED 改为「外部选中值」集合）。v1.7（ST%（TY / LY）改为全渠道口径：分子（sales 侧）以 `REMOVEFILTERS('Slicer_Platform_Selection')` + `REMOVEFILTERS('Slicer_Store_Name')` 移除渠道维度表筛选，与天然全渠道的分母（inv 表无渠道字段）对齐；不加 `REMOVEFILTERS(事实表)`）。v1.6（MD 新增 LY 版：`S&I Sales MD LY Value` / `S&I Sales MD LY Display`，口径与 TY 版一致，Sales 表 11 列 → 12 列，度量值合计 28 → 30 个）。v1.5（新增 Sales 表 MD（平均折扣，TY）指标：MD = 1 − sum(net_sales_amt) / sum(msrp_net_sales_amt)，Value + Display 成对（percent 类 Display 特例），Sales 表 9 列 → 11 列；SLS Amt% 拆分 TY / LY 两版）。v1.4（商品维度 category → ax_class 字段替换：Slicer_Category → Slicer_AX_Class 维度表（度量名称不变）；占比分母 ALLSELECTED 由列级改为六个商品维度表【整表】移除）。v1.3（新增全局 this period 区间框定：全部指标与所选行区间取交集，期末类取交集最后一天 MIN(行 TimeFrame_Max, Max_This[TimeFrame_Max])；新增切片器 A 框定度量 §4.25）。v1.2（期末日期直接取 TimeFrame_Max 单日过滤）。v1.1（对齐 Label_&_Product_Type_table.md 度量值写法）
+- **关联文件**: Sales Performance Details by Channel/Sales_Performance_Details_ms.md；Sales & Inventory Penetration Trend/Sales_&_Inventory_Table.md
+- **备注**: v1.3 / v1.4 / v1.5（Sales Performance Details）与 v1.4–v1.8（Sales & Inventory 表格）的详细变更在本日志已有独立条目，此处仅保留原顶部摘要原文。
+
 ---
 
 ## [Dimension Cross Analysis] 模块

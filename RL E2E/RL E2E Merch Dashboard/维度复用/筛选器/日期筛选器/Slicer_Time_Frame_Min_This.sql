@@ -4,7 +4,7 @@ let
 WITH dim_t00_bi_fiscal_calendar AS (
     SELECT t1.*
     FROM " & DIM & ".dim_t00_bi_fiscal_calendar t1
-    -- where t1.timeframe_max < current_date()
+    WHERE t1.timeframe_max < current_date()
 ),
 -- ★ 财年小维表：每年只有一行（新增 timeframe_value）
 fiscal_year AS (
