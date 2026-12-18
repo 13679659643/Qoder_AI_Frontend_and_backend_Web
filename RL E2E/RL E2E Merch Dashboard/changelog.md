@@ -51,8 +51,6 @@
 - **关联文件**: Merchandise Performance Overview/Sales & Inventory Penetration Trend/Sales_&_Inventory_Table.md（§3.4 / §4.5 / §4.9 / 注意事项 23）；Merchandise Performance Overview/Merchandising Core KPI/Merchandising_Core_KPI_ms.md（§4.1 / §4.2 / 注意事项 4、5）；Merchandise Performance Overview/Merchandising Core KPI/Merchandising_Core_KPI_test_MySQL.sql
 - **备注**: 必须同步操作：PBI 内整段替换四个度量（S&I ST% TY Value、S&I ST% LY Value、Merchandising Core KPI Act Base Value、Merchandising Core KPI LY Base Value）；验证：切换 Platform / Store 切片器，SLS 等销售侧指标随之变化，ST%（TY / LY）与 Core KPI 的 ST% / ST% vs LY 数值不变。前提：渠道筛选只来自这两张维度表、两张维度表到 sales 表的关系为单向；若有筛选器直接使用事实表 platform / shop 字段，需补事实表列级 REMOVEFILTERS。未改动项：Core KPI ST% 的 EOH 空值保护仍待业务确认（注意事项 3）；Sales_Performance_Details_ms.md 的 LTD ST%（分渠道口径，按渠道展示）未在本次范围内
 
----
-
 ## [2026-11-25 16:25] DAX 修改 — LTD ST% 改为全渠道口径（Sales Performance Details by Channel v1.4）
 
 - **模块**: DAX
@@ -82,8 +80,6 @@
 - **关联文件**: Merchandise Performance Overview/Merchandising Core KPI/Merchandising_Core_KPI_ms.md（§4.2 / 注意事项 21）；Merchandise Performance Overview/Merchandising Core KPI/Merchandising_Core_KPI_test_MySQL.sql
 - **备注**: 必须同步操作：PBI 内整段替换度量 `Merchandising Core KPI LY Base Value`（度量名称不变）；替换前确认两张事实表的 `product_type_prev` 字段已加载数据（数据源加载层生成，规则：以两位数字结尾的 product_type 末两位 +1，其余原值）。验证：① product_type 切片器选 FA26，Act = FA26 当期数据，LY = Last Period 中 product_type = FA25 的数据；② 选 BSR，LY = Last Period 中 BSR 的数据（不变）；③ 全部 vs LY 列（ID 2 / 6 / 8 / 10 / 12 / 14 / 18 / 20）随 LY 同步变化，Act 列（ID 1 / 5 / 7 / 9 / 11 / 13 / 15 / 16 / 17 / 19）与 TAR 类三列数值不变；④ 清空 product_type 切片器，LY 与改动前的差值 = product_type 为空的行 + 最新一季在 Last Period 已销售行的上期数据量。未改动项：Act Base Value / TAR Base Value / Base Value 及 Cell 层各度量；Dim_ColMetric_Merchandising_Core_KPI.md 无需变更
 
----
-
 ## [2026-12-08 15:46] 文档调整 — Merchandising_Core_KPI_ms.md DAX 注释清理（仅注释，度量逻辑不变）
 
 - **模块**: Merchandise Performance Overview - Merchandising Core KPI
@@ -94,8 +90,6 @@
   - §3.1 分层图、§6 血缘图中 LY Base Value 的说明同步去掉版本号
 - **关联文件**: Merchandise Performance Overview/Merchandising Core KPI/Merchandising_Core_KPI_ms.md
 - **备注**: 度量代码与测试 SQL 无变化，PBI 内无需重新替换度量。文档头部版本行及 §1 / §2 / §3.2 / §5 / 注意事项等说明章节中的版本标注未在本次范围内
-
----
 
 ## [2026-12-08 17:20] DAX 修改 — LY 改为 product_type 上年同季映射（Sales & Inventory Penetration Trend：表格 v1.8 / 柱形图 v1.5）
 
@@ -113,8 +107,6 @@
 - **关联文件**: Merchandise Performance Overview/Sales & Inventory Penetration Trend/Sales_&_Inventory_Table.md；Merchandise Performance Overview/Sales & Inventory Penetration Trend/Sales_&_Inventory_Trend.md
 - **备注**: 必须同步操作：PBI 内整段替换 12 个度量（名称均不变）——表格侧 8 个：S&I Sales SLS Unit LY Value、S&I Sales SLS Amt LY Value、S&I ST% LY Value、S&I Inventory EOH Unit LY Value、S&I Inventory EOH Amt LY Value、S&I Inventory In-transit Unit LY Value、S&I Sales SLS Amt% LY Value、S&I Sales MD LY Value；柱形图侧 4 个：S&I Trend SLS Amt LY Value、S&I Trend SLS Amt% LY Value、S&I Trend EOH Amt LY Value、S&I Trend EOH Amt% LY Value。替换前确认两张事实表的 `product_type_prev` 字段已加载数据。验证：① product_type 切片器选 FA26，各 LY 列 = LY 区间内 product_type = FA25 的数据，TY 列不变；② 选 BSR，LY = LY 区间内 BSR 的数据（不变）；③ 行 / 图例字段切到 product_type：各行 LY 有值，SLS Amt% LY 各行之和 = 100%（不会每行都是 100%）；④ SLS Amt YOY / SLS Unit YOY / EOH Amt YOY / EOH Unit YOY 随 LY 同步变化；⑤ 切换 Platform / Store Name 切片器，ST%（LY）分子仍为全渠道。未改动项：全部 TY 度量、Display 度量、S&I TimeFrame Value TY / LY、两个 IsVisible 度量
 
----
-
 ## [2026-12-08 17:40] 文档新增 — 待业务确认事项：product_type 上年同季口径（LY 边界 / Inbound·Outbound 店铺集合）
 
 - **模块**: Merchandise Performance Overview - Merchandising Core KPI / Sales & Inventory Penetration Trend
@@ -124,8 +116,6 @@
   - 新增 `待业务确认事项_product_type上年同季口径.md`，内容：背景与字段规则、影响范围（Core KPI 1 个度量 17 处 / Sales 表格 8 个度量 10 处 / Sales 柱形图 4 个度量 6 处）、待确认 1（切片器未选或全选时 LY 少算 A 类 product_type 为空、B 类最新一季在去年已有销售、C 类库存表独有 product_type 的行，含举例、核对 SQL、两种方案）、待确认 2（Core KPI Inbound / Outbound LY 的店铺集合同步解除 product_type 筛选，含举例与两种方案）、数据差异排查对照表、易被当成差异的既有口径
 - **关联文件**: 待业务确认事项_product_type上年同季口径.md；Merchandise Performance Overview/Merchandising Core KPI/Merchandising_Core_KPI_ms.md（§4.2 / 注意事项 21）；Merchandise Performance Overview/Sales & Inventory Penetration Trend/Sales_&_Inventory_Table.md（注意事项 24）；Merchandise Performance Overview/Sales & Inventory Penetration Trend/Sales_&_Inventory_Trend.md（注意事项 18）
 - **备注**: 仅新增文档，DAX 与测试 SQL 无变化，PBI 内无需操作。两项待确认的结论填写在文档 §3.6、§4.5
-
----
 
 ## [2026-12-08 17:50] DAX 修改 + 测试 SQL 修改 — LY 改为 product_type 上年同季映射（Sales Performance Details by Channel v1.5）
 
@@ -142,7 +132,6 @@
 - **关联文件**: Merchandise Performance Overview/Sales Performance Details by Channel/Sales_Performance_Details_ms.md；Merchandise Performance Overview/Sales Performance Details by Channel/test_Sales_Performance_Details_ms.sql；待业务确认事项_product_type上年同季口径.md
 - **备注**: 必须同步操作：PBI 内整段替换 `Sales Performance Details LY Base Value`（名称不变）；替换前确认 sales 表 `product_type_prev` 已加载。验证：① 行 = brand，product_type 切片器选 FA26，vs LP 分母 = Last Period 中 product_type_prev = FA26（去年 FA25）的金额；② 行 = product_type，FA26 行的 vs LP = 今年 FA26 ÷ 去年 FA25 - 1，各行分母不相同；行汇总与选中值口径一致；③ 选 BSR，LY = BSR 自己的数据；④ 清空切片器，LY 与改动前差值 = product_type 为空 + 最新一季在 Last Period 已销售的行（见待确认文档 §3）；⑤ 其余指标（SLS、占比、LTD ST%、EOH、AUR、MD）数值不变
 
----
 ## [2026-12-08 19:10] 修正 — Sales Performance Details LY 还原为维度表行维度标准写法
 
 - **模块**: Merchandise Performance Overview / Sales Performance Details by Channel
@@ -206,123 +195,6 @@
 ---
 
 ## [Dimension Cross Analysis] 模块
-
-## [2026-12-09 11:00] DAX 修改 + 测试 SQL 重构 — LP 基线改为 product_type 上年同季映射（字段参数事实表行，双层移除）（Handbags Sales Analysis by Dimension v1.1 → v1.2）
-
-- **模块**: Dimension Cross Analysis - 8 Handbags Sales Analysis by Dimension
-- **任务**: 矩阵行来自字段参数（五个字段均为 `s02_trade_sku_data_d` 事实表列，含 product_type），同时受全局多选切片器 `Slicer_Product_Type` 经 1:N 传导；LP 基线需按上年同季映射，度量名称不变
-- **操作**: 修改
-- **变更内容**:
-  - `Handbags Sales LP SLS Amt% Value`（§4.5）3 处改造：LP 销售分子、LP 占比分母；`Handbags Sales LP EOH Unit Value`（§4.12）1 处 LP 快照库存
-  - 两层筛选源同时处理：`REMOVEFILTERS('Slicer_Product_Type')` 只去切片器传导，Season 上到行轴时事实表列 `product_type` 还有行级筛选，必须再 `REMOVEFILTERS('s02_trade_sku_data_d'[product_type])`；只移除其中一层会让 `product_type = 当前季` 与 `product_type_prev = 当前季` 交集为空
-  - LP 销售分子按行取值：`ISINSCOPE(trade[product_type])` + `VALUES(trade[product_type])`，Season 行取上一季（FA26 行 → prev FA25），其他行模式 / 小计 / 总计回退切片器选中值；用布尔 IF 内嵌于 FILTER 实现（不返回表变量）
-  - LP 销售分母用切片器外部选中值构造 prev 过滤器（`__PrevFilterTradeTotal`），不能复用行值，否则占比恒 100%；分母 ALLSELECTED 保留 spu_model / ax_sub_class / ax_class / sku_size 四列，对 fact[product_type] 与切片器显式 REMOVEFILTERS，规避 ALLSELECTED(product_type) 与 REMOVEFILTERS 的语义冲突
-  - LP 快照库存（§4.12）：CALCULATETABLE 加 `REMOVEFILTERS('Slicer_Product_Type')`，Season 谓词由 `product_type IN 行值` 改为 prev 布尔 IF（行值 / 切片器选中值切换）
-  - 只移除 product_type 列，绝不对事实表整表 REMOVEFILTERS（否则品类 / 行维度 / 渠道筛选全被清空）
-  - 测试 SQL `test_Handbags_Sales_ms.sql` 四段重构：This 侧 CTE `product_type IN`、LP 侧 CTE `product_type_prev IN`，两组不合并；LP 占比分母改用标量 `trade_total_lp`（prev 选中值合计）；五维明细段 LP 按 `product_type_prev AS product_type` 分组并与行 product_type 关联
-  - 文档同步：版本头、关联维度、筛选影响范围、§1.3 / §1.5 口径表、§3.1–§3.3 分层说明、新增 §3.5「两层移除」专节、§4.5 / §4.12 DAX、§6.2 切片器、§7 指标清单、注意事项 14
-- **关联文件**: Dimension Cross Analysis/8 Handbags Sales Analysis by Dimension/Handbags_Sales_ms.md；同目录 test_Handbags_Sales_ms.sql；待业务确认事项_product_type上年同季口径.md
-- **备注**: 度量名称不变；Season 未上到行轴时事实表列无行级筛选，第二层移除为无害的一致性写法；切片器未选（全选）时 LP 只含 prev 落在切片器值域的行的边界属既有待确认事项 §3 范围
-
----
-
-## [2026-12-09 10:00] DAX 修改 + 测试 SQL 修改 — LY/LP 基线改为 product_type 上年同季映射（Dimension Cross Analysis：Label & Product Type v1.5 / Label & Division v1.3 / MD Sales v1.1 / Platform Merchandising 矩阵 v1.3 · 卡片 v1.2 / Handbags & Outwear v1.2）
-
-- **模块**: Dimension Cross Analysis - 1 Label & Product Type Inventory Structure / 2 Product Type Sales & Inventory Structure / 3 MD Sales Structure / 5 Platform Merchandising Performance / 7 Handbags Sales Performance
-- **任务**: 四个子模块全部 LP / LY 对比基线统一改为 product_type 上年同季口径（切片器选中值 → product_type_prev 过滤），与 Merchandise Performance Overview 模块已落地映射保持一致；度量名称全部不变
-- **操作**: 修改
-- **变更内容**:
-  - Label & Product Type Inventory Structure（v1.4 → v1.5）：`Label & PT Table LP SLS Amt% Value`（§4.3）/ `Label & PT Table LP EOH Amt% Value`（§4.8）分子分母均加 REMOVEFILTERS('Slicer_Product_Type') + product_type_prev 过滤器；product_type 可上行，占比分母用 `CALCULATETABLE(VALUES(...), ALLSELECTED('Slicer_Product_Type'))` 外部选中值单独构造 prev 过滤器（避免分母 = 分子占比恒 100%）
-  - Product Type Sales & Inventory Structure（v1.2 → v1.3）：LP / LY SLS Amt%、LP / LY EOH Amt%（§4.3 / §4.4 / §4.11 / §4.12）及 SLS / EOH Amt LP / LY 金额基线（§4.19 / §4.20 / §4.22 / §4.23）共 8 个度量映射；行维度为 AX_Class（product_type 不上行），分子分母共用同一组选中值
-  - MD Sales Structure（v1.0 → v1.1）：`MD Sales Table LP SLS Amt% Value`（§4.3）/ `LP MSRP Amt% Value`（§4.10）分子分母均映射；行维度为 md_type，共用同一 prev 过滤器
-  - Platform Merchandising Performance 矩阵（v1.2 → v1.3）：`Platform Merchandising LY Base Value`（§4.2）的 LP 分子 / LP 分母 2 处 CALCULATE 映射；行维度为 framework / category，共用同一 prev 过滤器
-  - Platform Merchandising Performance 卡片（v1.1 → v1.2）：`Platform Merchandising Card SLS Amt% vs LP Value`（§3.3）的 LP 分子 / LP 分母 2 处 CALCULATE 映射；无行维度
-  - Handbags & Outwear Sales Performance（v1.1 → v1.2）：`Handbags & Outwear Sales LY Base Value`（§4.2）的 `__SLSAmt_Last` / `__SLSAmt_Total_LP`（s02_trade，`__PrevFilter_Trade`）与 `__EOHUnit_LP`（s02_inventory，`__PrevFilter_Inv`）3 处 CALCULATE 映射；行维度为 spu_model，产品 / 库存两侧各用一个 prev 过滤器
-  - 通用模式：VALUES('Slicer_Product_Type'[product_type]) 在所有 CALCULATE 之前捕获，基线 CALCULATE 内 REMOVEFILTERS('Slicer_Product_Type') + product_type_prev IN 选中值（两步缺一不可）；This / TY 侧度量不变
-  - 测试 SQL 同步：`test_Label_&_Product_Type_table_1_主视图.sql` 重构（新增 trade_agg_last / inv_agg_last 按 product_type_prev 分组、行值与基线同维度 LEFT JOIN）；`test_Label_&_Division_table.sql` 两段各拆出 4 个基线 CTE（product_type_prev 仅作 WHERE 条件）；`test_MD_Sales_table.sql` 拆出 trade_agg_lp；`test_Handbags_&_Outwear_ms.sql` 两段 This 侧 CTE 补 `product_type IN`、LP 侧 CTE（含 LP 快照库存）补 `product_type_prev IN`，两组条件不合并；子模块 1 另两个交叉视图 SQL 仅补 product_type 切片器条件（无 vs LP 指标）
-  - 文档同步：四份方案的时间口径表、指标清单、口径说明与注意事项均补上年同季映射说明；待业务确认事项 §2.1 / §3.3 / §3.5 增补四个子模块
-- **关联文件**: Dimension Cross Analysis/1 Label & Product Type Inventory Structure/Label_&_Product_Type_table.md 及同目录 3 个 .sql；Dimension Cross Analysis/2 Product Type Sales & Inventory Structure/Label_&_Division_table.md 及 test_Label_&_Division_table.sql；Dimension Cross Analysis/3 MD Sales Structure/MD_Sales_table.md 及 test_MD_Sales_table.sql；Dimension Cross Analysis/5 Platform Merchandising Performance/Platform_Merchandising_ms.md、Platform_Merchandising_Card.md（无独立测试 SQL，验证 SQL 说明未附）；Dimension Cross Analysis/7 Handbags Sales Performance/Handbags_&_Outwear_ms.md 及 test_Handbags_&_Outwear_ms.sql；待业务确认事项_product_type上年同季口径.md
-- **备注**: 商品维度行 / 图例字段来源均为 Slicer_ 维度表（用户确认）；未映射项说明——Item Stockout / Top & OPP SKUs 无 vs LP / vs LY 指标，无需调整；Handbags & Outwear 底表 s02_* 已由数据源加载层生成 product_type_prev，且 Slicer_Product_Type 与所有含 product_type 的事实表建立 1:N 关系，映射方式适用。另需核对：`维度复用/数据源/s02_inventory_stock_sales_detail_d.sql` 与 `_spu.sql` 的参考定义中 CASE 计算缺少 `END AS product_type_prev` 别名行（s02_trade 定义完整），请确认 Power Query 实际写法；product_type 切片器未选（全选）时基线比 Last Period 原始合计少算部分行，属既有待确认事项 §3 范围
-
----
-
-## [2026-12-04 16:12] DAX 修改 — Top_SKUs_Analysis_Table v3.0 SKU 颗粒度改 AXC（spu_id）颗粒度
-
-- **模块**: Dimension Cross Analysis - Top & OPP SKUs Analysis（Top 部分）
-- **任务**: 新需求不再细化到 SKU，Top 表格直接到 SPU（页面列名 AXC）维度——行字段、排名、排序键、库存取数源全部切到 SPU 粒度；度量名称全部不变
-- **操作**: 修改
-- **变更内容**:
-  - 行字段：`s02_trade_sku_data_d[sku_id]` 换为 `s02_trade_sku_data_d[spu_id]`（页面列名 AXC）；度量的分组 / 排名 / 桥接键全部由 sku_id 改为 spu_id
-  - `Top SKUs SKU Rank`（名称沿用）：候选集改 `VALUES(spu_id)`，排名基准仍为 This Period `SUM(product_qty)` 降序 DENSE
-  - `Top SKUs Sort Key`：金额编码改为**名次编码** = category 名次 × 1,000,000 + 组内 SPU 名次（SPU 数量级下金额编码不再适用）；category 名次 = 各 category 本期 SLS Units 合计降序的 DENSE 名次；三种上下文保持（category 空白 → BLANK / 分组表头 → category 名次 × 1e6 / SPU 行无名次 → BLANK）
-  - 库存类度量（`Top SKUs EOH Value` / `Top SKUs Weeks Cover Value`）：取数源 `s02_inventory_stock_sales_detail_d` 改为 SPU 预聚合表 `s02_inventory_stock_sales_detail_d_spu`，桥接改 `TREATAS(VALUES(trade[spu_id]), inv_spu[spu_id])`，期末单日口径不变（SUM(stock_inv_qty) / MAX(weeks_cover)）
-  - `Top SKUs SPU ID` 度量逻辑不变（行字段即 spu_id，退化为当前行取值，用于与行字段一致性比对）
-  - 视觉级筛选器保持：framework = Foundation / Top SKUs SKU Rank 小于或等于 3 / Top SKUs Sort Key 不为空 / category 不为空 / spu_id 不为空
-  - 文档整理（名称不变）：版本头只保留当前功能说明，逐次修改点统一见 changelog；度量头注释删除逐版本描述，改为当前语句的总结性说明，必要注释保留
-- **关联文件**: Dimension Cross Analysis/6 Top & OPP SKUs Analysis/Top_SKUs_Analysis_Table.md
-- **备注**: 建模前提——`s02_inventory_stock_sales_detail_d_spu` 需建立与原 inv 表同款的外部维度关系；PBI 操作：整段替换 Top SKUs 系列度量，行字段 sku_id 换 spu_id，保留「Sort Key 不为空」筛选器
-
-## [2026-12-04 16:12] DAX 修改 — OPP_SKUs_Analysis_Table v3.0 AXC（spu_id）颗粒度 + ST% 全渠道
-
-- **模块**: Dimension Cross Analysis - Top & OPP SKUs Analysis（OPP 部分）
-- **任务**: 配合 Top 部分改 AXC 颗粒度——OPP 五条件资格判定、资格集合内 Top3 排名、Top Top3 排除集、排序键全部切到 SPU 粒度；条件 2 ST% 销售侧对齐全渠道；度量名称全部不变
-- **操作**: 修改
-- **变更内容**:
-  - 行字段：`s02_trade_sku_data_d[sku_id]` 换为 `s02_trade_sku_data_d[spu_id]`（页面列名 AXC）
-  - `OPP SKUs SKU Rank`（名称沿用）：第 0 层判定值（EOH / launch / ST% / WC）改按 spu_id 经 `TREATAS(VALUES(trade[spu_id]), inv_spu[spu_id])` 桥接；条件 3 均值改「全部 SPU weeks_cover 算术平均」（按 spu_id 物化后 AVERAGEX）；条件 4 分组均值改「同 brand + ax_class 的 EOH 合计 ÷ SPU 数」（DISTINCTCOUNT(spu_id)）；条件 5 排除集改「Top 表各 category 的 SLS Units Top3 **SPU**」；资格集合候选表 `__CandSpus` / `__InvAgg` / `__TradeAgg` / `__Qualified` 全部按 spu_id；三层惰性短路 + 单通道结构不变
-  - 条件 2 ST% 改**全渠道**：行值与均值两处销售侧分子整表 `REMOVEFILTERS('Slicer_Platform_Selection')`、`REMOVEFILTERS('Slicer_Store_Name')`，与无渠道字段的库存侧对齐
-  - 库存侧取数源 `s02_inventory_stock_sales_detail_d` 改为 SPU 预聚合表 `s02_inventory_stock_sales_detail_d_spu`（判定值与候选表同步）
-  - `OPP SKUs Qualify`（名称沿用，对数 / 调试辅助不挂视觉）：五条件同步切 SPU 粒度 + ST% 全渠道，与 Rank 判定同构
-  - `OPP SKUs Sort Key`：改**名次编码** = category 名次 × 1,000,000 + 组内 SPU 名次；category 名次 = 各 category 快照日 EOH 合计降序的 DENSE 名次（经 `TREATAS(VALUES(trade[category]), inv_spu[category])` 桥接）；三种上下文保持
-  - 度量头注释新增五条件大白话对照（判定值 vs 比较对象、举例、候选域为什么不滤 dt），删除逐版本描述
-  - 文档整理：版本头只保留当前功能说明，逐次修改点统一见 changelog
-- **关联文件**: Dimension Cross Analysis/6 Top & OPP SKUs Analysis/OPP_SKUs_Analysis_Table.md
-- **备注**: 视觉级筛选器保持「OPP SKUs SKU Rank 大于 0 且 小于或等于 3」单通道（不挂 Qualify）；PBI 操作：整段替换 OPP SKUs Qualify / SKU Rank / Sort Key 三个度量，行字段 sku_id 换 spu_id；Top 与 OPP 的 Top3 排除集口径联动，Top 再调整时 OPP 条件 5 须同步
-
-## [2026-12-04 09:49] DAX 新建 + 测试 SQL 修改 — Label & PT Table 主视图新增 SLS Amt / EOH Amt 绝对金额指标
-
-- **模块**: Dimension Cross Analysis - Label & Product Type Inventory Structure
-- **任务**: 主视图表格新增两个绝对金额指标——SLS Amt（This Period 区间销售金额）、EOH Amt（期末快照日库存金额），处理方式同 SLS Unit / EOH Unit（时间口径一致，仅聚合字段为金额），按 currency 口径换算
-- **操作**: 修改
-- **变更内容**:
-  - 新增 4 个度量值（§4.39~§4.42）：`Label & PT Table SLS Amt` / `Label & PT Table EOH Amt` 各 Value / Display；主视图六维度行切换共享，无占比分母
-  - SLS Amt：This Period（Min_This / Max_This 区间）行维度下 `sum(net_sales_amt)`；EOH Amt：end period 最后快照日单日行维度下 `sum(msrp_inv_amt)`（单日过滤，不可区间求和）
-  - 币种（对齐交叉视图金额附属）：Value 层 ÷ `Currency_ExchangeRate` 换算为当前币种（RMB 汇率 = 1 时值不变），Display 层拼接 `Currency_Symbol` + `#,##0`；BLANK 显示 "-"
-  - 文档同步：版本头 v1.4；§1.3 主视图指标清单新增序号 9/10；§1.4 交叉视图序号顺延为 11~18；§1.6 币种口径新增主视图金额类说明；§3.1 分层图金额换算 / currency 格式化范围；§5 度量值清单新增 19/20；§6.1 值列顺序与列标题插入 SLS Amt / EOH Amt；§6.4 币种切片器说明；§8 注意事项 11
-  - 测试 SQL（test_Label_&_Product_Type_table_1_主视图.sql）：新增 `SLS_Amt` / `EOH_Amt` 输出列（复用 trade_agg.sls_amt_this / inv_agg.eoh_amt_this），列顺序对齐 §6.1；文件头关联章节（§4.1~§4.18、§4.39~§4.42）与口径说明同步（新增第 10 条：金额列为 CNY 原值，PBI = 原值 ÷ 汇率）
-- **关联文件**: Dimension Cross Analysis/1 Label & Product Type Inventory Structure/Label_&_Product_Type_table.md；同目录 test_Label_&_Product_Type_table_1_主视图.sql
-- **备注**: SLS Amt 受渠道筛选影响（sales 侧），EOH Amt 不受（inv 表无 platform / shop_name 字段）；仅主视图表格新增，交叉视图度量值（§4.19~§4.34）不变
-
-## [2026-10-31 10:30] DAX 修改 — 库存类指标期末时点口径对齐（end period 最后一天直读日期表，废除范围内最后快照日回退）
-
-- **模块**: Dimension Cross Analysis - Platform Merchandising Performance / Top & OPP SKUs Analysis / Handbags Sales Performance / Handbags Sales Analysis by Dimension
-- **任务**: 库存相关指标（时间范围看 this period 最后一天）与口径描述对齐——原实现为「end period 范围内最后一个有数据的日期」（快照缺数自动回退到范围内最近一天），与口径「end period 最后一天」不一致，按参考写法改为直接读日期表单日过滤
-- **操作**: 修改
-- **变更内容**:
-  - 期末日期取值统一改写（废除 `CALCULATE(MAX(inv 表日期), REMOVEFILTERS(整表), 范围条件)` 推导及 __EndPeriodMin / __EndPeriodMax 范围变量）：This = `SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])`（`__EndPeriodDate_This`）；LP = `SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Max])`（`__EndPeriodDate_LP`）——直接单日过滤，该日快照缺数时指标为空、不回退；日期表为断开维度，读值不随行维度 / 切片器上下文漂移
-  - Platform_Merchandising_ms.md：Act Base Value 的 __EOHAmt（EOH / ST% 分母，a02_e2e_product_performance_inv_summary_d）——§1.3 时间口径 / §1.5 EOH 行 / §4.1 代码与注释 / 注意事项 11 同步改写
-  - Top_SKUs_Analysis_Table.md：EOH Value（§4.11）/ Weeks Cover Value 分子（§4.13，s02_inventory_stock_sales_detail_d）——§1.4 时间口径 / §3.1 分层 / §3.4 桥接说明 / §4.x 依赖与口径注释 / 注意事项 9、10 同步改写
-  - OPP_SKUs_Analysis_Table.md：Qualify（§4.1）/ SKU Rank（§4.2）/ Sort Key（§4.3）三度量库存侧判定基准日同步直读 TimeFrame_Max——launch 判定基准日由「end period 快照日（非 TimeFrame_Max）」更正为「end period 最后一天（= Max_This 表 TimeFrame_Max）」；§1.2 条件 1 / §1.4 / §4.x 依赖注释 / 注意事项 6、14 同步改写
-  - Handbags_&_Outwear_ms.md：Act Base Value（__EOHUnit / __InvAmt_End）与 LY Base Value（__EOHUnit_LP）双期期末日期（EOH / EOH vs LP / ST% 库存侧，This = Max_This[TimeFrame_Max]、LP = Max_Last[TimeFrame_Max]）——§1.3 / §4.1 / §4.2 / 注意事项 8 同步改写
-  - Handbags_Sales_ms.md：EOH Unit Value（§4.10）/ LP EOH Unit Value（§4.12）/ ST% Value（§4.15）双期期末日期——§1.3 / §3.3 / §4.x 依赖与口径注释 / 注意事项 7 同步改写
-  - Platform_Merchandising_Card.md 复核：五指标（SLS Amt% / vs LP / TAR ACH% / MTD / YTD）均基于 sales + a05 两表，无库存类指标，不涉及本调整，未修改
-- **关联文件**: Dimension Cross Analysis/5 Platform Merchandising Performance/Platform_Merchandising_ms.md；Dimension Cross Analysis/6 Top & OPP SKUs Analysis/Top_SKUs_Analysis_Table.md、OPP_SKUs_Analysis_Table.md；Dimension Cross Analysis/7 Handbags Sales Performance/Handbags_&_Outwear_ms.md；Dimension Cross Analysis/8 Handbags Sales Analysis by Dimension/Handbags_Sales_ms.md
-- **备注**: ①属性列「最新日期」取值（This Period 区间内该组合 MAX(trade[dt]) 最后记录日）非库存期末时点口径，保持不变；②参考写法中的 LY 期末日期（Max_This 表 TimeFrame_Max_LY）场景本六方案未涉及（无 vs LY 库存类指标），后续如有按同模式取 Max_This[TimeFrame_Max_LY]；③既有测试 SQL 快照日字面量（'2026-07-25' / '2025-07-26' / '2025-09-27'）与各自 TimeFrame_Max 一致，数值口径不受影响，未调整；④Item_Stockout_Table.md / Label_&_Division_table.md / Label_&_Product_Type_table.md 不在本轮清单，未触碰
-
-## [2026-10-30 10:30] DAX 修改 — Item Stockout_Table v2.4 SPU 分支切换 spu 预聚合表 + Alert 规则简化 + Available Sizes 直读
-
-- **模块**: Dimension Cross Analysis - Item Stockout & Slow Mover Alert
-- **任务**: SPU 维度库存类指标改用新表 s02_inventory_stock_sales_detail_d_spu；Alert 判定规则修订（其他情况返回 BLANK、取消 SPU 最高预警级别聚合）；SKU 维度保持原状（Alert 分支性能简化）
-- **操作**: 修改
-- **变更内容**:
-  - 8 个 inv 侧度量的 SPU 分支源表切换（SKU 分支不动）：`Item Stockout EOH Unit Value`(§4.7) / `In-transit Inventory Value`(§4.9) / `Weeks Cover Value` 分子(§4.11) / `ST% Value` 库存加项(§4.17) / `Alert Value`(§4.23) / `Available Sizes Value`(§4.25) / `Replenishment Count Value`(§4.27) / `Product Tag`(§4.35)——s02_inventory_stock_sales_detail_d → s02_inventory_stock_sales_detail_d_spu（同源 data_type='spu' 预聚合，快照日每 spu 单行），TREATAS 锚点列同步改指新表
-  - `Item Stockout Alert Value` 重写：判定规则改为 oos_tag = "1" → 缺货，computed_product_tag = 'slow mover' → 滞销，其他情况 BLANK()（v2.3"其他"类别废止）；SPU 分支新表直判（取消跨 sku 行最高预警级别聚合）；SKU 分支由 CALCULATETABLE 整表物化 + 两次 COUNTROWS(FILTER) 迭代简化为 MAX 标量聚合 + COUNTROWS 行存在性判定
-  - `Item Stockout Available Sizes Value` 重写 SPU 分支：直读 spu 表预拼接 sku_size（逗号分隔整串），VALUES + CONCATENATEX + inv_qty > 0 过滤逻辑废止；SKU 分支保持原状（顿号拼接）
-  - `Item Stockout Product Tag` SPU 分支换表（CONCATENATEX 结构保留，预聚合单行下自然退化为单值）
-  - 文档元信息同步：版本头 v2.4 + 版本记录、数据底表声明、§1.2 指标清单 / 属性列底表、§1.3 inv 侧取值 / Available Sizes 分源 / 取数源、§1.7 双维度机制（切换锚点列与源表）、§1.8 渠道、§2 现状（新增 spu 表条目）、§3.1 分层、§3.4 桥接设计（含建模前提：spu 表需建同款外部维度关系）、§5 清单、§6.1 属性拼接说明、§7 验证方法、§8 注意事项 4/8/9 + 新增 18
-  - 测试 SQL 同步：test_Item_Stockout_Table.sql SPU 段 inv_agg 改查 s02_inventory_stock_sales_detail_result_d（data_type='spu'）直取单行（不再 GROUP BY 聚合），Alert 改单行 CASE 直判（其他 → NULL），Available Sizes 直读 sku_size 预拼接串，Product Tag 直取单值；SKU 段仅 Alert ELSE '其他' → NULL；文件头口径说明 4/5/6 与关联方案版本同步 v2.4
-- **关联文件**: Dimension Cross Analysis/4 Item Stockout & Slow Mover Alert/Item_Stockout_Table.md；test_Item_Stockout_Table.sql
-- **备注**: 判定唯一性为数据不变量（SKU 级两条件互斥，单行必出且仅出一个状态，两条件同时成立属数据异常，SWITCH 顺序仅为兜底）；Available Sizes 两表分隔符不一致（SPU 逗号 / SKU 顿号）为已知显示差异；spu 表 sku_size 为预拼接串，其 size_rank 映射关联必然未命中（本模块不使用该字段，无影响）
 
 ## [2026-10-19 15:31] DAX 新建 — Label & Product Type Inventory Structure 表格解决方案
 
@@ -462,6 +334,48 @@
 - **关联文件**: Dimension Cross Analysis/4 Item Stockout & Slow Mover Alert/Item_Stockout_Table.md
 - **备注**: 测试 SQL 本轮未要求，还原要点见方案 §7；口径修正项（§25 分子分母写反、§28 ST% 数量口径、§33 reph_qty 以字段为准）已内嵌
 
+## [2026-10-22 14:00] DAX 新建 — Handbags & Outwear Sales Performance 矩阵解决方案（含列维度表）
+
+- **模块**: Dimension Cross Analysis - Handbags Sales Performance
+- **任务**: 子模块十（§43-§47）Handbags/Outwear 前置筛选 + spu_model 行维度 × Store 渠道列指标矩阵解决方案（列维度表单独文件输出）
+- **操作**: 新建
+- **变更内容**:
+  - 新建 Dim_ColMetric_Handbags&Outwear_Sales_ms.md：断开列维度表 31 行，三层 ChannelGroup（仅 Store）> Label（TTL + 6 店铺）> ColName；TTL 7 列（SLS Unit / SLS Amt / SLS Amt% / Amt vs LP / ST% / EOH / EOH vs LP）+ 6 店铺 × 4 列（SLS Unit / SLS Amt / SLS Amt% / vs LP，组合一致）；Label_Value 映射 shop_name（TM / JD / RLE_CN / DY_Family / DY_W / DY_M）；ColName 拼 Metric_ID 前缀避同名排序冲突；_Sort 字段 10 起步长 10
+  - 新建 Handbags_&_Outwear_ms.md（7 个度量值，参照 Sales Performance Details by Channel 架构）：Act / LY / Base 总路由 + Cell Value / Display / Font Color / Background Color；渠道上下文 UNION+FILTER（TTL = ALLSELECTED 移除视觉内部 shop_name 筛选保留外部切片器）；vs LP 三种派生（Amt vs LP 比值 / vs LP 占比差值 / EOH vs LP 双快照比值）分子经整表 REMOVEFILTERS + ChannelGroup + Label_Value + 基础 ColType 三条件重路由
+  - SLS Amt% 分母 ALLSELECTED('Slicer_Spu_Model') 整表：spu_model 按 sort_order 按列排序，单列 ALLSELECTED 无法剥离组合筛选中的 sort_order 部分（行维度筛选残留 → 占比恒 100% 坑），必须整表写法
+  - inv 侧（EOH / EOH vs LP / ST% 库存侧）TREATAS(VALUES(trade[spu_model]), inv[spu_model]) 单字段桥接（行维度唯一，总计 = 可见行之和）+ inv[category] IN {"Handbags", "Outwear"} 显式限定（不依赖页面筛选器传导）
+  - Display 层 BLANK 一律返回 BLANK()（非 "-"）：矩阵检测该行全部度量值均为 BLANK() 时自动隐藏行（含层级），无需 IsEmpty 视觉级筛选器
+  - 口径格式：percent_0dp 不含正号（Amt vs LP / EOH vs LP 变化率）；integer_bp（vs LP 占比差值 ×10000 转 bp 在 Display 层）；currency 币种符号 + 千分位整数（Value 层汇率换算）
+- **关联文件**: Dimension Cross Analysis/7 Handbags Sales Performance/Dim_ColMetric_Handbags&Outwear_Sales_ms.md；Handbags_&_Outwear_ms.md
+- **备注**: 待确认项 #9（'Outwear' 疑似 'Outerwear'，以底表实际取值为准，确认后仅调整度量值内 IN 清单）；行维度 Slicer_Spu_Model 与 trade 一对多关系自动传导无需显式 DAX；EOH / ST% 库存侧不受渠道影响（inv 无渠道字段，且仅存在于 TTL 列）；表名含 "&" 引用需单引号
+
+## [2026-10-22 16:30] DAX 修改 — Handbags & Outwear_ms 移除 inv 桥接 + Display 扩展格式 + Outerwear 笔误修正
+
+- **模块**: Dimension Cross Analysis - Handbags Sales Performance
+- **任务**: 三项调整——① inv 侧移除 TREATAS 桥接改关系自然传导；② Cell Display 补充 5 种扩展格式；③ 口径文档 'Outwear' 笔误确认修正为 'Outerwear'
+- **操作**: 修改
+- **变更内容**:
+  - inv 侧（EOH / EOH vs LP / ST% 库存侧）：Slicer_Spu_Model 与 trade / inv 均建一对多关系（共享维度模式），行筛选经关系自动传导双表，移除全部 TREATAS（Act / LY 共 3 处聚合）；保留 inv[category] IN {"Handbags", "Outerwear"} 显式限定（不依赖 Slicer_Category 与 inv 的关系配置）
+  - 总计行语义补录：总计行无 spu_model 行分组，trade / inv 两侧均为品类全量（行值域仅 3 个 model，总计 ≠ 明细行之和），需总计 = 展示行之和时关闭矩阵总计行（注意事项 5）
+  - Cell Display 补充 5 种扩展格式（对齐参考方案 Sales_Performance_Details_ms）：currency_M_K_Int_0db / integer_M_K_Int_0db（M/K 缩写）、percent_1dp / delta_pct_1dp（1 位小数）、decimal_1dp；当前无列使用，预留便于后续快速调整
+  - 'Outwear' 笔误修正：口径文档待确认项 #9 已确认为笔误，底表实际值 'Outerwear'；度量值 IN 清单与两份文档全文同步更新
+- **关联文件**: Dimension Cross Analysis/7 Handbags Sales Performance/Handbags_&_Outwear_ms.md；Dim_ColMetric_Handbags&Outwear_Sales_ms.md
+- **备注**: 若模型中 Slicer_Spu_Model 未与 inv 表建关系，inv 侧需回退 TREATAS 桥接（方案注意事项 2 已注明回退写法与参考）
+
+## [2026-10-22 18:00] DAX 修改 + 测试 SQL 新建 — Handbags & Outwear_ms 品类硬编码移除（改双侧关系传导）+ 两段对数文件
+
+- **模块**: Dimension Cross Analysis - Handbags Sales Performance
+- **任务**: ① 移除度量值内 inv[category] IN 品类硬编码，改 Slicer_Category 与 trade / inv 双侧一对多关系自动传导；② 输出测试 SQL（MySQL 语法、字面量直嵌不支持变量）
+- **操作**: 修改 + 新建
+- **变更内容**:
+  - 品类硬编码移除：Slicer_Category 与 trade / inv 均建一对多关系（建模前提），品类筛选经双侧关系自动传导，移除 3 处聚合的 `inv[category] IN {"Handbags", "Outerwear"}`（__EOHUnit / __InvAmt_End / __EOHUnit_LP）——后续品类切换（改值 / 增删值）仅需修改视觉对象筛选器配置，无需触碰 DAX；若 Slicer_Category 未与 inv 建关系需回退显式条件（注意事项 5 注明回退位置）
+  - 同步更新：顶部关联维度行（一对多关系 × 2）、§1.1 / §2 / §3.5 / §6 血缘图 / §7 注意事项 5、11 + 新增注意事项 15（测试 SQL 引用）；维度表头注释同步
+  - 新建 test_Handbags_&_Outwear_ms.sql（225 行，两段独立执行）：段 1 TTL 7 指标（行 = spu_model，渠道 = 六值 IN）；段 2 六 Store 列 4 指标（行 = Store × spu_model，store_label 映射 TM/JD/RLE_CN/DY_Family/DY_W/DY_M）
+  - 参数字面量：This ['2026-03-29','2026-07-25'] / LP ['2025-03-30','2025-07-26'] / 双期快照日 '2026-07-25' 与 '2025-07-26'
+  - NULL 语义逐项对齐 DAX：占比分子 NULL 输出 0（DIVIDE(BLANK,x)=0）/ Amt vs LP 的 this NULL 按 0 处理（→ -1）/ ST% 单侧 NULL 按 0（加法 BLANK 当 0）/ EOH vs LP 双侧拦截 / vs LP 输出原始差值小数（×10000 转 bp 在 Display 层）；行值域 = Slicer_Spu_Model 三值全集，全 NULL 行页面自动隐藏对数忽略；FIELD() 按页面 sort_order 排序
+- **关联文件**: Dimension Cross Analysis/7 Handbags Sales Performance/Handbags_&_Outwear_ms.md；Dim_ColMetric_Handbags&Outwear_Sales_ms.md；test_Handbags_&_Outwear_ms.sql
+- **备注**: TTL = ALLSELECTED([shop_name]) 全值域，SQL 按六值 IN 对数——若底表存在六值外 shop_name 页面会含，差异需核对；对数假设无外部渠道切片器筛选
+
 ## [2026-10-23 10:30] DAX 修改 — Item Stockout_Table v2.0 维度收敛为单列主键 + 属性字段全部指标化
 
 - **模块**: Dimension Cross Analysis - Item Stockout & Slow Mover Alert
@@ -520,48 +434,6 @@
   - 同步更新方案文档 §7 验证方法（指向测试文件 + 两段结构 + 参数区）；头部版本记录 v2.3
 - **关联文件**: Dimension Cross Analysis/4 Item Stockout & Slow Mover Alert/Item_Stockout_Table.md；test_Item_Stockout_Table.sql
 - **备注**: TopN 列筛选器沿用 v2.2 定型（用户确认"直接使用自带的 TopN 列筛选器"）；对数时 PBI 表格 100 行 vs SQL 前 100 行逐列比对
-
-## [2026-10-22 14:00] DAX 新建 — Handbags & Outwear Sales Performance 矩阵解决方案（含列维度表）
-
-- **模块**: Dimension Cross Analysis - Handbags Sales Performance
-- **任务**: 子模块十（§43-§47）Handbags/Outwear 前置筛选 + spu_model 行维度 × Store 渠道列指标矩阵解决方案（列维度表单独文件输出）
-- **操作**: 新建
-- **变更内容**:
-  - 新建 Dim_ColMetric_Handbags&Outwear_Sales_ms.md：断开列维度表 31 行，三层 ChannelGroup（仅 Store）> Label（TTL + 6 店铺）> ColName；TTL 7 列（SLS Unit / SLS Amt / SLS Amt% / Amt vs LP / ST% / EOH / EOH vs LP）+ 6 店铺 × 4 列（SLS Unit / SLS Amt / SLS Amt% / vs LP，组合一致）；Label_Value 映射 shop_name（TM / JD / RLE_CN / DY_Family / DY_W / DY_M）；ColName 拼 Metric_ID 前缀避同名排序冲突；_Sort 字段 10 起步长 10
-  - 新建 Handbags_&_Outwear_ms.md（7 个度量值，参照 Sales Performance Details by Channel 架构）：Act / LY / Base 总路由 + Cell Value / Display / Font Color / Background Color；渠道上下文 UNION+FILTER（TTL = ALLSELECTED 移除视觉内部 shop_name 筛选保留外部切片器）；vs LP 三种派生（Amt vs LP 比值 / vs LP 占比差值 / EOH vs LP 双快照比值）分子经整表 REMOVEFILTERS + ChannelGroup + Label_Value + 基础 ColType 三条件重路由
-  - SLS Amt% 分母 ALLSELECTED('Slicer_Spu_Model') 整表：spu_model 按 sort_order 按列排序，单列 ALLSELECTED 无法剥离组合筛选中的 sort_order 部分（行维度筛选残留 → 占比恒 100% 坑），必须整表写法
-  - inv 侧（EOH / EOH vs LP / ST% 库存侧）TREATAS(VALUES(trade[spu_model]), inv[spu_model]) 单字段桥接（行维度唯一，总计 = 可见行之和）+ inv[category] IN {"Handbags", "Outwear"} 显式限定（不依赖页面筛选器传导）
-  - Display 层 BLANK 一律返回 BLANK()（非 "-"）：矩阵检测该行全部度量值均为 BLANK() 时自动隐藏行（含层级），无需 IsEmpty 视觉级筛选器
-  - 口径格式：percent_0dp 不含正号（Amt vs LP / EOH vs LP 变化率）；integer_bp（vs LP 占比差值 ×10000 转 bp 在 Display 层）；currency 币种符号 + 千分位整数（Value 层汇率换算）
-- **关联文件**: Dimension Cross Analysis/7 Handbags Sales Performance/Dim_ColMetric_Handbags&Outwear_Sales_ms.md；Handbags_&_Outwear_ms.md
-- **备注**: 待确认项 #9（'Outwear' 疑似 'Outerwear'，以底表实际取值为准，确认后仅调整度量值内 IN 清单）；行维度 Slicer_Spu_Model 与 trade 一对多关系自动传导无需显式 DAX；EOH / ST% 库存侧不受渠道影响（inv 无渠道字段，且仅存在于 TTL 列）；表名含 "&" 引用需单引号
-
-## [2026-10-22 16:30] DAX 修改 — Handbags & Outwear_ms 移除 inv 桥接 + Display 扩展格式 + Outerwear 笔误修正
-
-- **模块**: Dimension Cross Analysis - Handbags Sales Performance
-- **任务**: 三项调整——① inv 侧移除 TREATAS 桥接改关系自然传导；② Cell Display 补充 5 种扩展格式；③ 口径文档 'Outwear' 笔误确认修正为 'Outerwear'
-- **操作**: 修改
-- **变更内容**:
-  - inv 侧（EOH / EOH vs LP / ST% 库存侧）：Slicer_Spu_Model 与 trade / inv 均建一对多关系（共享维度模式），行筛选经关系自动传导双表，移除全部 TREATAS（Act / LY 共 3 处聚合）；保留 inv[category] IN {"Handbags", "Outerwear"} 显式限定（不依赖 Slicer_Category 与 inv 的关系配置）
-  - 总计行语义补录：总计行无 spu_model 行分组，trade / inv 两侧均为品类全量（行值域仅 3 个 model，总计 ≠ 明细行之和），需总计 = 展示行之和时关闭矩阵总计行（注意事项 5）
-  - Cell Display 补充 5 种扩展格式（对齐参考方案 Sales_Performance_Details_ms）：currency_M_K_Int_0db / integer_M_K_Int_0db（M/K 缩写）、percent_1dp / delta_pct_1dp（1 位小数）、decimal_1dp；当前无列使用，预留便于后续快速调整
-  - 'Outwear' 笔误修正：口径文档待确认项 #9 已确认为笔误，底表实际值 'Outerwear'；度量值 IN 清单与两份文档全文同步更新
-- **关联文件**: Dimension Cross Analysis/7 Handbags Sales Performance/Handbags_&_Outwear_ms.md；Dim_ColMetric_Handbags&Outwear_Sales_ms.md
-- **备注**: 若模型中 Slicer_Spu_Model 未与 inv 表建关系，inv 侧需回退 TREATAS 桥接（方案注意事项 2 已注明回退写法与参考）
-
-## [2026-10-22 18:00] DAX 修改 + 测试 SQL 新建 — Handbags & Outwear_ms 品类硬编码移除（改双侧关系传导）+ 两段对数文件
-
-- **模块**: Dimension Cross Analysis - Handbags Sales Performance
-- **任务**: ① 移除度量值内 inv[category] IN 品类硬编码，改 Slicer_Category 与 trade / inv 双侧一对多关系自动传导；② 输出测试 SQL（MySQL 语法、字面量直嵌不支持变量）
-- **操作**: 修改 + 新建
-- **变更内容**:
-  - 品类硬编码移除：Slicer_Category 与 trade / inv 均建一对多关系（建模前提），品类筛选经双侧关系自动传导，移除 3 处聚合的 `inv[category] IN {"Handbags", "Outerwear"}`（__EOHUnit / __InvAmt_End / __EOHUnit_LP）——后续品类切换（改值 / 增删值）仅需修改视觉对象筛选器配置，无需触碰 DAX；若 Slicer_Category 未与 inv 建关系需回退显式条件（注意事项 5 注明回退位置）
-  - 同步更新：顶部关联维度行（一对多关系 × 2）、§1.1 / §2 / §3.5 / §6 血缘图 / §7 注意事项 5、11 + 新增注意事项 15（测试 SQL 引用）；维度表头注释同步
-  - 新建 test_Handbags_&_Outwear_ms.sql（225 行，两段独立执行）：段 1 TTL 7 指标（行 = spu_model，渠道 = 六值 IN）；段 2 六 Store 列 4 指标（行 = Store × spu_model，store_label 映射 TM/JD/RLE_CN/DY_Family/DY_W/DY_M）
-  - 参数字面量：This ['2026-03-29','2026-07-25'] / LP ['2025-03-30','2025-07-26'] / 双期快照日 '2026-07-25' 与 '2025-07-26'
-  - NULL 语义逐项对齐 DAX：占比分子 NULL 输出 0（DIVIDE(BLANK,x)=0）/ Amt vs LP 的 this NULL 按 0 处理（→ -1）/ ST% 单侧 NULL 按 0（加法 BLANK 当 0）/ EOH vs LP 双侧拦截 / vs LP 输出原始差值小数（×10000 转 bp 在 Display 层）；行值域 = Slicer_Spu_Model 三值全集，全 NULL 行页面自动隐藏对数忽略；FIELD() 按页面 sort_order 排序
-- **关联文件**: Dimension Cross Analysis/7 Handbags Sales Performance/Handbags_&_Outwear_ms.md；Dim_ColMetric_Handbags&Outwear_Sales_ms.md；test_Handbags_&_Outwear_ms.sql
-- **备注**: TTL = ALLSELECTED([shop_name]) 全值域，SQL 按六值 IN 对数——若底表存在六值外 shop_name 页面会含，差异需核对；对数假设无外部渠道切片器筛选
 
 ## [2026-10-26 10:30] DAX 新建 — Top_SKUs_Analysis_Table Top 部分表格解决方案（每 category Top3 SKU）
 
@@ -631,312 +503,6 @@
 - **关联文件**: Dimension Cross Analysis/5 Top & OPP SKUs Analysis/OPP_SKUs_Analysis_Table.md
 - **备注**: 测试 SQL 本轮未要求，还原要点见方案 §7（inv_agg/grp_avg/trade_agg 三 CTE + 四条件 + 资格集合内 DENSE_RANK）；纯库存无销售 SKU 天然排除（WC 分母 0 → BLANK 不成立，如需纳入需业务确认兑底规则）；Qualify 与 Rank 判定同构双写需同步维护（注 3）
 
-## [SKU Sales Tracking] 模块
-
-## [2026-12-09 12:00] DAX 修改 + 测试 SQL 修改 — LP 基线改为 product_type 上年同季映射（Top Size v1.7 / Top Color v1.1；Emerging Style / Series Sales 不适用）
-
-- **模块**: SKU Sales Tracking - 1 Top Size Sales Performance / 2 Top Color Sales Performance
-- **任务**: 两个模块的 vs LP 基线统一改为 product_type 上年同季口径（切片器选中值 → product_type_prev 过滤），与 Merchandise Performance Overview / Dimension Cross Analysis 已落地映射保持一致；度量名称全部不变
-- **操作**: 修改
-- **变更内容**:
-  - Top Size Sales Performance（v1.6 → v1.7）：`Top Size Sales LP SLS Amt% Value`（§4.4）的 LP 销售分子 / 分母、`Top Size Inventory LP EOH Amt% Value`（§4.7）的 LP 快照分子 / 分母共 4 处 CALCULATE，均加 `REMOVEFILTERS('Slicer_Product_Type')` + `product_type_prev IN` 选中值过滤器；LP 分母的可见 size 集合限定（`__VisibleSizes`，This Period 判定）保持不变
-  - Top Color Sales Performance（v1.0 → v1.1）：`Top Color Sales LP SLS Amt Value`（§4.11）分子、`Top Color Sales LP SLS Amt% Value`（§4.12）分子 / 分母共 3 处 CALCULATE 映射；LP 占比分母仍为全量 color（prev 选中值下的全量）
-  - 两个模块行维度均不含 product_type（Top Size：ax_class / sku_size_category / sku_size；Top Color：color_name），事实表 product_type 只受切片器经 1:N 传导的单一筛选，因此只需移除切片器一层；只移除 product_type 相关筛选，不对事实表整表 REMOVEFILTERS；This 侧指标、Top4 / Top10 排名、可见 size 判定与币种换算均不变
-  - 测试 SQL 同步：`test_Top_Size_Sales_Performance_table.sql` 8 段 This 侧 `product_type IN`、Last 侧 `product_type_prev IN`（row_amt 按日期分支分别带条件，窗口 last_denom 自动继承）；`test_Top_Color_Sales_Performance_table.sql` row_agg_this / Inventory row_agg 加 `product_type IN`、row_agg_lp 加 `product_type_prev IN`；两组条件不合并
-  - 文档同步：两份方案版本头、关联维度、筛选影响范围、指标清单 / 时间口径表、§3 分层与占比说明、新增 §3.6「LP 基线的 product_type 上年同季映射」、§4 对应 DAX、注意事项 19
-  - 不适用项：Emerging Style Identification、Series Sales Performance 仅有 This Period / End Period / YTD / LTD 口径，无 vs LP / vs LY 指标，无需调整
-- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md 及 test_Top_Size_Sales_Performance_table.sql；SKU Sales Tracking/2 Top Color Sales Performance/Top_Color_Sales_Performance_table.md 及 test_Top_Color_Sales_Performance_table.sql；待业务确认事项_product_type上年同季口径.md
-- **备注**: 度量名称不变；切片器未选（全选）时 LP 只含 prev 落在切片器值域的行，属既有待确认事项 §3 范围。Top Size 测试 SQL 沿用原有的可见 size 窗口口径，本次仅补 product_type 条件
-
----
-
-## [2026-12-04 11:40] DAX 改名 — Top Size IsVisible 辅助度量更名为 Row IsVisible（v1.6）
-
-- **模块**: SKU Sales Tracking - Top Size Sales Performance
-- **任务**: 判定已于 v1.5 升级为三列联合判定，原度量名仍暗示单列（SLS Amt% / EOH Amt%），按用户确认改名对齐语义
-- **操作**: 修改（度量改名 + 文档引用同步）
-- **变更内容**:
-  - `Top Size Sales SLS Amt% IsVisible` → `Top Size Sales Row IsVisible`
-  - `Top Size Inventory EOH Amt% IsVisible` → `Top Size Inventory Row IsVisible`
-  - 判定逻辑、阈值、Display Folder（Rank）、BLANK / ABS 语义全部不变
-  - 文档同步：版本头 v1.6、§1.3 辅助度量说明、§3.2 筛选器表与 Inventory 对照行、§4.21 / §4.22 标题与代码首行（含改名说明注释）、§5 清单 19/20、§7.1 / §7.2 视觉级筛选器行、注意事项 18
-- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
-- **备注**: **PBI 侧动作**——8 张表格（Sales×4 / Inventory×4）的 `IsVisible = 1` 视觉筛选器按旧度量名绑定，改名后需删除旧筛选项并按新度量名重新挂载；两个辅助度量无其他引用（无度量依赖），测试 SQL 与其他指标均不受影响
-
-## [2026-12-04 11:05] DAX 修改 — Top Size Sales Performance IsVisible 升级为三列联合判定（v1.5）
-
-- **模块**: SKU Sales Tracking - Top Size Sales Performance
-- **任务**: 修正 v1.4 IsVisible 判定不足——当期 SLS Amt% 显示 0.0%、但 LP SLS Amt% 显示 0.1%（或 vs LP 显示非 0bp）的行被误隐藏；LP 占比与 vs LP 需一并纳入判定
-- **操作**: 修改
-- **变更内容**:
-  - `Top Size Sales SLS Amt% IsVisible`（§4.21）：判定由 `ISBLANK(当期) || ABS(当期) < 0.0005` 改为**三列联合判定**——`COALESCE(ABS(当期),0) < 0.0005 && COALESCE(ABS(LP),0) < 0.0005 && COALESCE(ABS(vs LP),0) < 0.00005` 时返回 0（隐藏），任一列按显示精度非 0 返回 1（保留）
-  - `Top Size Inventory EOH Amt% IsVisible`（§4.22）：同构改造，引用 EOH Amt% / LP EOH Amt% / vs LP
-  - 阈值：占比列 1 位小数（#,##0.0%）→ 0.0005（0.05%）；vs LP 列整数 bp（#,##0bp）→ 0.00005（0.5bp，×10000 后四舍五入显示 0bp）；占比列若改 0 位小数则占比阈值改 0.005（vs LP 阈值不变）
-  - 语义：BLANK 按 0 参与判定（显示 "-"）；当期 0.0% 但 LP 0.1% 的行保留；当期与 LP 均 0.0% 但 vs LP 非 0bp（如 10bp）的行保留；三列均显示 0（0.0% / 0.0% / 0bp）才隐藏
-  - 文档同步：版本头 v1.5、§1.3 辅助度量说明、§3.1 分层图 IsVisible 层、§3.2 筛选器表、§4.21~§4.22 代码与注释、§5 清单 19/20、§7.1/§7.2 视觉级筛选器行、注意事项 6 补注 + 注意事项 18 重写
-- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
-- **备注**: 不改任何占比口径与分母；测试 SQL 未修改（仍输出全量行，对数时按三列显示精度忽略三列均为 0 的行）；度量名称未变，PBI 中现有 `IsVisible = 1` 视觉筛选器无需重新连线，仅需刷新度量公式
-
-## [2026-12-04 10:16] DAX 新建（视觉筛选辅助） — Top Size Sales Performance 隐藏四舍五入显示 0.0% 的行（v1.4）
-
-- **模块**: SKU Sales Tracking - Top Size Sales Performance
-- **任务**: 8 张表格（Sales ×4 / Inventory ×4）末尾各追加一条视觉级筛选器，隐藏占比四舍五入后显示 0.0% 的微小行；不改任何占比口径与测试 SQL
-- **操作**: 修改（新增度量 + 视觉筛选器配置文档）
-- **变更内容**:
-  - 新增 2 个辅助度量（§4.21 / §4.22）：`Top Size Sales SLS Amt% IsVisible` / `Top Size Inventory EOH Amt% IsVisible`，判定式 `IF(ISBLANK(Value) || ABS(Value) < 0.0005, 0, 1)`；1 = 显示、0 = 隐藏（Display Folder 归 Rank）
-  - 阈值 `0.0005 = 0.05%`，对应占比列 1 位小数显示（0.0%）；采用 ABS 判定——仅绝对值极小才隐藏，退货等较大负占比仍正常显示；BLANK 行返回 0（与既有「Value 不为空」语义一致）
-  - 视觉筛选器：Sales 表格 1~4 挂 `Sales SLS Amt% IsVisible = 1`，Inventory 表格 1~4 挂 `Inventory EOH Amt% IsVisible = 1`（各表末尾追加，保留原有 Rank = N 与 Value 不为空筛选器）
-  - 口径影响：分母不变、被隐藏行金额仍留在分母，故组内显示行占比合计略低于 100%（1 位小数下通常仍呈现 100.0% / 99.9%）；测试 SQL 继续输出全部行，对数时忽略 `ABS(占比) < 0.0005` 的行即可
-  - 文档同步：版本头 v1.4、§1.3 辅助度量说明、§3.1 分层图 IsVisible 层、§3.2 筛选器表新增一行、§4.21~§4.22 代码、§5 清单 19/20、§6 血缘图筛选说明、§7.1/§7.2 视觉级筛选器行、注意事项 6 补注 + 新增 18
-  - 占比列格式同步（业务确认实际 UI 为 1 位小数）：`#,##0%` → `#,##0.0%`——§1.3 指标清单（类型标记 percent_0dp → percent_1dp）、§3.1 分层图、§4.9/§4.10/§4.12/§4.13 Display 代码与注释、§5 清单元格式、§7.1/§7.2 列格式；注意事项 18 与 §4.21/§4.22 注释中的「0 位小数（#,##0%）」改为条件说明（若改 0 位则阈值 0.005）
-- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
-- **备注**: 测试 SQL 未修改（保留全量行）；该筛选器与「Value 不为空」功能重叠，可保留亦可由 IsVisible 单独替代；口径文档 SKU Sales Tracking.md 仍以 percent_0dp / #,##0% 定义（本轮未改），如需全量同步另行确认
-
-## [2026-10-29 11:30] DAX 修改 — Top_Size_Sales Performance_table v1.1 Sort Key 简化（取消 L1 优先级 / L4 决胜，组内改 size_rank 业务尺码序）
-
-- **模块**: SKU Sales Tracking - Top Size Sales Performance
-- **任务**: 两个排序键度量值调整（业务指令）：① 取消 L1 字母尺码 > 数字尺码 > 其余分组优先级（分组金额降序已决定分组顺序，优先级层冗余）；② 组内顺序改按新增 size_rank 字段升序（不再按指标值）；③ 取消 L4 尺码名决胜（sku_size 与 size_rank 一一对应、不同 sku_size 的 rank 一定不同，无并列）；其余指标不动
-- **操作**: 修改
-- **变更内容**:
-  - `Top Size Sales Sort Key` / `Top Size Inventory Sort Key`：四级编码（优先级×1e9 + 分组排名×1e6 + 组内占比排名×1e3 + 尺码名决胜）简化为两级（分组排名×1e6 + size_rank 值）——删除 __GroupPriority（SWITCH 字母/数字尺码优先级）、__PctRank（组内占比 RANKX 候选迭代整块，含 1E15 空值垫底双侧哨兵）、__TieRank（尺码名字典序决胜）三个变量；新增 __SizeRankValue = COALESCE(SELECTEDVALUE(表[size_rank]), 999999)（空 rank 垫底组内最后）
-  - L1 分组金额 / 分组候选 / 分组排名（REMOVEFILTERS 三列组合 + TREATAS 重建 (category, 分组) 二元组 + 物化 @GroupValue，注意事项 16 净化机制）保持不变，仅层级标签 L2→L1；依赖收窄为 [SLS Amt Value] / [EOH Amt Value]（不再依赖 Amt% Value）
-  - size_rank 来源：两张事实表取数 SQL 新增列（LEFT JOIN dim_t00_size_category_mapping，按 (sku_size, sku_size_category) MIN(rank)，未命中映射为 NULL）；性能副产：组内候选 RANKX 迭代整块移除，排序键计算量下降
-  - 测试 SQL 同步：8 段 ORDER BY 由「L1 优先级 CASE + L2 this_denom DESC + L3 占比 ASC」改为「p.this_denom DESC + COALESCE(sr.size_rank, 999999) ASC」，各段外查询 LEFT JOIN 映射表子查询（MIN(rank)，与 PBI 取数 SQL 同逻辑）；头注释第 8 条同步
-  - 方案文档同步：版本 v1.1、§2 现状（size_rank 字段说明）、§3.5 两级编码表 + v1.1 简化背景 + 示例表重写、§4.17 / §4.18 代码与头注释、§5 清单 17/18、§6 血缘图字段清单、§7.1 / §7.2 排序说明、注意事项 7 / 14 / 15 / 16 / 17
-- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md；test_Top_Size_Sales_Performance_table.sql；维度复用/数据源/s02_trade_sku_data_d.sql、s02_inventory_stock_sales_detail_d.sql
-- **备注**: 其余指标（Rank / Value / Display / IsEmpty）未动（用户确认目前无问题）；数值口径不受排序键变更影响；多个空 size_rank 行之间顺序不确定（映射未覆盖数据，建议补 dim_t00_size_category_mapping 映射）；v1.0 的「升序 RANKX BLANK 候选须 FILTER 排除」与组内并列决胜注意事项已随候选迭代移除改写
-
-## [2026-10-29 10:30] DAX 修复 — Emerging_Style_ms v2.1 sku_size 维度表补列后单列 ALLSELECTED 失效（占比恒 100% / 行可见性候选集钉死）
-
-- **模块**: SKU Sales Tracking - Emerging Style Identification
-- **任务**: 两张 sku_size 维度表补入 4 个排序列（sku_size_category / size_rank / category_sort / global_sort_key，sku_size 按 global_sort_key 按列排序）后，占比分母与行可见性候选集的单列 ALLSELECTED 写法失效修复
-- **操作**: 修改
-- **变更内容**:
-  - 根因：sku_size 按 global_sort_key 按列排序后，矩阵列头分组在视觉对象查询中以 (sku_size, global_sort_key) 组合筛选落地（auto-existence 同表共存，绑定发生在查询生成阶段）；`ALLSELECTED(Dim_*_sku_size[sku_size])` 单列写法只移除 sku_size 列筛选、global_sort_key 筛选残留——排序键与业务值 1:1，残留筛选独自存活等价于仍钉在当前列 → 分母与分子聚合范围重合（占比恒 100%，1:1 指纹）；Is_Matrix_Row 候选集同理被钉死在当前列（仅剩 1 个候选，行可见性判定失效）
-  - `Emerging Style Sales SLS Amt% Value` / `Emerging Style Inventory EOH Amt% Value`：分母 TREATAS 值集由 `ALLSELECTED(Dim_*_sku_size[sku_size])` 改为 `CALCULATETABLE(VALUES(Dim_*_sku_size[sku_size]), ALLSELECTED(Dim_*_sku_size))` 整表写法（同 Handbags ALLSELECTED 整表 / Platform Merchandising Card 两列同写先例）
-  - `Emerging Style Sales Is_Matrix_Row` / `Emerging Style Inventory Is_Matrix_Row`：__AllVisibleSizes 候选集同改整表写法；Is_Matrix_Col 遍历的 color 维度表仍单列、无排序绑定，不受影响（保留单列写法）
-  - 方案文档同步：版本 v2.1、§1.2 维度表五列结构与排序落地说明、§2、§3.1 / §3.2 整表写法机制（auto-existence）、§4.1 / §4.3 / §4.6 / §4.8 代码与注释、§6 血缘图、注意事项 4 / 12（排序列已落地）+ 新增注意事项 14（按列排序 × 单列 ALLSELECTED 失效机制）
-- **关联文件**: SKU Sales Tracking/3 Emerging Style Identification/3 Emerging_Style_ms.md；维度复用/维度表/Emerging Style Identification/Dim_Sales_sku_size.sql、Dim_Inventory_sku_size.sql
-- **备注**: 数值口径不变（分母仍 = 该 color 下维度表 size 值范围金额，整行相加 100%），纯筛选上下文机制修复，测试 SQL 无需调整；global_sort_key 与 sku_size 需保持表内 1:1（按列排序配置前提，维度表按 (sku_size_category, sku_size) DISTINCT——同一 size 若跨 category 出现两行需在取数侧收敛，否则按列排序报错）
-
-## [2026-10-16 18:00] 测试 SQL 调整 — Series Sales 变量改字面量直嵌 + 拆分明细 / 汇总两段
-
-- **模块**: SKU Sales Tracking - Series Sales Performance
-- **任务**: 测试环境不支持用户变量模式（SET @var），改为字面量直嵌；拆分为两段独立 SQL 分别验证明细行与 series 汇总行
-- **操作**: 修改
-- **变更内容**:
-  - 删除全部 SET @变量与参数取值辅助查询，参数字面量直嵌：Division 四值全选（division IN ('CW','HM','MN','WM')，等价切片器全选）、This Period ['2026-03-29', '2026-07-25']、End Period 快照日 '2026-07-25'、YTD 财年第一天 '2026-03-29'（FY27 财年首日 = TimeFrame_Min，本参数下 YTD 与 This Period 重合）
-  - 拆为 SQL 1/2 明细行（(special_series, spu_id, spu_img_url) 三元组粒度，库存按 spu_id 匹配）+ SQL 2/2 series 汇总行（仅 special_series 维度、非空，库存按 series 值匹配，Spu_Rank 固定 999,999）两段独立执行
-  - SQL 1/2 排名窗口去除 row_level 隔离分区（纯明细段不再需要）；分母 CTE 简化（sales_total 从 trade_agg 直接 SUM 金额 / 数量，inv_total 去嵌套子查询改为全量条件聚合）
-- **关联文件**: SKU Sales Tracking/4 Series Sales Performance/test_Series_Sales_Table.sql
-- **备注**: 后续修改参数时对两段全文替换对应日期 / 维度值；去窗口条件即全量 LTD / YTD 口径
-
-## [2026-10-16 17:30] 方案修复 — Series Sales 行区域新增 spu_img_url 后占比恒 100% / Sort Key 恒 1 修复
-
-- **模块**: SKU Sales Tracking - Series Sales Performance
-- **任务**: spu_img_url 拖入表格行区域（第三层图片列，行粒度变为 (special_series, spu_id, spu_img_url) 三元组）后，占比类指标恒 100%、Sort Key 恒 1000001——修复占比分母与 Sort Key 排名候选的子级行筛选残留；新增 IsEmpty 行非空判定度量
-- **操作**: 修改
-- **变更内容**:
-  - 根因：url 列进入行轴后成为行筛选上下文的一部分——SLS Amt% / SLS Unit% 分母 REMOVEFILTERS 仅移除两列，url 筛选残留使分母被收窄为分子自身（占比恒 100%）；Sort Key L1 relation ALL(special_series) / L2 relation ALL(spu_id) 均仅移除自身列筛选，spu_id / url 子级行筛选残留在候选金额评估中使候选集收窄为当前行自身（名次恒 1）
-  - `Series Sales SLS Amt% Value` / `Series Sales SLS Unit% Value`：分母 REMOVEFILTERS 扩为三列（special_series / spu_id / spu_img_url）
-  - `Series Sales Sort Key`：L1 候选金额 CALCULATE 内 REMOVEFILTERS(spu_id, spu_img_url) 上卷到 series 粒度、L2 候选金额 CALCULATE 内 REMOVEFILTERS(spu_img_url) 上卷到 spu 粒度（relation FILTER 与 ORDERBY 两处同步）；__CurrentAmt 保持三元组行粒度（垫底判定）
-  - 库存类指标无需修改：url 明细行与 spu 层小计行均满足 ISINSCOPE(spu_id)，TREATAS 按 spu_id 传递天然兼容三层结构（一对多异常时 url 行显示相同 spu 级库存，为可接受降级；inv 表 url 与 trade 表 url 不保证同步，双列传递存在库存漏计风险）
-  - 新增 `Series Sales IsEmpty`（行非空判定，§4.32）：判断组合按分子依赖简化——SLS Amt 为空则 SLS Amt% 必为空，占比类不单独判断；原子集 = SLS Amt / SLS Unit / EOH Amt / EOH Unit / YTD SLS Unit / LTD SLS Unit，全空返回 0（视觉级筛选器 IsEmpty = 1 仅显示有数据行）
-  - 方案文档同步：§1.1 / §1.2（行粒度三元组 + 一对多异常说明）/ §1.6 / §3.2 / §3.3 / §3.4（排名粒度上卷）/ §4.1 / §4.3 / §4.5 / §4.32 新增 / §5（32 个度量值）/ §6 / §7（行字段三层 + IsEmpty 筛选器 + spu 层小计建议关闭）/ §8 注意事项 5、6 重写 + 新增 15（spu_img_url 行维度）、16（IsEmpty）
-  - 测试 SQL 同步：trade_agg GROUP BY 三元组、新增 trade_spu CTE（L2 排名依据跨 url 上卷）、Spu_Rank / Sort_Key 排序列改用 spu_rank_amt、垫底判定用三元组粒度 spu_amt、头部口径还原说明更新
-- **关联文件**: SKU Sales Tracking/4 Series Sales Performance/Series_Sales_Table.md、SKU Sales Tracking/4 Series Sales Performance/test_Series_Sales_Table.sql
-- **备注**: 一对多异常时同一 spu 的多个 url 行共享 (SeriesRank, SpuRank)，键值相同行序由表格呈现确定；销售类指标按 (spu, url) 记录归属拆分（历史换图记录按各自 url 归属）
-
-## [2026-10-16 16:30] 方案新建 — Series Sales Performance 表格解决方案
-
-- **模块**: SKU Sales Tracking - Series Sales Performance
-- **任务**: 依据口径文档子模块七（§13~§27），产出 Series > AXC 层级行 + Image 图片列单表格完整解决方案（15 列指标 + Sort Key，开启行小计），解决两事实表无模型关系下行维度值向库存侧传递与 series 汇总行数据正常问题
-- **操作**: 新建
-- **变更内容**:
-  - 新建 `SKU Sales Tracking/4 Series Sales Performance/Series_Sales_Table.md`（31 个度量值 = 1 个 Sort Key + 15 个指标 Value + 15 个指标 Display）
-  - 行维度值跨表传递：库存类指标（EOH / ST% 库存加项）在度量内部以 ISINSCOPE 分层 TREATAS 桥接——明细行传 spu_id（单 spu 精确匹配）、series 汇总行传 special_series（该 series 全部库存，不受渠道筛选影响）、总计行不传维度仅 series 非空；IF 标量分支实现（IF 返回表会降级为标量），行小计数据正常
-  - special_series 非空前提核查（§1.6）：销售占比分母 REMOVEFILTERS(两列) 后显式重加 series 非空条件（视觉级「不为空」筛选被 REMOVEFILTERS 移除后必须还原，否则空白 series 金额混入分母）；库存分母显式 inv 侧 series 非空
-  - Sort Key：L1 series 粒度当期净销售金额降序 + L2 series 内 spu 金额降序（两级维度值升序决胜，RANK(DENSE, ALL(列), ORDERBY(金额 DESC, 维度 ASC)) 窗口函数；L2 relation ALL(spu_id) 保留 series 筛选 → series 内排名无需上下文重建）；汇总行编码 999,999 组内最后；当期无金额行键值垫底
-  - YTD 区间起点读 Slicer_Time_Frame_Max_This[Fiscal_Year_First_Day]（新增字段）；LTD 销售侧仅上限 dt ≤ TimeFrame_Max、库存侧 end period 快照日；ST% 库存字段 inv_qty（≠ EOH Unit 的 stock_inv_qty）；模型加载窗口对 YTD/LTD 的截断限制已注明（§8.7）
-  - 新建配套测试 SQL `test_Series_Sales_Table.sql`（明细 + series 汇总行两段 UNION ALL + DENSE_RANK 双列 ORDER BY 还原两级排名与 Sort Key；ST% 分母 NULL 侧按 0 处理对齐 DAX BLANK 算术行为；默认附加模型加载窗口与 PBI 值对齐，去窗口即全量 LTD/YTD 口径）
-- **关联文件**: SKU Sales Tracking/4 Series Sales Performance/Series_Sales_Table.md、SKU Sales Tracking/4 Series Sales Performance/test_Series_Sales_Table.sql
-- **备注**: 表格视觉级筛选器仅 special_series 不为空；Image 列拖值区域（数据类别图像 URL，汇总行为空）；金额 Display 统一 BLANK 显示 "-"（无 TopN 金额筛选器，空值行正常显示）
-
-## [2026-10-15 18:30] 方案重构 — Emerging Style 行列维度表化 + 热力 SVG（v2.0）
-
-- **模块**: SKU Sales Tracking - Emerging Style Identification
-- **任务**: 矩阵行列改为从四张维度表获取（用户已建：Dim_Sales_color_name / Dim_Sales_sku_size / Dim_Inventory_color_name / Dim_Inventory_sku_size，distinct + 非空白过滤），占比分母限定维度表字段值（整行相加 100%），新增行/列可见性与 SVG 热力度量
-- **操作**: 重构
-- **变更内容**:
-  - `3 Emerging_Style_ms.md` 升级 v2.0（度量值 4 → 10 个）：每视图新增 Is_Matrix_Row / Is_Matrix_Col（MAXX 遍历 ALLSELECTED(对侧维度表) 逐候选复刻单元格 Value，CALCULATE 上下文转换使 Value 内 SELECTEDVALUE 读到候选值）+ SVG（背景/字体四点三段插值，双 ISINSCOPE 明细判定，空值三段 RETURN：总计 BLANK / 空值且行列均有效才返回灰色占位 SVG、否则 BLANK / 有值直接 SVG）
-  - Value 重构：行列值经 SELECTEDVALUE 从维度表读取 + 显式等值桥接事实表；分母 `事实表[color_name] = 当前行值 + TREATAS(ALLSELECTED(Dim_xxx_sku_size), 事实表[sku_size])` 限定维度表 size 值范围——空白 sku_size 金额不进分母，同一 color 行全部 size 列占比相加 = 100%（用户明确口径）
-  - 矩阵配置：值字段绑 Value + 条件格式图像 URL 绑 SVG；关闭小计/总计与「显示无数据的项」；可见性度量不配视觉级筛选器（视觉筛选器按行字段定粒度、列向无法对称过滤，行列双向抑制统一在 SVG 内调用）
-  - 测试 SQL 同步：WHERE 增 color_name / sku_size 非空白过滤（对应维度表限定），新增整行加总 = 100% 验证说明
-- **关联文件**: SKU Sales Tracking/3 Emerging Style Identification/3 Emerging_Style_ms.md、test_3 Emerging_Style_ms.sql
-- **备注**: 维度表与事实表建不建一对多关系均可（显式等值桥接两种建模行为一致）；SVG 插值色标与 Co-Purchase 热力矩阵同款（0%→#d8dee5→30%→#95afcf→50%→#0c2340→100%→#000000，字体白色提前到 35%）；Value 按明细单元格设计，汇总位置 SELECTEDVALUE=BLANK 不可用（小计/总计已关闭 + SVG 层 ISINSCOPE 排除）
-
-## [2026-10-15 17:30] 方案新建 — Emerging Style Identification 双矩阵解决方案
-
-- **模块**: SKU Sales Tracking - Emerging Style Identification
-- **任务**: 依据口径文档子模块五【Sales】（§11）+ 子模块六【Inventory】（§12），产出 color × size 交叉矩阵（行 color_name、列 sku_size）双矩阵（Sales / Inventory 并排）解决方案，每矩阵单一占比指标
-- **操作**: 新建
-- **变更内容**:
-  - 新建 `SKU Sales Tracking/3 Emerging Style Identification/3 Emerging_Style_ms.md`（4 个度量值 = 2 个指标 Value + 2 个指标 Display）
-  - SLS Amt%：分子 = 该 color + sku_size This Period sum(net_sales_amt)（矩阵单元格上下文）；分母 REMOVEFILTERS(sku_size) 保留行 color 筛选 → 该 color 层级全 size 汇总（口径「该 color + size 占该 color」）
-  - EOH Amt%：期末快照日单日时点（REMOVEFILTERS(整表) 取 end period 最后一个有数据快照日 + 回退），分母同构收敛到该 color 层级
-  - 矩阵行列均为原始字段（color_name / sku_size），非自定义行列路由，无需断开维度表；行显示范围口径未定义 TopN，默认全部行 + 「Value 不为空」视觉级筛选
-  - 汇总单元格行为（§3.4）：行小计/总计恒 100%（分子 = 分母）、列总计 = 该 size 占 total（分母层级不同），建议关闭全部小计/总计
-  - 值绑定：默认绑 Value（列格式 #,##0%，支持热力图背景色/数据条条件格式）；Display 文本备用（不支持条件格式）
-  - 新建配套测试 SQL `test_3 Emerging_Style_ms.sql`（Sales / Inventory 两段：GROUP BY (color_name, sku_size) + SUM(SUM()) OVER (PARTITION BY color_name) 窗口还原 color 级分母，对应 REMOVEFILTERS(sku_size)）
-- **关联文件**: SKU Sales Tracking/3 Emerging Style Identification/3 Emerging_Style_ms.md、SKU Sales Tracking/3 Emerging Style Identification/test_3 Emerging_Style_ms.sql
-- **备注**: 占比分母为 color 级全量（含矩阵未显示/被筛选排除的 size 与空白 sku_size 金额）→ 可见列占比加总可能 < 100%；空白行/(Blank) 列建议视觉级筛选排除（排除后加总仍 < 100%，分母含空白 size 金额）；inv 表无渠道字段，Inventory 矩阵仅受 date + Division 影响
-
-## [2026-10-15 16:30] DAX 重构 — Color Rank 改用新版 RANK 窗口函数（名称决胜唯一名次）
-
-- **模块**: SKU Sales Tracking - Top Color Sales Performance
-- **任务**: ① 解答 color_name 空值行排名显示（BLANK 空单元格，被「介于 1 与 10」区间筛选排除，候选集不占名次）；② 两个 Color Rank 度量由 RANKX Dense 改写为新版 RANK 窗口函数，排名语义从「金额并列共享名次」改为「金额降序 + color_name 字母序决胜的严格唯一名次」（经业务确认）
-- **操作**: 修改
-- **变更内容**:
-  - `Top Color Sales Color Rank` / `Top Color Inventory Color Rank`：RANKX(候选集, value 参数, Dense) 重构为 RANK(DENSE, relation, ORDERBY(金额 CALCULATE, DESC, color_name, ASC))——无 value 参数，当前行经 ORDERBY 中的 relation 列（color_name）与 relation 行匹配确定名次；relation = FILTER(ALL(color_name)) 同时排除空白/空字符与当期无金额候选（无金额候选不占名次，避免 BLANK 排序位置使有效 color 名次整体偏移导致区间筛选误排）
-  - 排名语义变更：金额相同的 color 按 color_name 字母序分先后（名次相邻不并列，1,2,3,4 严格连续），「Rank 介于 1 与 10」恒放行恰好 10 行（原 Dense 共享名次语义下并列可能超过 10 行）
-  - 行排序依据由 SLS Amt Value / EOH Amt Value 列降序改为 Color Rank 列升序（名次唯一 → 行序 = 金额降序 + 名称字母序决胜，金额并列行序确定）
-  - 方案文档同步：§1.2 / §3.1 / §3.2 / §3.5 / §4.1 / §4.2 / §5 / §6 / §7 / §8 注意事项 5、8 重写 + 新增注意事项 15（RANK 版本要求 2022 年 9 月+、无金额候选排除机制）/ §9 并列描述修正
-  - 测试 SQL 同步：DENSE_RANK 双列 ORDER BY（金额 DESC, color_name ASC）还原名称决胜，恰好 10 行，行序注释更新
-- **关联文件**: SKU Sales Tracking/2 Top Color Sales Performance/Top_Color_Sales_Performance_table.md、SKU Sales Tracking/2 Top Color Sales Performance/test_Top_Color_Sales_Performance_table.sql
-- **备注**: ORDERBY 金额方向为 DESC（金额最大 = 名次 1，Top10 降序）；relation 用 ALL(color_name) 而非 ALLSELECTED（候选需不受视觉级筛选器落地筛选影响，行为更确定）；金额列绑定 Display（文本含动态币种符号）无法数值排序，Rank 列兼任行排序依据
-
-## [2026-10-15 15:30] 方案新建 — Top Color Sales Performance 双表格解决方案（Top10 密集排名）
-
-- **模块**: SKU Sales Tracking - Top Color Sales Performance
-- **任务**: 依据口径文档子模块三【Sales】+ 子模块四【Inventory】，产出 Color 行维度双表格（Sales / Inventory 并排）完整解决方案，每表 4 列指标（SLS Amt / SLS Amt% / SLS Unit / SLS Unit%；EOH Amt / EOH Amt% / EOH Unit / EOH Unit%）
-- **操作**: 新建
-- **变更内容**:
-  - 新建 `SKU Sales Tracking/2 Top Color Sales Performance/Top_Color_Sales_Performance_table.md`（18 个度量值 = 2 个 Color Rank + 8 个指标 Value + 8 个指标 Display）
-  - Color Rank 为 DENSE 密集排名（金额并列共享名次、下一名次不跳号，RANKX(..., DESC, Dense)），视觉级筛选器「介于 1 与 10」固定 Top10 行；空白/空字符/当期无金额 color 返回 BLANK 被区间筛选排除（仅配「≤ 10」会放行 BLANK，已标注）；行排序按 SLS Amt Value / EOH Amt Value 降序（Value 列拖入值区域收窄列宽作排序依据）
-  - 占比类分母为全量 color（REMOVEFILTERS(color_name) 上卷，含 Top10 之外颜色与空白 color_name 金额），Top10 行占比加总 < 100%；§9 标注拓展为 Top10 color 集合分母的修改方式（__Top10Colors CALCULATETABLE 限定，Rank 判定与视觉级筛选器同源）
-  - 金额类（SLS Amt / EOH Amt Value）Value 层完成币种汇率换算（原始 RMB ÷ Currency_ExchangeRate），Display 层拼接币种符号（Slicer_Currency_Selection）
-  - SLS Unit% 分母口径修正：口径文档原文 sum(sales_qty) 字段在 s02_trade_sku_data_d 数据字典与取数 SQL 中均不存在，经业务确认修正为 sum(product_qty)（与分子同字段）
-  - EOH 系列期末单日时点 + end period 快照回退（快照日 REMOVEFILTERS(整表) 全表确定性取值）；Inventory 侧不受渠道筛选（inv 表无 platform / shop_name）
-  - 新建配套测试 SQL `test_Top_Color_Sales_Performance_table.sql`（Sales / Inventory 两段：row_agg → color_rank(DENSE_RANK + 空白排除) → total(全量分母) → Top10 输出）
-- **关联文件**: SKU Sales Tracking/2 Top Color Sales Performance/Top_Color_Sales_Performance_table.md、SKU Sales Tracking/2 Top Color Sales Performance/test_Top_Color_Sales_Performance_table.sql
-- **备注**: Sales Top10 排名受 date + Platform + Store Name + Division 影响，Inventory Top10 仅受 date + Division 影响（口径限制同 Top Size 板块，已与业务确认）；DENSE 并列时排名 ≤ 10 的行数可能超过 10 行（密集名次共享，已在注意事项 5 标注）
-
-## [2026-10-15 10:30] 文档补充 — LP 占比分母的上卷语义澄清
-
-- **模块**: SKU Sales Tracking - Top Size Sales Performance
-- **任务**: 澄清「过滤当期空值行后，LP 占比分母是否也会丢掉被过滤行的上期金额」的边界问题
-- **操作**: 修改（仅文档，无度量值变更）
-- **变更内容**:
-  - 方案文档注意事项 17② 扩写：LP 分母经 REMOVEFILTERS(sku_size) 上卷至 category + size category 层级，汇总覆盖该分组底层数据中的全部 size（含被表格过滤掉的行组合的上期金额）；视觉级度量筛选器只决定行组合显示与否、不向其他行度量值注入列筛选，sku_size 列筛选器/切片器也会被分母 REMOVEFILTERS(sku_size) 移除；并注明 LP 分母为普通 CALCULATE + REMOVEFILTERS 模式，不受注意事项 16 候选迭代类污染影响
-- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
-- **备注**: 结论——过滤当期空值行不会改变剩余行的 LP 分子分母，代价仅为丢掉被过滤行自身承载的上期信息
-
-## [2026-10-15 09:30] DAX 修复 — Sort Key L3 空值垫底与上期值边界说明
-
-- **模块**: SKU Sales Tracking - Top Size Sales Performance
-- **任务**: ① 当期占比为空的行排在分组最后（原升序 RANKX 中 BLANK 计为更小值浮到组内最前，如 XXL 行 EOH Amt% 空、LP 有值排序异常）；② 澄清过滤当期空值行对上期值计算的影响
-- **操作**: 修改
-- **变更内容**:
-  - `Top Size Sales Sort Key` / `Top Size Inventory Sort Key`：L3 增加空值垫底——候选 [@Pct] 与 value 参数双侧把 BLANK 映射为 1E15 哨兵值（同构避免两阶段不一致），空值行排在分组最后且不占正序名次；外层 ADDCOLUMNS 嵌套新增 [@RankValue] 列
-  - 方案文档 §3.5 L3 规则与新增空值垫底说明（真 BLANK 垫底 vs 0% 小值按真实值排序的区分）；§4.17/4.18 代码与头部注释同步；§8 注意事项 6 重写（行显示范围与空值边界：真 BLANK 被「不为空」筛选器排除，小值 0% 保留展示），新增注意事项 17（空值垫底机制 + LP 类 Value 按行组合独立计算不受行级过滤影响 + 零值与真空区分）
-- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
-- **备注**: 过滤当期空值行不会影响剩余行的上期值（LP 按行内组合独立计算），但会丢掉被过滤行自身承载的上期信息——需展示上期信息时应保留行并垫底而非过滤；「不为空」筛选器排不掉 0% 小值行（非 BLANK）
-
-## [2026-10-14 22:00] DAX 修复 — Sort Key 候选迭代被视觉级度量筛选器污染（XXL 名次虚增）
-
-- **模块**: SKU Sales Tracking - Top Size Sales Performance
-- **任务**: 修复 Rank = 1 视觉级筛选器生效时，XXL 行 L3 组内名次虚增 1（PctRank 2→3、Sort Key 1002→1003）且 XL 同为 1003 的问题；源侧 SQL 与 Power BI 实证两行金额/占比均不同，非真实并列；取消筛选器后排名恢复正确
-- **操作**: 修改
-- **变更内容**:
-  - `Top Size Sales Sort Key` / `Top Size Inventory Sort Key`：L2/L3 候选值计算重构——新增分组锚点 VAR（__Category / __SizeCategory）；候选 CALCULATE 改用 REMOVEFILTERS(category, sku_size_category, sku_size 三列组合) 清除行筛选与视觉级复合组合筛选（保留 Division/Platform/Store 外部筛选）+ TREATAS 重建候选三元组；候选值一次计算物化为 [@GroupValue]/[@Pct] 列，FILTER 与 RANKX 共用物化值
-  - 根因：Rank = N 度量筛选器落地为跨列组合筛选，单列 ALL/REMOVEFILTERS 清不掉；候选上下文转换与组合筛选取交集时，当前行自身 size 候选在 RANKX 迭代阶段取 BLANK（FILTER 物化阶段非空、两阶段不一致），升序下被计入“小于当前值”致名次虚增 1（与注意事项 13 Rank 显示恒 1 同源）
-  - 方案文档 §3.5 新增候选上下文净化说明；§4.17/4.18 代码与头部注释同步；§8 新增注意事项 16
-- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
-- **备注**: 修复后 L4 决胜与四级编码不变；Rank 度量（Category Rank）不受影响（仅作筛选，显示值恒 1 属预期现象 13）；上一轮 L4 决胜变更已另条记录
-
-## [2026-10-14 20:30] DAX 修复 — Sort Key 新增 L4 决胜排名（并列行序确定）
-
-- **模块**: SKU Sales Tracking - Top Size Sales Performance
-- **任务**: 解决组内占比精确相等并列时 Sort Key 同值、行序不确定的问题（XL/XXL 同为 1003 现象）
-- **操作**: 修改
-- **变更内容**:
-  - `Top Size Sales Sort Key` / `Top Size Inventory Sort Key`：新增 __TieRank 第四级决胜（按 sku_size 名称字典序升序，COUNTROWS(FILTER(ALL(sku_size), sku_size < 当前值)) + 1），编码升级为优先级×1e9 + 分组排名×1e6 + 组内排名×1e3 + 决胜排名，保证排序键全局唯一、行序确定
-  - 方案文档 §3.5 升级为四级编码表并列语义说明（L3 竞争排名：占比精确相等才并列，同分组下等价于金额分毫不差；展示值舍入后肉眼不可辨），L2 示例区间同步 1e9 编码；§4.17/4.18 代码与头部注释、§5 清单、§7 排序说明、§8 注意事项 7/14/15 同步
-- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
-- **备注**: 并列本身是 RANKX 竞争排名预期行为非计算错误；后续用户报告 XL/XXL 金额不同仍同 Key，已提供诊断度量（拼接未舍入金额/占比/分组标签）与源侧 SQL 验证行值归属——升序排列中 602K 不可能夹在 4.3M 与 8.7M 之间，待诊断结果确认是否存在行对齐偏移或真 bug
-
-## [2026-10-14 18:00] 测试 SQL 新建 — Top Size Sales Performance 八段测试 SQL
-
-- **模块**: SKU Sales Tracking - Top Size Sales Performance
-- **任务**: 输出 Sales Top1~4 + Inventory Top1~4 八段测试 SQL（MySQL 8.0+ 语法），验证八个表格视觉对象数值口径
-- **操作**: 新建
-- **变更内容**:
-  - 新建 `SKU Sales Tracking/1 Top Size Sales Performance/test_Top_Size_Sales_Performance_table.sql`（八段独立查询 + 统一参数区）
-  - Sales 段（1~4）：category 级 RANK() 竞争排名（This Period SUM(ROUND(product_qty×sales_price,6)) 降序）→ 取 rank=N category → size 组合输出 SLS_Amt_Value / SLS_Amt_Pct / LP_SLS_Amt_Pct / Vs_LP / Vs_LP_Bp
-  - Inventory 段（5~8）：排名与指标均为期末时点（dt = '2026-07-25' / '2025-07-26'），输出 EOH_Amt_Value / EOH_Amt_Pct / LP_EOH_Amt_Pct / Vs_LP / Vs_LP_Bp
-  - 口径还原：dt 日期字段、net_sales_amt 行级 ROUND 等价还原、category 空字符/空白排除（TRIM(category) <> ''）、占比分母 = category + sku_size_category（窗口 PARTITION）、CASE 无 ELSE 对应 DAX SUM 空集 BLANK、行序对应 Sort Key 三级编码（L1/L2/L3）
-- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/test_Top_Size_Sales_Performance_table.sql
-- **备注**: division 单选参数化为 SET @division（默认 'WM'，改后需重跑全部八段）；Platform / Store Name 全选等价不筛选；inv 表无渠道字段，Inventory 段仅 date + Division 筛选；并列第 1 时 Top2 段返回空集（与 DAX RANKX 竞争排名一致）
-
-## [2026-10-14 16:30] 文档补充 — Sort Key L2 分组排名机制说明
-
-- **模块**: SKU Sales Tracking - Top Size Sales Performance
-- **任务**: 补充 §3.5 中 L2 分组排名的分工说明与示例（金额与优先级错开的对照表）
-- **操作**: 修改（仅文档，无度量值变更）
-- **变更内容**:
-  - 方案文档 §3.5 新增 L2 说明：L1 定层（跨优先级顺序）、L2 定同层内分组先后（分组当期金额降序）、L3 定组内行序（占比升序）；__GroupRank 为全部分组统一排名，L1 权重主导下与分层排名等价
-- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
-- **备注**: 无
-
-## [2026-10-14 15:00] DAX 修复 + 新增 — Rank 空字符排除、当期具体值度量与行排序键
-
-- **模块**: SKU Sales Tracking - Top Size Sales Performance
-- **任务**: ① 修复空白/空字符 category 占据排名 1 导致 Top1~4 筛选异常；② 新增当期具体值度量 2 个；③ 新增表格行排序键 2 个（字母尺码 > 数字尺码 > 其余，组内占比升序）
-- **操作**: 修改 / 新建
-- **变更内容**:
-  - `Top Size Sales Category Rank` / `Top Size Inventory Category Rank`：候选集与 RETURN 增加 LEN(TRIM()) > 0 排除空字符 category（数据中 NULL 与 "" 并存，空字符非 BLANK 且金额最大占据排名 1；视觉级 category 筛选器被候选集 ALL(category) 移除而无效，必须在度量值内部排除）
-  - 新增 `Top Size Sales SLS Amt Value`（This Period 区间当期净销售金额）/ `Top Size Inventory EOH Amt Value`（This Period 最后一天期末库存金额，时点数）
-  - 新增 `Top Size Sales Sort Key` / `Top Size Inventory Sort Key`：三级排序键编码（L1 分组优先级：含"字母尺码"=0、含"数字尺码"=1、其余=2；L2 同优先级按分组当期金额降序；L3 组内按占比升序），表格按排序键升序排序；L3 候选 FILTER 排除 BLANK（升序 RANKX 中 BLANK 计为更小值会虚增组内排名）
-  - 方案文档新增 §3.5 行排序机制、§4.15~4.18 度量值，更新 §5 清单 / §6 血缘图 / §7 表格配置（排序操作 + 移除 category 空白筛选说明）/ §8 注意事项 4、7、14
-- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
-- **备注**: 组内占比升序与金额升序等价（同分组分母相同）；排序键编码系数要求分组数与组内 size 数 < 1,000
-
-## [2026-10-14 11:00] 文档补充 — Rank 显示值验证现象说明
-
-- **模块**: SKU Sales Tracking - Top Size Sales Performance
-- **任务**: 说明视觉级筛选器 Rank = N 生效后，拖入表格的 Rank 显示值恒为 1 的上下文机制
-- **操作**: 修改（仅文档，无度量值变更）
-- **变更内容**:
-  - 方案文档注意事项新增第 13 条：筛选器取值发生在筛选生效前（真实排名，行正确保留）；显示值在筛选后上下文重新评估（视觉内仅剩单 category，其余候选与组合筛选冲突取 BLANK，故恒显示 1），不影响筛选正确性
-- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
-- **备注**: 验证真实排名需临时移除视觉级筛选器；Rank 为辅助度量不建议展示给最终用户
-
-## [2026-10-14 09:30] DAX 修复 — Top Size Category Rank 恒返回 1
-
-- **模块**: SKU Sales Tracking - Top Size Sales Performance
-- **任务**: 修复两个 Rank 度量值在表格中每行均返回 1、视觉级筛选器 Rank = 1 放行全部行的问题
-- **操作**: 修改
-- **变更内容**:
-  - `Top Size Sales Category Rank` / `Top Size Inventory Category Rank`：__Ranking 候选集 @Amt 的 CALCULATE 补充 `ALL(sku_size_category, sku_size)`，使候选金额与 __CurrentCategoryAmt 同为 category 粒度
-  - 根因：视觉对象行字段在每行残留 sku_size_category / sku_size 筛选，上下文转换只添加候选 category 筛选不清除残留筛选 → 候选金额被限制在当前行尺码内，而对比值为 category 全尺码真实金额（恒为最大）→ RANKX 恒返回 1
-  - 同步更新方案文档 §4.1 / §4.2 代码与注释、注意事项新增第 12 条（排名候选集口径一致）
-- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
-- **备注**: 修复后非 Top1 category（如 Belts/mail accessories）返回真实排名，被 Rank = N 筛选器正确过滤，Top1 表格仅显示真实第一名 category
-
-## [2026-10-13 10:30] DAX 新建 — Top Size Sales Performance 表格解决方案
-
-- **模块**: SKU Sales Tracking - Top Size Sales Performance
-- **任务**: Sales / Inventory 双视图 Top4 category 尺码结构占比表格（SLS Amt% / LP SLS Amt% / vs LP；EOH Amt% / LP EOH Amt% / vs LP）
-- **操作**: 新建
-- **变更内容**:
-  - 新建解决方案文档 `SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md`（14 个度量值 + 表格视觉对象配置）
-  - Rank 度量值 2 个：`Top Size Sales Category Rank`（This Period sum(net_sales_amt) 降序）、`Top Size Inventory Category Rank`（This Period 最后一天 sum(msrp_inv_amt) 降序），用于表格视觉级筛选器固定 Top1~Top4 category
-  - Sales 三指标 Value + Display：SLS Amt% / LP SLS Amt%（分母 category + size category 层级，REMOVEFILTERS(sku_size)）、vs LP（差值 bp，×10000 在 Display 层）
-  - Inventory 三指标 Value + Display：EOH Amt% / LP EOH Amt%（期末快照日单日时点，end period 范围内最后一天回退保护）、vs LP
-  - 表格行筛选机制：视觉级筛选器 Rank = N 且 Value 不为空，仅显示本期有数据的 category + size category + size 组合
-- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
-- **备注**: net_sales_amt 为取数新增列（ROUND(product_qty × sales_price, 6)，业务确认）；inv 表无 platform / shop_name 字段，Inventory 指标不受渠道筛选影响（业务确认接受）；Sales/Inventory 视图切换由页面按钮 + 书签实现，不在度量值范围内
-
 ## [2026-10-26 20:30] DAX 新建 — Platform_Merchandising_ms 矩阵解决方案（含列维度表补列）
 
 - **模块**: Dimension Cross Analysis - Platform Merchandising Performance
@@ -965,8 +531,36 @@
 - **关联文件**: Dimension Cross Analysis/5 Platform Merchandising Performance/Platform_Merchandising_Card.md
 - **备注**: 卡片主体/数据标签绑 Display（文本），数值类条件格式绑 Value（数值）；无金额类指标不涉及汇率换算；TAR 比率为 actual/target 同币种相除不受币种影响
 
+## [2026-10-30 10:30] DAX 修改 — Item Stockout_Table v2.4 SPU 分支切换 spu 预聚合表 + Alert 规则简化 + Available Sizes 直读
 
+- **模块**: Dimension Cross Analysis - Item Stockout & Slow Mover Alert
+- **任务**: SPU 维度库存类指标改用新表 s02_inventory_stock_sales_detail_d_spu；Alert 判定规则修订（其他情况返回 BLANK、取消 SPU 最高预警级别聚合）；SKU 维度保持原状（Alert 分支性能简化）
+- **操作**: 修改
+- **变更内容**:
+  - 8 个 inv 侧度量的 SPU 分支源表切换（SKU 分支不动）：`Item Stockout EOH Unit Value`(§4.7) / `In-transit Inventory Value`(§4.9) / `Weeks Cover Value` 分子(§4.11) / `ST% Value` 库存加项(§4.17) / `Alert Value`(§4.23) / `Available Sizes Value`(§4.25) / `Replenishment Count Value`(§4.27) / `Product Tag`(§4.35)——s02_inventory_stock_sales_detail_d → s02_inventory_stock_sales_detail_d_spu（同源 data_type='spu' 预聚合，快照日每 spu 单行），TREATAS 锚点列同步改指新表
+  - `Item Stockout Alert Value` 重写：判定规则改为 oos_tag = "1" → 缺货，computed_product_tag = 'slow mover' → 滞销，其他情况 BLANK()（v2.3"其他"类别废止）；SPU 分支新表直判（取消跨 sku 行最高预警级别聚合）；SKU 分支由 CALCULATETABLE 整表物化 + 两次 COUNTROWS(FILTER) 迭代简化为 MAX 标量聚合 + COUNTROWS 行存在性判定
+  - `Item Stockout Available Sizes Value` 重写 SPU 分支：直读 spu 表预拼接 sku_size（逗号分隔整串），VALUES + CONCATENATEX + inv_qty > 0 过滤逻辑废止；SKU 分支保持原状（顿号拼接）
+  - `Item Stockout Product Tag` SPU 分支换表（CONCATENATEX 结构保留，预聚合单行下自然退化为单值）
+  - 文档元信息同步：版本头 v2.4 + 版本记录、数据底表声明、§1.2 指标清单 / 属性列底表、§1.3 inv 侧取值 / Available Sizes 分源 / 取数源、§1.7 双维度机制（切换锚点列与源表）、§1.8 渠道、§2 现状（新增 spu 表条目）、§3.1 分层、§3.4 桥接设计（含建模前提：spu 表需建同款外部维度关系）、§5 清单、§6.1 属性拼接说明、§7 验证方法、§8 注意事项 4/8/9 + 新增 18
+  - 测试 SQL 同步：test_Item_Stockout_Table.sql SPU 段 inv_agg 改查 s02_inventory_stock_sales_detail_result_d（data_type='spu'）直取单行（不再 GROUP BY 聚合），Alert 改单行 CASE 直判（其他 → NULL），Available Sizes 直读 sku_size 预拼接串，Product Tag 直取单值；SKU 段仅 Alert ELSE '其他' → NULL；文件头口径说明 4/5/6 与关联方案版本同步 v2.4
+- **关联文件**: Dimension Cross Analysis/4 Item Stockout & Slow Mover Alert/Item_Stockout_Table.md；test_Item_Stockout_Table.sql
+- **备注**: 判定唯一性为数据不变量（SKU 级两条件互斥，单行必出且仅出一个状态，两条件同时成立属数据异常，SWITCH 顺序仅为兜底）；Available Sizes 两表分隔符不一致（SPU 逗号 / SKU 顿号）为已知显示差异；spu 表 sku_size 为预拼接串，其 size_rank 映射关联必然未命中（本模块不使用该字段，无影响）
 
+## [2026-10-31 10:30] DAX 修改 — 库存类指标期末时点口径对齐（end period 最后一天直读日期表，废除范围内最后快照日回退）
+
+- **模块**: Dimension Cross Analysis - Platform Merchandising Performance / Top & OPP SKUs Analysis / Handbags Sales Performance / Handbags Sales Analysis by Dimension
+- **任务**: 库存相关指标（时间范围看 this period 最后一天）与口径描述对齐——原实现为「end period 范围内最后一个有数据的日期」（快照缺数自动回退到范围内最近一天），与口径「end period 最后一天」不一致，按参考写法改为直接读日期表单日过滤
+- **操作**: 修改
+- **变更内容**:
+  - 期末日期取值统一改写（废除 `CALCULATE(MAX(inv 表日期), REMOVEFILTERS(整表), 范围条件)` 推导及 __EndPeriodMin / __EndPeriodMax 范围变量）：This = `SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])`（`__EndPeriodDate_This`）；LP = `SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Max])`（`__EndPeriodDate_LP`）——直接单日过滤，该日快照缺数时指标为空、不回退；日期表为断开维度，读值不随行维度 / 切片器上下文漂移
+  - Platform_Merchandising_ms.md：Act Base Value 的 __EOHAmt（EOH / ST% 分母，a02_e2e_product_performance_inv_summary_d）——§1.3 时间口径 / §1.5 EOH 行 / §4.1 代码与注释 / 注意事项 11 同步改写
+  - Top_SKUs_Analysis_Table.md：EOH Value（§4.11）/ Weeks Cover Value 分子（§4.13，s02_inventory_stock_sales_detail_d）——§1.4 时间口径 / §3.1 分层 / §3.4 桥接说明 / §4.x 依赖与口径注释 / 注意事项 9、10 同步改写
+  - OPP_SKUs_Analysis_Table.md：Qualify（§4.1）/ SKU Rank（§4.2）/ Sort Key（§4.3）三度量库存侧判定基准日同步直读 TimeFrame_Max——launch 判定基准日由「end period 快照日（非 TimeFrame_Max）」更正为「end period 最后一天（= Max_This 表 TimeFrame_Max）」；§1.2 条件 1 / §1.4 / §4.x 依赖注释 / 注意事项 6、14 同步改写
+  - Handbags_&_Outwear_ms.md：Act Base Value（__EOHUnit / __InvAmt_End）与 LY Base Value（__EOHUnit_LP）双期期末日期（EOH / EOH vs LP / ST% 库存侧，This = Max_This[TimeFrame_Max]、LP = Max_Last[TimeFrame_Max]）——§1.3 / §4.1 / §4.2 / 注意事项 8 同步改写
+  - Handbags_Sales_ms.md：EOH Unit Value（§4.10）/ LP EOH Unit Value（§4.12）/ ST% Value（§4.15）双期期末日期——§1.3 / §3.3 / §4.x 依赖与口径注释 / 注意事项 7 同步改写
+  - Platform_Merchandising_Card.md 复核：五指标（SLS Amt% / vs LP / TAR ACH% / MTD / YTD）均基于 sales + a05 两表，无库存类指标，不涉及本调整，未修改
+- **关联文件**: Dimension Cross Analysis/5 Platform Merchandising Performance/Platform_Merchandising_ms.md；Dimension Cross Analysis/6 Top & OPP SKUs Analysis/Top_SKUs_Analysis_Table.md、OPP_SKUs_Analysis_Table.md；Dimension Cross Analysis/7 Handbags Sales Performance/Handbags_&_Outwear_ms.md；Dimension Cross Analysis/8 Handbags Sales Analysis by Dimension/Handbags_Sales_ms.md
+- **备注**: ①属性列「最新日期」取值（This Period 区间内该组合 MAX(trade[dt]) 最后记录日）非库存期末时点口径，保持不变；②参考写法中的 LY 期末日期（Max_This 表 TimeFrame_Max_LY）场景本六方案未涉及（无 vs LY 库存类指标），后续如有按同模式取 Max_This[TimeFrame_Max_LY]；③既有测试 SQL 快照日字面量（'2026-07-25' / '2025-07-26' / '2025-09-27'）与各自 TimeFrame_Max 一致，数值口径不受影响，未调整；④Item_Stockout_Table.md / Label_&_Division_table.md / Label_&_Product_Type_table.md 不在本轮清单，未触碰
 
 ## [2026-11-19 16:55] DAX 修改 — Item Stockout_Table 两项口径调整（v2.6：Product Type 区间去重拼接 / Weeks Cover 字段直读）
 
@@ -1123,7 +717,6 @@
 - **关联文件**: Dimension Cross Analysis/5 Platform Merchandising Performance/Dim_ColMetric_Platform_Merchandising_Performance.md
 - **备注**: 必须同步操作：PBI 内整段替换 Dim_ColMetric_Platform_Merchandising_Performance 计算表，再依次设置 ColType 按 ColName_Sort 排序、ColName 按 ColType 排序；验证：两个排序均设置成功、矩阵列序不变（SLS Amt% / vs LP / TAR ACH% / MTD TAR Progress / YTD TAR Progress）；若矩阵上有基于 ColName_Sort 的视觉对象筛选器，切换排序列后需复核其是否仍生效。规则与案例已沉淀到 pbi Skill（rules/modeling-standards.md §6、knowledge/slicer-tips.md §7、knowledge/index.md）
 
-
 ## [2026-11-25 17:10] DAX 修改 — ST% / YTD ST% 改为全渠道口径（Dimension Cross Analysis 五个子模块）
 
 - **模块**: DAX
@@ -1140,7 +733,435 @@
 - **关联文件**: Dimension Cross Analysis/1 Label & Product Type Inventory Structure/Label_&_Product_Type_table.md；4 Item Stockout & Slow Mover Alert/Item_Stockout_Table.md；5 Platform Merchandising Performance/Platform_Merchandising_ms.md；7 Handbags Sales Performance/Handbags_&_Outwear_ms.md；8 Handbags Sales Analysis by Dimension/Handbags_Sales_ms.md；同目录各自测试 SQL
 - **备注**: 必须同步操作：PBI 内整段替换六个度量（名称均不变）——Label & PT Table YTD ST% Value、Item Stockout ST% Value、Platform Merchandising Act Base Value、Platform Merchandising LY Base Value、Handbags & Outwear Sales Act Base Value、Handbags Sales ST% Value。验证：切换 Platform / Store 切片器与 Store 按钮，SLS 类指标随之变化，ST% / YTD ST% 保持不变；M5 若历史 SLS Amt% 出现恒 100%，替换后恢复正常。前提：渠道筛选只来自渠道维度表、关系单向；若有筛选器直接使用事实表 platform / shop_name 字段，需补事实表列级 REMOVEFILTERS。未改动项：M8 的 SLS Amt% 分母为事实表五列列级 ALLSELECTED，保持不变（事实表列无按列排序）
 
+## [2026-11-26 10:20] DAX 修改 — vs LP / vs LY 改为金额同比（Label & Division Table v1.1 → v1.2）
+
+- **模块**: Dimension Cross Analysis - 2 Product Type Sales & Inventory Structure
+- **任务**: 指标口径变更——两张占比列（SLS Amt%、EOH Amt%）保留不动，其后的 vs LP / vs LY 从「占比相减 ×10000 转 bp」改为「金额同比」：销售侧用 SLS Amt、库存侧用 EOH Amt；度量名称全部不变，PBI 视觉对象绑定无需调整
+- **操作**: 修改
+- **变更内容**:
+  - 新增六个内部金额度量（Value，无 Display）：`Label & Division Table SLS Amt TY / LP / LY Value`（§4.18–§4.20，`SUM(a02_..._sales_summary_d[net_sales_amt])`，日期区间分别取 Min_This/Max_This、Min_Last/Max_Last、Min_This[TimeFrame_Min_LY]/Max_This[TimeFrame_Max_LY]）；`Label & Division Table EOH Amt TY / LP / LY Value`（§4.21–§4.23，`SUM(a02_..._inv_summary_d[msrp_inv_amt])`，分别取 Max_This、Max_Last、Max_This[TimeFrame_Max_LY] 单日快照）
+  - 替换四个 vs Value（名称不变）：`Label & Division Table SLS Amt% vs LP Value`（§4.5）、`… vs LY Value`（§4.7）、`Label & Division Table EOH Amt% vs LP Value`（§4.13）、`… vs LY Value`（§4.15）——逻辑统一为 `DIVIDE(__ThisAmt, __BaseAmt) - 1`；边界：同期 0 或空 → `BLANK()`（含双零 / 双空），本期 0 或空且同期有值 → `-1`
+  - 替换四个 Display（名称不变）：§4.6 / §4.8 / §4.14 / §4.16 改为 `FORMAT(__Value, "#,##0%")`，空值 "-"（原 bp 整数格式废止）
+  - 保留不删：§4.9 / §4.10 / §4.11 / §4.12 四个 LP / LY 占比中间度量（`… SLS Amt% LP / LY`、`… EOH Amt% LP / LY`）标注「v1.2 起不再被引用」
+  - 文档同步：版本头 v1.2；§1.2 指标定义 / 格式列、§1.3 适用度量、§1.4 币种、§1.5、§3.1 结构图、§3.3 说明、§5 度量清单（新增 11–16 行）、§6.1、§7 NULL 行为、§8 注意事项 5 / 6 / 7 / 8 重写并新增注意事项 10（PBI 操作与验证顺序）
+  - 测试 SQL 同步（两段 division / brand 一致改）：`pct` CTE 透出六列原始金额；四个 vs 列由 CASE 相减改为 `本期 / 同期 - 1`（基线空或 0 → NULL，本期空或 0 → -1）；追加 `SLS_Amt_TY / LP / LY`、`EOH_Amt_TY / LP / LY` 六个参照列；头部口径说明 5 / 6 / 7 / 8 更新，新增第 10 条（参照列与列序）
+- **关联文件**: Dimension Cross Analysis/2 Product Type Sales & Inventory Structure/Label_&_Division_table.md；同目录 test_Label_&_Division_table.sql
+- **备注**: 必须同步操作（顺序不可颠倒）：① PBI 内先新建六个金额度量（§4.18–§4.23）；② 再整段替换八个度量（四个 vs Value + 四个 vs Display，名称均不变）。验证：切换 This / Last Period 切片器，四列 vs 随对应金额变化；本期无销售而行内有库存的行显示 -100%；本期与基期均无数据的行为 "-"；IsEmpty（§4.17）判定范围未扩展，仍是原 SLS / EOH 指标，空行隐藏行为不变——金额同比仅被计算，不参与行可见性
+
+## [2026-12-04 09:49] DAX 新建 + 测试 SQL 修改 — Label & PT Table 主视图新增 SLS Amt / EOH Amt 绝对金额指标
+
+- **模块**: Dimension Cross Analysis - Label & Product Type Inventory Structure
+- **任务**: 主视图表格新增两个绝对金额指标——SLS Amt（This Period 区间销售金额）、EOH Amt（期末快照日库存金额），处理方式同 SLS Unit / EOH Unit（时间口径一致，仅聚合字段为金额），按 currency 口径换算
+- **操作**: 修改
+- **变更内容**:
+  - 新增 4 个度量值（§4.39~§4.42）：`Label & PT Table SLS Amt` / `Label & PT Table EOH Amt` 各 Value / Display；主视图六维度行切换共享，无占比分母
+  - SLS Amt：This Period（Min_This / Max_This 区间）行维度下 `sum(net_sales_amt)`；EOH Amt：end period 最后快照日单日行维度下 `sum(msrp_inv_amt)`（单日过滤，不可区间求和）
+  - 币种（对齐交叉视图金额附属）：Value 层 ÷ `Currency_ExchangeRate` 换算为当前币种（RMB 汇率 = 1 时值不变），Display 层拼接 `Currency_Symbol` + `#,##0`；BLANK 显示 "-"
+  - 文档同步：版本头 v1.4；§1.3 主视图指标清单新增序号 9/10；§1.4 交叉视图序号顺延为 11~18；§1.6 币种口径新增主视图金额类说明；§3.1 分层图金额换算 / currency 格式化范围；§5 度量值清单新增 19/20；§6.1 值列顺序与列标题插入 SLS Amt / EOH Amt；§6.4 币种切片器说明；§8 注意事项 11
+  - 测试 SQL（test_Label_&_Product_Type_table_1_主视图.sql）：新增 `SLS_Amt` / `EOH_Amt` 输出列（复用 trade_agg.sls_amt_this / inv_agg.eoh_amt_this），列顺序对齐 §6.1；文件头关联章节（§4.1~§4.18、§4.39~§4.42）与口径说明同步（新增第 10 条：金额列为 CNY 原值，PBI = 原值 ÷ 汇率）
+- **关联文件**: Dimension Cross Analysis/1 Label & Product Type Inventory Structure/Label_&_Product_Type_table.md；同目录 test_Label_&_Product_Type_table_1_主视图.sql
+- **备注**: SLS Amt 受渠道筛选影响（sales 侧），EOH Amt 不受（inv 表无 platform / shop_name 字段）；仅主视图表格新增，交叉视图度量值（§4.19~§4.34）不变
+
+## [2026-12-04 16:12] DAX 修改 — Top_SKUs_Analysis_Table v3.0 SKU 颗粒度改 AXC（spu_id）颗粒度
+
+- **模块**: Dimension Cross Analysis - Top & OPP SKUs Analysis（Top 部分）
+- **任务**: 新需求不再细化到 SKU，Top 表格直接到 SPU（页面列名 AXC）维度——行字段、排名、排序键、库存取数源全部切到 SPU 粒度；度量名称全部不变
+- **操作**: 修改
+- **变更内容**:
+  - 行字段：`s02_trade_sku_data_d[sku_id]` 换为 `s02_trade_sku_data_d[spu_id]`（页面列名 AXC）；度量的分组 / 排名 / 桥接键全部由 sku_id 改为 spu_id
+  - `Top SKUs SKU Rank`（名称沿用）：候选集改 `VALUES(spu_id)`，排名基准仍为 This Period `SUM(product_qty)` 降序 DENSE
+  - `Top SKUs Sort Key`：金额编码改为**名次编码** = category 名次 × 1,000,000 + 组内 SPU 名次（SPU 数量级下金额编码不再适用）；category 名次 = 各 category 本期 SLS Units 合计降序的 DENSE 名次；三种上下文保持（category 空白 → BLANK / 分组表头 → category 名次 × 1e6 / SPU 行无名次 → BLANK）
+  - 库存类度量（`Top SKUs EOH Value` / `Top SKUs Weeks Cover Value`）：取数源 `s02_inventory_stock_sales_detail_d` 改为 SPU 预聚合表 `s02_inventory_stock_sales_detail_d_spu`，桥接改 `TREATAS(VALUES(trade[spu_id]), inv_spu[spu_id])`，期末单日口径不变（SUM(stock_inv_qty) / MAX(weeks_cover)）
+  - `Top SKUs SPU ID` 度量逻辑不变（行字段即 spu_id，退化为当前行取值，用于与行字段一致性比对）
+  - 视觉级筛选器保持：framework = Foundation / Top SKUs SKU Rank 小于或等于 3 / Top SKUs Sort Key 不为空 / category 不为空 / spu_id 不为空
+  - 文档整理（名称不变）：版本头只保留当前功能说明，逐次修改点统一见 changelog；度量头注释删除逐版本描述，改为当前语句的总结性说明，必要注释保留
+- **关联文件**: Dimension Cross Analysis/6 Top & OPP SKUs Analysis/Top_SKUs_Analysis_Table.md
+- **备注**: 建模前提——`s02_inventory_stock_sales_detail_d_spu` 需建立与原 inv 表同款的外部维度关系；PBI 操作：整段替换 Top SKUs 系列度量，行字段 sku_id 换 spu_id，保留「Sort Key 不为空」筛选器
+
+## [2026-12-04 16:12] DAX 修改 — OPP_SKUs_Analysis_Table v3.0 AXC（spu_id）颗粒度 + ST% 全渠道
+
+- **模块**: Dimension Cross Analysis - Top & OPP SKUs Analysis（OPP 部分）
+- **任务**: 配合 Top 部分改 AXC 颗粒度——OPP 五条件资格判定、资格集合内 Top3 排名、Top Top3 排除集、排序键全部切到 SPU 粒度；条件 2 ST% 销售侧对齐全渠道；度量名称全部不变
+- **操作**: 修改
+- **变更内容**:
+  - 行字段：`s02_trade_sku_data_d[sku_id]` 换为 `s02_trade_sku_data_d[spu_id]`（页面列名 AXC）
+  - `OPP SKUs SKU Rank`（名称沿用）：第 0 层判定值（EOH / launch / ST% / WC）改按 spu_id 经 `TREATAS(VALUES(trade[spu_id]), inv_spu[spu_id])` 桥接；条件 3 均值改「全部 SPU weeks_cover 算术平均」（按 spu_id 物化后 AVERAGEX）；条件 4 分组均值改「同 brand + ax_class 的 EOH 合计 ÷ SPU 数」（DISTINCTCOUNT(spu_id)）；条件 5 排除集改「Top 表各 category 的 SLS Units Top3 **SPU**」；资格集合候选表 `__CandSpus` / `__InvAgg` / `__TradeAgg` / `__Qualified` 全部按 spu_id；三层惰性短路 + 单通道结构不变
+  - 条件 2 ST% 改**全渠道**：行值与均值两处销售侧分子整表 `REMOVEFILTERS('Slicer_Platform_Selection')`、`REMOVEFILTERS('Slicer_Store_Name')`，与无渠道字段的库存侧对齐
+  - 库存侧取数源 `s02_inventory_stock_sales_detail_d` 改为 SPU 预聚合表 `s02_inventory_stock_sales_detail_d_spu`（判定值与候选表同步）
+  - `OPP SKUs Qualify`（名称沿用，对数 / 调试辅助不挂视觉）：五条件同步切 SPU 粒度 + ST% 全渠道，与 Rank 判定同构
+  - `OPP SKUs Sort Key`：改**名次编码** = category 名次 × 1,000,000 + 组内 SPU 名次；category 名次 = 各 category 快照日 EOH 合计降序的 DENSE 名次（经 `TREATAS(VALUES(trade[category]), inv_spu[category])` 桥接）；三种上下文保持
+  - 度量头注释新增五条件大白话对照（判定值 vs 比较对象、举例、候选域为什么不滤 dt），删除逐版本描述
+  - 文档整理：版本头只保留当前功能说明，逐次修改点统一见 changelog
+- **关联文件**: Dimension Cross Analysis/6 Top & OPP SKUs Analysis/OPP_SKUs_Analysis_Table.md
+- **备注**: 视觉级筛选器保持「OPP SKUs SKU Rank 大于 0 且 小于或等于 3」单通道（不挂 Qualify）；PBI 操作：整段替换 OPP SKUs Qualify / SKU Rank / Sort Key 三个度量，行字段 sku_id 换 spu_id；Top 与 OPP 的 Top3 排除集口径联动，Top 再调整时 OPP 条件 5 须同步
+
+## [2026-12-09 10:00] DAX 修改 + 测试 SQL 修改 — LY/LP 基线改为 product_type 上年同季映射（Dimension Cross Analysis：Label & Product Type v1.5 / Label & Division v1.3 / MD Sales v1.1 / Platform Merchandising 矩阵 v1.3 · 卡片 v1.2 / Handbags & Outwear v1.2）
+
+- **模块**: Dimension Cross Analysis - 1 Label & Product Type Inventory Structure / 2 Product Type Sales & Inventory Structure / 3 MD Sales Structure / 5 Platform Merchandising Performance / 7 Handbags Sales Performance
+- **任务**: 四个子模块全部 LP / LY 对比基线统一改为 product_type 上年同季口径（切片器选中值 → product_type_prev 过滤），与 Merchandise Performance Overview 模块已落地映射保持一致；度量名称全部不变
+- **操作**: 修改
+- **变更内容**:
+  - Label & Product Type Inventory Structure（v1.4 → v1.5）：`Label & PT Table LP SLS Amt% Value`（§4.3）/ `Label & PT Table LP EOH Amt% Value`（§4.8）分子分母均加 REMOVEFILTERS('Slicer_Product_Type') + product_type_prev 过滤器；product_type 可上行，占比分母用 `CALCULATETABLE(VALUES(...), ALLSELECTED('Slicer_Product_Type'))` 外部选中值单独构造 prev 过滤器（避免分母 = 分子占比恒 100%）
+  - Product Type Sales & Inventory Structure（v1.2 → v1.3）：LP / LY SLS Amt%、LP / LY EOH Amt%（§4.3 / §4.4 / §4.11 / §4.12）及 SLS / EOH Amt LP / LY 金额基线（§4.19 / §4.20 / §4.22 / §4.23）共 8 个度量映射；行维度为 AX_Class（product_type 不上行），分子分母共用同一组选中值
+  - MD Sales Structure（v1.0 → v1.1）：`MD Sales Table LP SLS Amt% Value`（§4.3）/ `LP MSRP Amt% Value`（§4.10）分子分母均映射；行维度为 md_type，共用同一 prev 过滤器
+  - Platform Merchandising Performance 矩阵（v1.2 → v1.3）：`Platform Merchandising LY Base Value`（§4.2）的 LP 分子 / LP 分母 2 处 CALCULATE 映射；行维度为 framework / category，共用同一 prev 过滤器
+  - Platform Merchandising Performance 卡片（v1.1 → v1.2）：`Platform Merchandising Card SLS Amt% vs LP Value`（§3.3）的 LP 分子 / LP 分母 2 处 CALCULATE 映射；无行维度
+  - Handbags & Outwear Sales Performance（v1.1 → v1.2）：`Handbags & Outwear Sales LY Base Value`（§4.2）的 `__SLSAmt_Last` / `__SLSAmt_Total_LP`（s02_trade，`__PrevFilter_Trade`）与 `__EOHUnit_LP`（s02_inventory，`__PrevFilter_Inv`）3 处 CALCULATE 映射；行维度为 spu_model，产品 / 库存两侧各用一个 prev 过滤器
+  - 通用模式：VALUES('Slicer_Product_Type'[product_type]) 在所有 CALCULATE 之前捕获，基线 CALCULATE 内 REMOVEFILTERS('Slicer_Product_Type') + product_type_prev IN 选中值（两步缺一不可）；This / TY 侧度量不变
+  - 测试 SQL 同步：`test_Label_&_Product_Type_table_1_主视图.sql` 重构（新增 trade_agg_last / inv_agg_last 按 product_type_prev 分组、行值与基线同维度 LEFT JOIN）；`test_Label_&_Division_table.sql` 两段各拆出 4 个基线 CTE（product_type_prev 仅作 WHERE 条件）；`test_MD_Sales_table.sql` 拆出 trade_agg_lp；`test_Handbags_&_Outwear_ms.sql` 两段 This 侧 CTE 补 `product_type IN`、LP 侧 CTE（含 LP 快照库存）补 `product_type_prev IN`，两组条件不合并；子模块 1 另两个交叉视图 SQL 仅补 product_type 切片器条件（无 vs LP 指标）
+  - 文档同步：四份方案的时间口径表、指标清单、口径说明与注意事项均补上年同季映射说明；待业务确认事项 §2.1 / §3.3 / §3.5 增补四个子模块
+- **关联文件**: Dimension Cross Analysis/1 Label & Product Type Inventory Structure/Label_&_Product_Type_table.md 及同目录 3 个 .sql；Dimension Cross Analysis/2 Product Type Sales & Inventory Structure/Label_&_Division_table.md 及 test_Label_&_Division_table.sql；Dimension Cross Analysis/3 MD Sales Structure/MD_Sales_table.md 及 test_MD_Sales_table.sql；Dimension Cross Analysis/5 Platform Merchandising Performance/Platform_Merchandising_ms.md、Platform_Merchandising_Card.md（无独立测试 SQL，验证 SQL 说明未附）；Dimension Cross Analysis/7 Handbags Sales Performance/Handbags_&_Outwear_ms.md 及 test_Handbags_&_Outwear_ms.sql；待业务确认事项_product_type上年同季口径.md
+- **备注**: 商品维度行 / 图例字段来源均为 Slicer_ 维度表（用户确认）；未映射项说明——Item Stockout / Top & OPP SKUs 无 vs LP / vs LY 指标，无需调整；Handbags & Outwear 底表 s02_* 已由数据源加载层生成 product_type_prev，且 Slicer_Product_Type 与所有含 product_type 的事实表建立 1:N 关系，映射方式适用。另需核对：`维度复用/数据源/s02_inventory_stock_sales_detail_d.sql` 与 `_spu.sql` 的参考定义中 CASE 计算缺少 `END AS product_type_prev` 别名行（s02_trade 定义完整），请确认 Power Query 实际写法；product_type 切片器未选（全选）时基线比 Last Period 原始合计少算部分行，属既有待确认事项 §3 范围
+
+## [2026-12-09 11:00] DAX 修改 + 测试 SQL 重构 — LP 基线改为 product_type 上年同季映射（字段参数事实表行，双层移除）（Handbags Sales Analysis by Dimension v1.1 → v1.2）
+
+- **模块**: Dimension Cross Analysis - 8 Handbags Sales Analysis by Dimension
+- **任务**: 矩阵行来自字段参数（五个字段均为 `s02_trade_sku_data_d` 事实表列，含 product_type），同时受全局多选切片器 `Slicer_Product_Type` 经 1:N 传导；LP 基线需按上年同季映射，度量名称不变
+- **操作**: 修改
+- **变更内容**:
+  - `Handbags Sales LP SLS Amt% Value`（§4.5）3 处改造：LP 销售分子、LP 占比分母；`Handbags Sales LP EOH Unit Value`（§4.12）1 处 LP 快照库存
+  - 两层筛选源同时处理：`REMOVEFILTERS('Slicer_Product_Type')` 只去切片器传导，Season 上到行轴时事实表列 `product_type` 还有行级筛选，必须再 `REMOVEFILTERS('s02_trade_sku_data_d'[product_type])`；只移除其中一层会让 `product_type = 当前季` 与 `product_type_prev = 当前季` 交集为空
+  - LP 销售分子按行取值：`ISINSCOPE(trade[product_type])` + `VALUES(trade[product_type])`，Season 行取上一季（FA26 行 → prev FA25），其他行模式 / 小计 / 总计回退切片器选中值；用布尔 IF 内嵌于 FILTER 实现（不返回表变量）
+  - LP 销售分母用切片器外部选中值构造 prev 过滤器（`__PrevFilterTradeTotal`），不能复用行值，否则占比恒 100%；分母 ALLSELECTED 保留 spu_model / ax_sub_class / ax_class / sku_size 四列，对 fact[product_type] 与切片器显式 REMOVEFILTERS，规避 ALLSELECTED(product_type) 与 REMOVEFILTERS 的语义冲突
+  - LP 快照库存（§4.12）：CALCULATETABLE 加 `REMOVEFILTERS('Slicer_Product_Type')`，Season 谓词由 `product_type IN 行值` 改为 prev 布尔 IF（行值 / 切片器选中值切换）
+  - 只移除 product_type 列，绝不对事实表整表 REMOVEFILTERS（否则品类 / 行维度 / 渠道筛选全被清空）
+  - 测试 SQL `test_Handbags_Sales_ms.sql` 四段重构：This 侧 CTE `product_type IN`、LP 侧 CTE `product_type_prev IN`，两组不合并；LP 占比分母改用标量 `trade_total_lp`（prev 选中值合计）；五维明细段 LP 按 `product_type_prev AS product_type` 分组并与行 product_type 关联
+  - 文档同步：版本头、关联维度、筛选影响范围、§1.3 / §1.5 口径表、§3.1–§3.3 分层说明、新增 §3.5「两层移除」专节、§4.5 / §4.12 DAX、§6.2 切片器、§7 指标清单、注意事项 14
+- **关联文件**: Dimension Cross Analysis/8 Handbags Sales Analysis by Dimension/Handbags_Sales_ms.md；同目录 test_Handbags_Sales_ms.sql；待业务确认事项_product_type上年同季口径.md
+- **备注**: 度量名称不变；Season 未上到行轴时事实表列无行级筛选，第二层移除为无害的一致性写法；切片器未选（全选）时 LP 只含 prev 落在切片器值域的行的边界属既有待确认事项 §3 范围
+
+## [2026-12-18 11:06] DAX 新建 — Label & PT Table 主视图行过滤度量 + 文档按新规范整理（v1.6）
+
+- **模块**: Dimension Cross Analysis - Label & Product Type Inventory Structure
+- **任务**: 主视图表格隐藏当期无销售金额且期末库存数量不大于 0 的商品行
+- **操作**: 新建 + 文档调整
+- **变更内容**:
+  - 新增 `Label & PT Table Row IsVisible`（§4.43）：`[Label & PT Table SLS Amt Value] <> 0 OR [Label & PT Table EOH Unit Value] > 0` → 1，否则 0；Display Folder 为 `Label & Product Type Inventory Structure\Visual Filters`；比较前用 `ISNUMBER` 判断（兼容「空值变横杠」计算组，该计算项会把空值改写为文本 "-"）
+  - 主视图表格视觉对象级别筛选加入 `[Label & PT Table Row IsVisible] = 1`；条件是「或者」关系，需合并在一个度量值内判断，不能拆成两张筛选卡片（多卡片为「并且」）
+  - 隐藏范围：整行为空、整行为 0、有 0 有空的行；与 `Label & Product Dimensions Table IsEmpty`（只判断是否为空）的隐藏范围不同
+  - 同步更新 §3.1 度量值分层 / §3.5 命名与 Display Folder / §5 度量值清单（20 → 21 个）/ §6.1 主视图表格配置 / 注意事项 16
+  - 文档按新规范整理：顶部版本行改为 `> **版本**: v1.6` + `> **功能说明**: ...`；正文 11 处版本标注移除（§1.3、§4.15、§4.17 注释、§6.4、§7.4、注意事项 1 / 8 / 14 / 15），DAX 代码未改动
+- **关联文件**: Dimension Cross Analysis/1 Label & Product Type Inventory Structure/Label_&_Product_Type_table.md
+- **备注**: 原顶部版本历史摘要迁入本日志——v1.5（vs LP 商品维度改上年同季，详见 2026-12-09 条目）；v1.4（新增 SLS Amt / EOH Amt 绝对金额指标，详见 2026-12-04 条目）；v1.3（YTD ST% 改全渠道口径）；v1.2（MD 分子由 md_net_sales_amt 改为 net_sales_amt）；v1.1（商品维度 category → ax_class，占比分母 ALLSELECTED 改为六个商品维度表整表移除）。判断条件只含 SLS Amt 与 EOH Unit，这两个值为 0 或为空的行即使 YTD ST%、MD 有值也会被隐藏。
+
+## [2026-12-18 15:13] DAX 新建 — Label & Division Table 分组表行过滤度量 + 文档按新规范整理（v1.4）
+
+- **模块**: Dimension Cross Analysis - Product Type Sales & Inventory Structure
+- **任务**: Division / Label 分组表隐藏本期、LP、LY 六个金额全为空或 0 的 AX_Class 行
+- **操作**: 新建 + 文档调整
+- **变更内容**:
+  - 新增 `Label & Division Table Row IsVisible`（§4.24）：`[SLS Amt TY] <> 0 OR [EOH Amt TY] > 0 OR [SLS Amt LY] <> 0 OR [EOH Amt LY] > 0 OR [SLS Amt LP] <> 0 OR [EOH Amt LP] > 0` → 1，否则 0；六个值分别引用 §4.18–§4.23 的金额度量；Display Folder 为 `Label & Division Table\Visual Filters`；比较前用 `ISNUMBER` 判断（兼容「空值变横杠」计算组）
+  - Division 分组表（§6.1）与 Label 分组表（§6.2）视觉对象级别筛选加入 `[Label & Division Table Row IsVisible] = 1`；§6.1 原「六个指标全为 BLANK 的行由表格自动隐藏」改为由行过滤度量控制；六个条件是「或者」关系，需合并在一个度量值内判断，不能拆成多张筛选卡片
+  - 隐藏范围：六期金额全为空或 0 的行；与 `Label & Division Dimensions IsEmpty`（只判断六个展示指标是否为空）的隐藏范围不同，分组表不要同时挂 IsEmpty
+  - 同步更新 §3.1 度量值分层 / §3.5 命名与 Display Folder / §5 度量值清单（16 → 17 个）/ §6.1 §6.2 表格配置 / 注意事项 10 的行可见性说明，新增注意事项 12
+  - 文档按新规范整理：顶部版本行改为 `> **版本**: v1.4` + `> **功能说明**: ...`；正文版本标注移除（§1.2、§3.1、§3.3、§4.5–§4.16 注释、§4.18–§4.23 标题与注释、§5、§6.1、§7、注意事项 6 / 10 / 11），DAX 代码未改动
+- **关联文件**: Dimension Cross Analysis/2 Product Type Sales & Inventory Structure/Label_&_Division_table.md
+- **备注**: 原顶部版本历史摘要迁入本日志——v1.3（LP / LY 基线商品维度改上年同季，详见 2026-12-09 条目）；v1.2（vs LP / vs LY 改金额同比口径，新增 6 个金额度量，Display 由 bp 改为百分比整数）；v1.1（商品维度 category → ax_class，占比分母 ALLSELECTED 改为维度表整表移除）。
+
+## [2026-12-18 15:26] DAX 新建 + 修改 — Label & Division Table 行过滤的库存判断由 EOH Amt 改为 EOH Unit（v1.5）
+
+- **模块**: Dimension Cross Analysis - Product Type Sales & Inventory Structure
+- **任务**: 行过滤度量中的期末库存判断由库存金额改为库存数量
+- **操作**: 新建 + 修改
+- **变更内容**:
+  - 新增 3 个内部引用度量（§4.25–§4.27）：`Label & Division Table EOH Unit TY Value` / `EOH Unit LP Value` / `EOH Unit LY Value`，时间口径与结构同对应的 EOH Amt 度量，仅聚合字段由 `msrp_inv_amt` 改为 `inv_qty`；Display Folder 为 `Label & Division Table\Base Metrics`；不直接进视觉对象、不做 Display，需在 PBI 内新建
+  - 修改 `Label & Division Table Row IsVisible`（§4.24）：三个库存条件由 `[EOH Amt TY / LP / LY] > 0` 改为 `[EOH Unit TY / LP / LY] > 0`，销售金额条件不变；度量名称不变
+  - 同步更新 §3.1 度量值分层 / §5 度量值清单（17 → 20 个）/ §6.1 表格配置 / 注意事项 12 / 顶部功能说明
+- **关联文件**: Dimension Cross Analysis/2 Product Type Sales & Inventory Structure/Label_&_Division_table.md
+- **备注**: 原 EOH Amt TY / LP / LY 三个度量继续被 vs LP / vs LY 引用，不受影响。
+
+## [2026-12-18 17:17] DAX 新建 — Platform Merchandising 矩阵行过滤度量 + 文档按新规范整理（v1.4）
+
+- **模块**: Dimension Cross Analysis - Platform Merchandising Performance（子模块八）
+- **任务**: 矩阵挂载「空值变横杠」计算组后，隐藏 TTL 本期 / 上期均无销售且期末无库存的行
+- **操作**: 新建 + 文档调整
+- **变更内容**:
+  - 新增 `Platform Merchandising Row IsVisible`（§4.8）：TTL 口径下判断 `[SLS Amt TY] <> 0 OR [EOH Unit TY] > 0 OR [SLS Amt LY] <> 0` → 1，否则 0；Display Folder 为 `Platform Merchandising Performance\Visual Filters`
+  - 三个值的取法：本模块列指标没有 SLS Amt 绝对值这一 ColType，SLS Amt TY / LY 在度量值内直接计算（TTL 用 ALLSELECTED 渠道列、品牌 `[brand] IN VALUES(Slicer_Label_Default_Value[label])`；TY 取 This Period 区间，LY 取 Last Period 区间并按 product_type_prev 上年同季，口径同 `LY Base Value` 的 `__SLSAmt_Last`）；EOH Unit TY 引用 `Platform Merchandising Act Base Value`，`REMOVEFILTERS` 列维度表整表后以 ChannelGroup = "Platform" + Label_Value = "TTL" + ColType = "EOH Units" 固定取值
+  - 比较前用 `ISNUMBER` 判断（兼容「空值变横杠」计算组）；矩阵视觉对象级别筛选加入 `[Platform Merchandising Row IsVisible] = 1`
+  - `Cell Display` 不改动：仍对空值返回 BLANK()，由计算组显示为 "-"；整列为空的列显示为整列 "-"
+  - 同步更新 §3.1 度量值分层 / §5 度量值清单（7 → 8 个）/ 注意事项 13，新增注意事项 20
+  - 文档按新规范整理：顶部改为 `> **版本**: v1.4` + `> **功能说明**: ...`，删除原「版本记录」区块；正文版本标注移除（§1.2、§3.5、§3.6、§4.1 注释、注意事项 5 / 8 / 10 / 16–19），DAX 代码未改动
+- **关联文件**: Dimension Cross Analysis/5 Platform Merchandising Performance/Platform_Merchandising_ms.md
+- **备注**: 原顶部版本历史摘要迁入本日志——v1.3（vs LP 基线商品维度改上年同季，详见 2026-12-09 条目）；v1.2（ST% 改全渠道口径，SLS Amt% 分母改 Slicer_Framework / Slicer_Category 整表写法）；原「版本记录」区块：v1.2（2026-11-20，品牌筛选器改为 Slicer_Label_Default_Value 断开维度，度量值内 VALUES + brand IN 显式过滤，页面原 Slicer_Label 切片器移除）、v1.1（2026-11-20，TTL 组 EOH 拆为 EOH Units / EOH Amt / EOH Amt% 三列，列指标表 64 → 68 行）。上线后需核对：总计行是否只统计保留的行；行过滤度量值在每个单元格上多计算三个基础值，矩阵 68 列，留意打开速度。
+
+## [2026-12-18 17:39] DAX 新建 + 修改 — Handbags & Outwear 矩阵行过滤度量 + Cell Display 空值显示 "-"（v1.3）
+
+- **模块**: Dimension Cross Analysis - Handbags Sales Performance（子模块十）
+- **任务**: 隐藏 TTL 本期无销售金额且期末库存数量不大于 0 的行；保留行内的空值显示 "-"
+- **操作**: 新建 + 修改 + 文档调整
+- **变更内容**:
+  - 新增 `Handbags & Outwear Sales Row IsVisible`（§4.8）：TTL 口径下判断 `[SLS Amt TY] <> 0 OR [EOH Unit TY] > 0` → 1，否则 0；本模块不涉及 LY / LP 的行过滤；两个值引用 `Handbags & Outwear Sales Act Base Value`，`REMOVEFILTERS` 列维度表整表后以 ChannelGroup = "Store" + Label_Value = "TTL" + ColType = "SLS Amt" / "EOH" 固定取值；Display Folder 为 `Handbags Sales Performance\Visual Filters`；比较前用 `ISNUMBER` 判断
+  - `Handbags & Outwear Sales Cell Display`（§4.5）：空值分支由 `BLANK()` 改为 `"-"`（业务已在模型中修改，本次同步文档并修正注释中的度量名称）；矩阵不挂计算组
+  - 矩阵视觉对象级别筛选加入 `[Handbags & Outwear Sales Row IsVisible] = 1`
+  - 同步更新 §3.1 度量值分层 / §3.6 Display Folder / §5 度量值清单（7 → 8 个）/ 注意事项 4、7，新增注意事项 17
+  - 文档按新规范整理：顶部版本行改为 `> **版本**: v1.3` + `> **功能说明**: ...`；正文版本标注移除（§1.2、§1.3、§3.2、§3.3、§3.5、§4.1 注释、注意事项 6 / 15 / 16），DAX 代码除 Cell Display 注释外未改动
+- **关联文件**: Dimension Cross Analysis/7 Handbags Sales Performance/Handbags_&_Outwear_ms.md
+- **备注**: 原顶部版本历史摘要迁入本日志——v1.2（LP 基线商品维度改上年同季，详见 2026-12-09 条目）；v1.1（ST% 改全渠道口径）；v1.0 为首版。整列为空的列显示为整列 "-"。本模块总计行本就为品类全量语义（注意事项 5），行过滤后总计是否只统计保留的行需在模型中核对。
+
+## [2026-12-18 17:52] DAX 新建 — Handbags Sales by Dimension 行过滤度量 + LP 销售金额中间度量（v1.3）
+
+- **模块**: Dimension Cross Analysis - Handbags Sales Analysis by Dimension（子模块十一）
+- **任务**: 隐藏本期 / LP 均无销售金额且期末库存数量不大于 0 的行
+- **操作**: 新建 + 文档调整
+- **变更内容**:
+  - 新增 `Handbags Sales LP SLS Amt Value`（§4.19，中间度量值）：Last Period 区间净销售金额，口径同 `Handbags Sales LP SLS Amt% Value` 的分子（Button_Store_Name 渠道上下文 + product_type 上年同季两层移除），不做占比，保留 CNY 原值；仅被行过滤度量引用，不进视觉对象，需在 PBI 内新建
+  - 新增 `Handbags Sales Row IsVisible`（§4.20）：`[SLS Amt TY] <> 0 OR [EOH Unit TY] > 0 OR [SLS Amt LP] <> 0 OR [EOH Unit LP] > 0` → 1，否则 0；四个值分别引用 `Handbags Sales SLS Amt Value` / `EOH Unit Value` / `LP SLS Amt Value` / `LP EOH Unit Value`；Display Folder 为 `Handbags Sales by Dimension\Visual Filters`；比较前用 `ISNUMBER` 判断
+  - 视觉对象级别筛选由 `Handbags Sales IsEmpty = 1` 改为 `Handbags Sales Row IsVisible = 1`（二者不要同时挂）；不使用「空值变横杠」计算组，空值 "-" 由各 Display 度量值输出
+  - 排序配置写入 §6.1：以 `Handbags Sales SLS Amt Value` 作为排序键（列宽 0 隐藏），展示列使用 Display 度量值
+  - 同步更新 §3.1 度量值分层 / §5 度量值清单（10 → 12 个，LP 中间度量值 2 → 3 个）/ §6.1 视觉对象配置 / 注意事项 10，新增注意事项 15
+  - 文档按新规范整理：顶部版本行改为 `> **版本**: v1.3` + `> **功能说明**: ...`；正文版本标注移除（文件头、§1.2、§1.3、§1.5、§1.6、§3.1、§3.3、§4.15 注释、§7、注意事项 5），DAX 代码未改动
+- **关联文件**: Dimension Cross Analysis/8 Handbags Sales Analysis by Dimension/Handbags_Sales_ms.md
+- **备注**: 原顶部版本历史摘要迁入本日志——v1.2（vs LP 基线商品维度改上年同季，详见 2026-12-09 条目）；v1.1（ST% 改全渠道口径）；v1.0 为首版。`Handbags Sales IsEmpty` 保留不删，只判断是否为空，隐藏范围与行过滤度量不同。
+
 ---
+
+## [SKU Sales Tracking] 模块
+
+## [2026-10-13 10:30] DAX 新建 — Top Size Sales Performance 表格解决方案
+
+- **模块**: SKU Sales Tracking - Top Size Sales Performance
+- **任务**: Sales / Inventory 双视图 Top4 category 尺码结构占比表格（SLS Amt% / LP SLS Amt% / vs LP；EOH Amt% / LP EOH Amt% / vs LP）
+- **操作**: 新建
+- **变更内容**:
+  - 新建解决方案文档 `SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md`（14 个度量值 + 表格视觉对象配置）
+  - Rank 度量值 2 个：`Top Size Sales Category Rank`（This Period sum(net_sales_amt) 降序）、`Top Size Inventory Category Rank`（This Period 最后一天 sum(msrp_inv_amt) 降序），用于表格视觉级筛选器固定 Top1~Top4 category
+  - Sales 三指标 Value + Display：SLS Amt% / LP SLS Amt%（分母 category + size category 层级，REMOVEFILTERS(sku_size)）、vs LP（差值 bp，×10000 在 Display 层）
+  - Inventory 三指标 Value + Display：EOH Amt% / LP EOH Amt%（期末快照日单日时点，end period 范围内最后一天回退保护）、vs LP
+  - 表格行筛选机制：视觉级筛选器 Rank = N 且 Value 不为空，仅显示本期有数据的 category + size category + size 组合
+- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
+- **备注**: net_sales_amt 为取数新增列（ROUND(product_qty × sales_price, 6)，业务确认）；inv 表无 platform / shop_name 字段，Inventory 指标不受渠道筛选影响（业务确认接受）；Sales/Inventory 视图切换由页面按钮 + 书签实现，不在度量值范围内
+
+## [2026-10-14 09:30] DAX 修复 — Top Size Category Rank 恒返回 1
+
+- **模块**: SKU Sales Tracking - Top Size Sales Performance
+- **任务**: 修复两个 Rank 度量值在表格中每行均返回 1、视觉级筛选器 Rank = 1 放行全部行的问题
+- **操作**: 修改
+- **变更内容**:
+  - `Top Size Sales Category Rank` / `Top Size Inventory Category Rank`：__Ranking 候选集 @Amt 的 CALCULATE 补充 `ALL(sku_size_category, sku_size)`，使候选金额与 __CurrentCategoryAmt 同为 category 粒度
+  - 根因：视觉对象行字段在每行残留 sku_size_category / sku_size 筛选，上下文转换只添加候选 category 筛选不清除残留筛选 → 候选金额被限制在当前行尺码内，而对比值为 category 全尺码真实金额（恒为最大）→ RANKX 恒返回 1
+  - 同步更新方案文档 §4.1 / §4.2 代码与注释、注意事项新增第 12 条（排名候选集口径一致）
+- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
+- **备注**: 修复后非 Top1 category（如 Belts/mail accessories）返回真实排名，被 Rank = N 筛选器正确过滤，Top1 表格仅显示真实第一名 category
+
+## [2026-10-14 11:00] 文档补充 — Rank 显示值验证现象说明
+
+- **模块**: SKU Sales Tracking - Top Size Sales Performance
+- **任务**: 说明视觉级筛选器 Rank = N 生效后，拖入表格的 Rank 显示值恒为 1 的上下文机制
+- **操作**: 修改（仅文档，无度量值变更）
+- **变更内容**:
+  - 方案文档注意事项新增第 13 条：筛选器取值发生在筛选生效前（真实排名，行正确保留）；显示值在筛选后上下文重新评估（视觉内仅剩单 category，其余候选与组合筛选冲突取 BLANK，故恒显示 1），不影响筛选正确性
+- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
+- **备注**: 验证真实排名需临时移除视觉级筛选器；Rank 为辅助度量不建议展示给最终用户
+
+## [2026-10-14 15:00] DAX 修复 + 新增 — Rank 空字符排除、当期具体值度量与行排序键
+
+- **模块**: SKU Sales Tracking - Top Size Sales Performance
+- **任务**: ① 修复空白/空字符 category 占据排名 1 导致 Top1~4 筛选异常；② 新增当期具体值度量 2 个；③ 新增表格行排序键 2 个（字母尺码 > 数字尺码 > 其余，组内占比升序）
+- **操作**: 修改 / 新建
+- **变更内容**:
+  - `Top Size Sales Category Rank` / `Top Size Inventory Category Rank`：候选集与 RETURN 增加 LEN(TRIM()) > 0 排除空字符 category（数据中 NULL 与 "" 并存，空字符非 BLANK 且金额最大占据排名 1；视觉级 category 筛选器被候选集 ALL(category) 移除而无效，必须在度量值内部排除）
+  - 新增 `Top Size Sales SLS Amt Value`（This Period 区间当期净销售金额）/ `Top Size Inventory EOH Amt Value`（This Period 最后一天期末库存金额，时点数）
+  - 新增 `Top Size Sales Sort Key` / `Top Size Inventory Sort Key`：三级排序键编码（L1 分组优先级：含"字母尺码"=0、含"数字尺码"=1、其余=2；L2 同优先级按分组当期金额降序；L3 组内按占比升序），表格按排序键升序排序；L3 候选 FILTER 排除 BLANK（升序 RANKX 中 BLANK 计为更小值会虚增组内排名）
+  - 方案文档新增 §3.5 行排序机制、§4.15~4.18 度量值，更新 §5 清单 / §6 血缘图 / §7 表格配置（排序操作 + 移除 category 空白筛选说明）/ §8 注意事项 4、7、14
+- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
+- **备注**: 组内占比升序与金额升序等价（同分组分母相同）；排序键编码系数要求分组数与组内 size 数 < 1,000
+
+## [2026-10-14 16:30] 文档补充 — Sort Key L2 分组排名机制说明
+
+- **模块**: SKU Sales Tracking - Top Size Sales Performance
+- **任务**: 补充 §3.5 中 L2 分组排名的分工说明与示例（金额与优先级错开的对照表）
+- **操作**: 修改（仅文档，无度量值变更）
+- **变更内容**:
+  - 方案文档 §3.5 新增 L2 说明：L1 定层（跨优先级顺序）、L2 定同层内分组先后（分组当期金额降序）、L3 定组内行序（占比升序）；__GroupRank 为全部分组统一排名，L1 权重主导下与分层排名等价
+- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
+- **备注**: 无
+
+## [2026-10-14 18:00] 测试 SQL 新建 — Top Size Sales Performance 八段测试 SQL
+
+- **模块**: SKU Sales Tracking - Top Size Sales Performance
+- **任务**: 输出 Sales Top1~4 + Inventory Top1~4 八段测试 SQL（MySQL 8.0+ 语法），验证八个表格视觉对象数值口径
+- **操作**: 新建
+- **变更内容**:
+  - 新建 `SKU Sales Tracking/1 Top Size Sales Performance/test_Top_Size_Sales_Performance_table.sql`（八段独立查询 + 统一参数区）
+  - Sales 段（1~4）：category 级 RANK() 竞争排名（This Period SUM(ROUND(product_qty×sales_price,6)) 降序）→ 取 rank=N category → size 组合输出 SLS_Amt_Value / SLS_Amt_Pct / LP_SLS_Amt_Pct / Vs_LP / Vs_LP_Bp
+  - Inventory 段（5~8）：排名与指标均为期末时点（dt = '2026-07-25' / '2025-07-26'），输出 EOH_Amt_Value / EOH_Amt_Pct / LP_EOH_Amt_Pct / Vs_LP / Vs_LP_Bp
+  - 口径还原：dt 日期字段、net_sales_amt 行级 ROUND 等价还原、category 空字符/空白排除（TRIM(category) <> ''）、占比分母 = category + sku_size_category（窗口 PARTITION）、CASE 无 ELSE 对应 DAX SUM 空集 BLANK、行序对应 Sort Key 三级编码（L1/L2/L3）
+- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/test_Top_Size_Sales_Performance_table.sql
+- **备注**: division 单选参数化为 SET @division（默认 'WM'，改后需重跑全部八段）；Platform / Store Name 全选等价不筛选；inv 表无渠道字段，Inventory 段仅 date + Division 筛选；并列第 1 时 Top2 段返回空集（与 DAX RANKX 竞争排名一致）
+
+## [2026-10-14 20:30] DAX 修复 — Sort Key 新增 L4 决胜排名（并列行序确定）
+
+- **模块**: SKU Sales Tracking - Top Size Sales Performance
+- **任务**: 解决组内占比精确相等并列时 Sort Key 同值、行序不确定的问题（XL/XXL 同为 1003 现象）
+- **操作**: 修改
+- **变更内容**:
+  - `Top Size Sales Sort Key` / `Top Size Inventory Sort Key`：新增 __TieRank 第四级决胜（按 sku_size 名称字典序升序，COUNTROWS(FILTER(ALL(sku_size), sku_size < 当前值)) + 1），编码升级为优先级×1e9 + 分组排名×1e6 + 组内排名×1e3 + 决胜排名，保证排序键全局唯一、行序确定
+  - 方案文档 §3.5 升级为四级编码表并列语义说明（L3 竞争排名：占比精确相等才并列，同分组下等价于金额分毫不差；展示值舍入后肉眼不可辨），L2 示例区间同步 1e9 编码；§4.17/4.18 代码与头部注释、§5 清单、§7 排序说明、§8 注意事项 7/14/15 同步
+- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
+- **备注**: 并列本身是 RANKX 竞争排名预期行为非计算错误；后续用户报告 XL/XXL 金额不同仍同 Key，已提供诊断度量（拼接未舍入金额/占比/分组标签）与源侧 SQL 验证行值归属——升序排列中 602K 不可能夹在 4.3M 与 8.7M 之间，待诊断结果确认是否存在行对齐偏移或真 bug
+
+## [2026-10-14 22:00] DAX 修复 — Sort Key 候选迭代被视觉级度量筛选器污染（XXL 名次虚增）
+
+- **模块**: SKU Sales Tracking - Top Size Sales Performance
+- **任务**: 修复 Rank = 1 视觉级筛选器生效时，XXL 行 L3 组内名次虚增 1（PctRank 2→3、Sort Key 1002→1003）且 XL 同为 1003 的问题；源侧 SQL 与 Power BI 实证两行金额/占比均不同，非真实并列；取消筛选器后排名恢复正确
+- **操作**: 修改
+- **变更内容**:
+  - `Top Size Sales Sort Key` / `Top Size Inventory Sort Key`：L2/L3 候选值计算重构——新增分组锚点 VAR（__Category / __SizeCategory）；候选 CALCULATE 改用 REMOVEFILTERS(category, sku_size_category, sku_size 三列组合) 清除行筛选与视觉级复合组合筛选（保留 Division/Platform/Store 外部筛选）+ TREATAS 重建候选三元组；候选值一次计算物化为 [@GroupValue]/[@Pct] 列，FILTER 与 RANKX 共用物化值
+  - 根因：Rank = N 度量筛选器落地为跨列组合筛选，单列 ALL/REMOVEFILTERS 清不掉；候选上下文转换与组合筛选取交集时，当前行自身 size 候选在 RANKX 迭代阶段取 BLANK（FILTER 物化阶段非空、两阶段不一致），升序下被计入“小于当前值”致名次虚增 1（与注意事项 13 Rank 显示恒 1 同源）
+  - 方案文档 §3.5 新增候选上下文净化说明；§4.17/4.18 代码与头部注释同步；§8 新增注意事项 16
+- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
+- **备注**: 修复后 L4 决胜与四级编码不变；Rank 度量（Category Rank）不受影响（仅作筛选，显示值恒 1 属预期现象 13）；上一轮 L4 决胜变更已另条记录
+
+## [2026-10-15 09:30] DAX 修复 — Sort Key L3 空值垫底与上期值边界说明
+
+- **模块**: SKU Sales Tracking - Top Size Sales Performance
+- **任务**: ① 当期占比为空的行排在分组最后（原升序 RANKX 中 BLANK 计为更小值浮到组内最前，如 XXL 行 EOH Amt% 空、LP 有值排序异常）；② 澄清过滤当期空值行对上期值计算的影响
+- **操作**: 修改
+- **变更内容**:
+  - `Top Size Sales Sort Key` / `Top Size Inventory Sort Key`：L3 增加空值垫底——候选 [@Pct] 与 value 参数双侧把 BLANK 映射为 1E15 哨兵值（同构避免两阶段不一致），空值行排在分组最后且不占正序名次；外层 ADDCOLUMNS 嵌套新增 [@RankValue] 列
+  - 方案文档 §3.5 L3 规则与新增空值垫底说明（真 BLANK 垫底 vs 0% 小值按真实值排序的区分）；§4.17/4.18 代码与头部注释同步；§8 注意事项 6 重写（行显示范围与空值边界：真 BLANK 被「不为空」筛选器排除，小值 0% 保留展示），新增注意事项 17（空值垫底机制 + LP 类 Value 按行组合独立计算不受行级过滤影响 + 零值与真空区分）
+- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
+- **备注**: 过滤当期空值行不会影响剩余行的上期值（LP 按行内组合独立计算），但会丢掉被过滤行自身承载的上期信息——需展示上期信息时应保留行并垫底而非过滤；「不为空」筛选器排不掉 0% 小值行（非 BLANK）
+
+## [2026-10-15 10:30] 文档补充 — LP 占比分母的上卷语义澄清
+
+- **模块**: SKU Sales Tracking - Top Size Sales Performance
+- **任务**: 澄清「过滤当期空值行后，LP 占比分母是否也会丢掉被过滤行的上期金额」的边界问题
+- **操作**: 修改（仅文档，无度量值变更）
+- **变更内容**:
+  - 方案文档注意事项 17② 扩写：LP 分母经 REMOVEFILTERS(sku_size) 上卷至 category + size category 层级，汇总覆盖该分组底层数据中的全部 size（含被表格过滤掉的行组合的上期金额）；视觉级度量筛选器只决定行组合显示与否、不向其他行度量值注入列筛选，sku_size 列筛选器/切片器也会被分母 REMOVEFILTERS(sku_size) 移除；并注明 LP 分母为普通 CALCULATE + REMOVEFILTERS 模式，不受注意事项 16 候选迭代类污染影响
+- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
+- **备注**: 结论——过滤当期空值行不会改变剩余行的 LP 分子分母，代价仅为丢掉被过滤行自身承载的上期信息
+
+## [2026-10-15 15:30] 方案新建 — Top Color Sales Performance 双表格解决方案（Top10 密集排名）
+
+- **模块**: SKU Sales Tracking - Top Color Sales Performance
+- **任务**: 依据口径文档子模块三【Sales】+ 子模块四【Inventory】，产出 Color 行维度双表格（Sales / Inventory 并排）完整解决方案，每表 4 列指标（SLS Amt / SLS Amt% / SLS Unit / SLS Unit%；EOH Amt / EOH Amt% / EOH Unit / EOH Unit%）
+- **操作**: 新建
+- **变更内容**:
+  - 新建 `SKU Sales Tracking/2 Top Color Sales Performance/Top_Color_Sales_Performance_table.md`（18 个度量值 = 2 个 Color Rank + 8 个指标 Value + 8 个指标 Display）
+  - Color Rank 为 DENSE 密集排名（金额并列共享名次、下一名次不跳号，RANKX(..., DESC, Dense)），视觉级筛选器「介于 1 与 10」固定 Top10 行；空白/空字符/当期无金额 color 返回 BLANK 被区间筛选排除（仅配「≤ 10」会放行 BLANK，已标注）；行排序按 SLS Amt Value / EOH Amt Value 降序（Value 列拖入值区域收窄列宽作排序依据）
+  - 占比类分母为全量 color（REMOVEFILTERS(color_name) 上卷，含 Top10 之外颜色与空白 color_name 金额），Top10 行占比加总 < 100%；§9 标注拓展为 Top10 color 集合分母的修改方式（__Top10Colors CALCULATETABLE 限定，Rank 判定与视觉级筛选器同源）
+  - 金额类（SLS Amt / EOH Amt Value）Value 层完成币种汇率换算（原始 RMB ÷ Currency_ExchangeRate），Display 层拼接币种符号（Slicer_Currency_Selection）
+  - SLS Unit% 分母口径修正：口径文档原文 sum(sales_qty) 字段在 s02_trade_sku_data_d 数据字典与取数 SQL 中均不存在，经业务确认修正为 sum(product_qty)（与分子同字段）
+  - EOH 系列期末单日时点 + end period 快照回退（快照日 REMOVEFILTERS(整表) 全表确定性取值）；Inventory 侧不受渠道筛选（inv 表无 platform / shop_name）
+  - 新建配套测试 SQL `test_Top_Color_Sales_Performance_table.sql`（Sales / Inventory 两段：row_agg → color_rank(DENSE_RANK + 空白排除) → total(全量分母) → Top10 输出）
+- **关联文件**: SKU Sales Tracking/2 Top Color Sales Performance/Top_Color_Sales_Performance_table.md、SKU Sales Tracking/2 Top Color Sales Performance/test_Top_Color_Sales_Performance_table.sql
+- **备注**: Sales Top10 排名受 date + Platform + Store Name + Division 影响，Inventory Top10 仅受 date + Division 影响（口径限制同 Top Size 板块，已与业务确认）；DENSE 并列时排名 ≤ 10 的行数可能超过 10 行（密集名次共享，已在注意事项 5 标注）
+
+## [2026-10-15 16:30] DAX 重构 — Color Rank 改用新版 RANK 窗口函数（名称决胜唯一名次）
+
+- **模块**: SKU Sales Tracking - Top Color Sales Performance
+- **任务**: ① 解答 color_name 空值行排名显示（BLANK 空单元格，被「介于 1 与 10」区间筛选排除，候选集不占名次）；② 两个 Color Rank 度量由 RANKX Dense 改写为新版 RANK 窗口函数，排名语义从「金额并列共享名次」改为「金额降序 + color_name 字母序决胜的严格唯一名次」（经业务确认）
+- **操作**: 修改
+- **变更内容**:
+  - `Top Color Sales Color Rank` / `Top Color Inventory Color Rank`：RANKX(候选集, value 参数, Dense) 重构为 RANK(DENSE, relation, ORDERBY(金额 CALCULATE, DESC, color_name, ASC))——无 value 参数，当前行经 ORDERBY 中的 relation 列（color_name）与 relation 行匹配确定名次；relation = FILTER(ALL(color_name)) 同时排除空白/空字符与当期无金额候选（无金额候选不占名次，避免 BLANK 排序位置使有效 color 名次整体偏移导致区间筛选误排）
+  - 排名语义变更：金额相同的 color 按 color_name 字母序分先后（名次相邻不并列，1,2,3,4 严格连续），「Rank 介于 1 与 10」恒放行恰好 10 行（原 Dense 共享名次语义下并列可能超过 10 行）
+  - 行排序依据由 SLS Amt Value / EOH Amt Value 列降序改为 Color Rank 列升序（名次唯一 → 行序 = 金额降序 + 名称字母序决胜，金额并列行序确定）
+  - 方案文档同步：§1.2 / §3.1 / §3.2 / §3.5 / §4.1 / §4.2 / §5 / §6 / §7 / §8 注意事项 5、8 重写 + 新增注意事项 15（RANK 版本要求 2022 年 9 月+、无金额候选排除机制）/ §9 并列描述修正
+  - 测试 SQL 同步：DENSE_RANK 双列 ORDER BY（金额 DESC, color_name ASC）还原名称决胜，恰好 10 行，行序注释更新
+- **关联文件**: SKU Sales Tracking/2 Top Color Sales Performance/Top_Color_Sales_Performance_table.md、SKU Sales Tracking/2 Top Color Sales Performance/test_Top_Color_Sales_Performance_table.sql
+- **备注**: ORDERBY 金额方向为 DESC（金额最大 = 名次 1，Top10 降序）；relation 用 ALL(color_name) 而非 ALLSELECTED（候选需不受视觉级筛选器落地筛选影响，行为更确定）；金额列绑定 Display（文本含动态币种符号）无法数值排序，Rank 列兼任行排序依据
+
+## [2026-10-15 17:30] 方案新建 — Emerging Style Identification 双矩阵解决方案
+
+- **模块**: SKU Sales Tracking - Emerging Style Identification
+- **任务**: 依据口径文档子模块五【Sales】（§11）+ 子模块六【Inventory】（§12），产出 color × size 交叉矩阵（行 color_name、列 sku_size）双矩阵（Sales / Inventory 并排）解决方案，每矩阵单一占比指标
+- **操作**: 新建
+- **变更内容**:
+  - 新建 `SKU Sales Tracking/3 Emerging Style Identification/3 Emerging_Style_ms.md`（4 个度量值 = 2 个指标 Value + 2 个指标 Display）
+  - SLS Amt%：分子 = 该 color + sku_size This Period sum(net_sales_amt)（矩阵单元格上下文）；分母 REMOVEFILTERS(sku_size) 保留行 color 筛选 → 该 color 层级全 size 汇总（口径「该 color + size 占该 color」）
+  - EOH Amt%：期末快照日单日时点（REMOVEFILTERS(整表) 取 end period 最后一个有数据快照日 + 回退），分母同构收敛到该 color 层级
+  - 矩阵行列均为原始字段（color_name / sku_size），非自定义行列路由，无需断开维度表；行显示范围口径未定义 TopN，默认全部行 + 「Value 不为空」视觉级筛选
+  - 汇总单元格行为（§3.4）：行小计/总计恒 100%（分子 = 分母）、列总计 = 该 size 占 total（分母层级不同），建议关闭全部小计/总计
+  - 值绑定：默认绑 Value（列格式 #,##0%，支持热力图背景色/数据条条件格式）；Display 文本备用（不支持条件格式）
+  - 新建配套测试 SQL `test_3 Emerging_Style_ms.sql`（Sales / Inventory 两段：GROUP BY (color_name, sku_size) + SUM(SUM()) OVER (PARTITION BY color_name) 窗口还原 color 级分母，对应 REMOVEFILTERS(sku_size)）
+- **关联文件**: SKU Sales Tracking/3 Emerging Style Identification/3 Emerging_Style_ms.md、SKU Sales Tracking/3 Emerging Style Identification/test_3 Emerging_Style_ms.sql
+- **备注**: 占比分母为 color 级全量（含矩阵未显示/被筛选排除的 size 与空白 sku_size 金额）→ 可见列占比加总可能 < 100%；空白行/(Blank) 列建议视觉级筛选排除（排除后加总仍 < 100%，分母含空白 size 金额）；inv 表无渠道字段，Inventory 矩阵仅受 date + Division 影响
+
+## [2026-10-15 18:30] 方案重构 — Emerging Style 行列维度表化 + 热力 SVG（v2.0）
+
+- **模块**: SKU Sales Tracking - Emerging Style Identification
+- **任务**: 矩阵行列改为从四张维度表获取（用户已建：Dim_Sales_color_name / Dim_Sales_sku_size / Dim_Inventory_color_name / Dim_Inventory_sku_size，distinct + 非空白过滤），占比分母限定维度表字段值（整行相加 100%），新增行/列可见性与 SVG 热力度量
+- **操作**: 重构
+- **变更内容**:
+  - `3 Emerging_Style_ms.md` 升级 v2.0（度量值 4 → 10 个）：每视图新增 Is_Matrix_Row / Is_Matrix_Col（MAXX 遍历 ALLSELECTED(对侧维度表) 逐候选复刻单元格 Value，CALCULATE 上下文转换使 Value 内 SELECTEDVALUE 读到候选值）+ SVG（背景/字体四点三段插值，双 ISINSCOPE 明细判定，空值三段 RETURN：总计 BLANK / 空值且行列均有效才返回灰色占位 SVG、否则 BLANK / 有值直接 SVG）
+  - Value 重构：行列值经 SELECTEDVALUE 从维度表读取 + 显式等值桥接事实表；分母 `事实表[color_name] = 当前行值 + TREATAS(ALLSELECTED(Dim_xxx_sku_size), 事实表[sku_size])` 限定维度表 size 值范围——空白 sku_size 金额不进分母，同一 color 行全部 size 列占比相加 = 100%（用户明确口径）
+  - 矩阵配置：值字段绑 Value + 条件格式图像 URL 绑 SVG；关闭小计/总计与「显示无数据的项」；可见性度量不配视觉级筛选器（视觉筛选器按行字段定粒度、列向无法对称过滤，行列双向抑制统一在 SVG 内调用）
+  - 测试 SQL 同步：WHERE 增 color_name / sku_size 非空白过滤（对应维度表限定），新增整行加总 = 100% 验证说明
+- **关联文件**: SKU Sales Tracking/3 Emerging Style Identification/3 Emerging_Style_ms.md、test_3 Emerging_Style_ms.sql
+- **备注**: 维度表与事实表建不建一对多关系均可（显式等值桥接两种建模行为一致）；SVG 插值色标与 Co-Purchase 热力矩阵同款（0%→#d8dee5→30%→#95afcf→50%→#0c2340→100%→#000000，字体白色提前到 35%）；Value 按明细单元格设计，汇总位置 SELECTEDVALUE=BLANK 不可用（小计/总计已关闭 + SVG 层 ISINSCOPE 排除）
+
+## [2026-10-16 16:30] 方案新建 — Series Sales Performance 表格解决方案
+
+- **模块**: SKU Sales Tracking - Series Sales Performance
+- **任务**: 依据口径文档子模块七（§13~§27），产出 Series > AXC 层级行 + Image 图片列单表格完整解决方案（15 列指标 + Sort Key，开启行小计），解决两事实表无模型关系下行维度值向库存侧传递与 series 汇总行数据正常问题
+- **操作**: 新建
+- **变更内容**:
+  - 新建 `SKU Sales Tracking/4 Series Sales Performance/Series_Sales_Table.md`（31 个度量值 = 1 个 Sort Key + 15 个指标 Value + 15 个指标 Display）
+  - 行维度值跨表传递：库存类指标（EOH / ST% 库存加项）在度量内部以 ISINSCOPE 分层 TREATAS 桥接——明细行传 spu_id（单 spu 精确匹配）、series 汇总行传 special_series（该 series 全部库存，不受渠道筛选影响）、总计行不传维度仅 series 非空；IF 标量分支实现（IF 返回表会降级为标量），行小计数据正常
+  - special_series 非空前提核查（§1.6）：销售占比分母 REMOVEFILTERS(两列) 后显式重加 series 非空条件（视觉级「不为空」筛选被 REMOVEFILTERS 移除后必须还原，否则空白 series 金额混入分母）；库存分母显式 inv 侧 series 非空
+  - Sort Key：L1 series 粒度当期净销售金额降序 + L2 series 内 spu 金额降序（两级维度值升序决胜，RANK(DENSE, ALL(列), ORDERBY(金额 DESC, 维度 ASC)) 窗口函数；L2 relation ALL(spu_id) 保留 series 筛选 → series 内排名无需上下文重建）；汇总行编码 999,999 组内最后；当期无金额行键值垫底
+  - YTD 区间起点读 Slicer_Time_Frame_Max_This[Fiscal_Year_First_Day]（新增字段）；LTD 销售侧仅上限 dt ≤ TimeFrame_Max、库存侧 end period 快照日；ST% 库存字段 inv_qty（≠ EOH Unit 的 stock_inv_qty）；模型加载窗口对 YTD/LTD 的截断限制已注明（§8.7）
+  - 新建配套测试 SQL `test_Series_Sales_Table.sql`（明细 + series 汇总行两段 UNION ALL + DENSE_RANK 双列 ORDER BY 还原两级排名与 Sort Key；ST% 分母 NULL 侧按 0 处理对齐 DAX BLANK 算术行为；默认附加模型加载窗口与 PBI 值对齐，去窗口即全量 LTD/YTD 口径）
+- **关联文件**: SKU Sales Tracking/4 Series Sales Performance/Series_Sales_Table.md、SKU Sales Tracking/4 Series Sales Performance/test_Series_Sales_Table.sql
+- **备注**: 表格视觉级筛选器仅 special_series 不为空；Image 列拖值区域（数据类别图像 URL，汇总行为空）；金额 Display 统一 BLANK 显示 "-"（无 TopN 金额筛选器，空值行正常显示）
+
+## [2026-10-16 17:30] 方案修复 — Series Sales 行区域新增 spu_img_url 后占比恒 100% / Sort Key 恒 1 修复
+
+- **模块**: SKU Sales Tracking - Series Sales Performance
+- **任务**: spu_img_url 拖入表格行区域（第三层图片列，行粒度变为 (special_series, spu_id, spu_img_url) 三元组）后，占比类指标恒 100%、Sort Key 恒 1000001——修复占比分母与 Sort Key 排名候选的子级行筛选残留；新增 IsEmpty 行非空判定度量
+- **操作**: 修改
+- **变更内容**:
+  - 根因：url 列进入行轴后成为行筛选上下文的一部分——SLS Amt% / SLS Unit% 分母 REMOVEFILTERS 仅移除两列，url 筛选残留使分母被收窄为分子自身（占比恒 100%）；Sort Key L1 relation ALL(special_series) / L2 relation ALL(spu_id) 均仅移除自身列筛选，spu_id / url 子级行筛选残留在候选金额评估中使候选集收窄为当前行自身（名次恒 1）
+  - `Series Sales SLS Amt% Value` / `Series Sales SLS Unit% Value`：分母 REMOVEFILTERS 扩为三列（special_series / spu_id / spu_img_url）
+  - `Series Sales Sort Key`：L1 候选金额 CALCULATE 内 REMOVEFILTERS(spu_id, spu_img_url) 上卷到 series 粒度、L2 候选金额 CALCULATE 内 REMOVEFILTERS(spu_img_url) 上卷到 spu 粒度（relation FILTER 与 ORDERBY 两处同步）；__CurrentAmt 保持三元组行粒度（垫底判定）
+  - 库存类指标无需修改：url 明细行与 spu 层小计行均满足 ISINSCOPE(spu_id)，TREATAS 按 spu_id 传递天然兼容三层结构（一对多异常时 url 行显示相同 spu 级库存，为可接受降级；inv 表 url 与 trade 表 url 不保证同步，双列传递存在库存漏计风险）
+  - 新增 `Series Sales IsEmpty`（行非空判定，§4.32）：判断组合按分子依赖简化——SLS Amt 为空则 SLS Amt% 必为空，占比类不单独判断；原子集 = SLS Amt / SLS Unit / EOH Amt / EOH Unit / YTD SLS Unit / LTD SLS Unit，全空返回 0（视觉级筛选器 IsEmpty = 1 仅显示有数据行）
+  - 方案文档同步：§1.1 / §1.2（行粒度三元组 + 一对多异常说明）/ §1.6 / §3.2 / §3.3 / §3.4（排名粒度上卷）/ §4.1 / §4.3 / §4.5 / §4.32 新增 / §5（32 个度量值）/ §6 / §7（行字段三层 + IsEmpty 筛选器 + spu 层小计建议关闭）/ §8 注意事项 5、6 重写 + 新增 15（spu_img_url 行维度）、16（IsEmpty）
+  - 测试 SQL 同步：trade_agg GROUP BY 三元组、新增 trade_spu CTE（L2 排名依据跨 url 上卷）、Spu_Rank / Sort_Key 排序列改用 spu_rank_amt、垫底判定用三元组粒度 spu_amt、头部口径还原说明更新
+- **关联文件**: SKU Sales Tracking/4 Series Sales Performance/Series_Sales_Table.md、SKU Sales Tracking/4 Series Sales Performance/test_Series_Sales_Table.sql
+- **备注**: 一对多异常时同一 spu 的多个 url 行共享 (SeriesRank, SpuRank)，键值相同行序由表格呈现确定；销售类指标按 (spu, url) 记录归属拆分（历史换图记录按各自 url 归属）
+
+## [2026-10-16 18:00] 测试 SQL 调整 — Series Sales 变量改字面量直嵌 + 拆分明细 / 汇总两段
+
+- **模块**: SKU Sales Tracking - Series Sales Performance
+- **任务**: 测试环境不支持用户变量模式（SET @var），改为字面量直嵌；拆分为两段独立 SQL 分别验证明细行与 series 汇总行
+- **操作**: 修改
+- **变更内容**:
+  - 删除全部 SET @变量与参数取值辅助查询，参数字面量直嵌：Division 四值全选（division IN ('CW','HM','MN','WM')，等价切片器全选）、This Period ['2026-03-29', '2026-07-25']、End Period 快照日 '2026-07-25'、YTD 财年第一天 '2026-03-29'（FY27 财年首日 = TimeFrame_Min，本参数下 YTD 与 This Period 重合）
+  - 拆为 SQL 1/2 明细行（(special_series, spu_id, spu_img_url) 三元组粒度，库存按 spu_id 匹配）+ SQL 2/2 series 汇总行（仅 special_series 维度、非空，库存按 series 值匹配，Spu_Rank 固定 999,999）两段独立执行
+  - SQL 1/2 排名窗口去除 row_level 隔离分区（纯明细段不再需要）；分母 CTE 简化（sales_total 从 trade_agg 直接 SUM 金额 / 数量，inv_total 去嵌套子查询改为全量条件聚合）
+- **关联文件**: SKU Sales Tracking/4 Series Sales Performance/test_Series_Sales_Table.sql
+- **备注**: 后续修改参数时对两段全文替换对应日期 / 维度值；去窗口条件即全量 LTD / YTD 口径
+
+## [2026-10-29 10:30] DAX 修复 — Emerging_Style_ms v2.1 sku_size 维度表补列后单列 ALLSELECTED 失效（占比恒 100% / 行可见性候选集钉死）
+
+- **模块**: SKU Sales Tracking - Emerging Style Identification
+- **任务**: 两张 sku_size 维度表补入 4 个排序列（sku_size_category / size_rank / category_sort / global_sort_key，sku_size 按 global_sort_key 按列排序）后，占比分母与行可见性候选集的单列 ALLSELECTED 写法失效修复
+- **操作**: 修改
+- **变更内容**:
+  - 根因：sku_size 按 global_sort_key 按列排序后，矩阵列头分组在视觉对象查询中以 (sku_size, global_sort_key) 组合筛选落地（auto-existence 同表共存，绑定发生在查询生成阶段）；`ALLSELECTED(Dim_*_sku_size[sku_size])` 单列写法只移除 sku_size 列筛选、global_sort_key 筛选残留——排序键与业务值 1:1，残留筛选独自存活等价于仍钉在当前列 → 分母与分子聚合范围重合（占比恒 100%，1:1 指纹）；Is_Matrix_Row 候选集同理被钉死在当前列（仅剩 1 个候选，行可见性判定失效）
+  - `Emerging Style Sales SLS Amt% Value` / `Emerging Style Inventory EOH Amt% Value`：分母 TREATAS 值集由 `ALLSELECTED(Dim_*_sku_size[sku_size])` 改为 `CALCULATETABLE(VALUES(Dim_*_sku_size[sku_size]), ALLSELECTED(Dim_*_sku_size))` 整表写法（同 Handbags ALLSELECTED 整表 / Platform Merchandising Card 两列同写先例）
+  - `Emerging Style Sales Is_Matrix_Row` / `Emerging Style Inventory Is_Matrix_Row`：__AllVisibleSizes 候选集同改整表写法；Is_Matrix_Col 遍历的 color 维度表仍单列、无排序绑定，不受影响（保留单列写法）
+  - 方案文档同步：版本 v2.1、§1.2 维度表五列结构与排序落地说明、§2、§3.1 / §3.2 整表写法机制（auto-existence）、§4.1 / §4.3 / §4.6 / §4.8 代码与注释、§6 血缘图、注意事项 4 / 12（排序列已落地）+ 新增注意事项 14（按列排序 × 单列 ALLSELECTED 失效机制）
+- **关联文件**: SKU Sales Tracking/3 Emerging Style Identification/3 Emerging_Style_ms.md；维度复用/维度表/Emerging Style Identification/Dim_Sales_sku_size.sql、Dim_Inventory_sku_size.sql
+- **备注**: 数值口径不变（分母仍 = 该 color 下维度表 size 值范围金额，整行相加 100%），纯筛选上下文机制修复，测试 SQL 无需调整；global_sort_key 与 sku_size 需保持表内 1:1（按列排序配置前提，维度表按 (sku_size_category, sku_size) DISTINCT——同一 size 若跨 category 出现两行需在取数侧收敛，否则按列排序报错）
+
+## [2026-10-29 11:30] DAX 修改 — Top_Size_Sales Performance_table v1.1 Sort Key 简化（取消 L1 优先级 / L4 决胜，组内改 size_rank 业务尺码序）
+
+- **模块**: SKU Sales Tracking - Top Size Sales Performance
+- **任务**: 两个排序键度量值调整（业务指令）：① 取消 L1 字母尺码 > 数字尺码 > 其余分组优先级（分组金额降序已决定分组顺序，优先级层冗余）；② 组内顺序改按新增 size_rank 字段升序（不再按指标值）；③ 取消 L4 尺码名决胜（sku_size 与 size_rank 一一对应、不同 sku_size 的 rank 一定不同，无并列）；其余指标不动
+- **操作**: 修改
+- **变更内容**:
+  - `Top Size Sales Sort Key` / `Top Size Inventory Sort Key`：四级编码（优先级×1e9 + 分组排名×1e6 + 组内占比排名×1e3 + 尺码名决胜）简化为两级（分组排名×1e6 + size_rank 值）——删除 __GroupPriority（SWITCH 字母/数字尺码优先级）、__PctRank（组内占比 RANKX 候选迭代整块，含 1E15 空值垫底双侧哨兵）、__TieRank（尺码名字典序决胜）三个变量；新增 __SizeRankValue = COALESCE(SELECTEDVALUE(表[size_rank]), 999999)（空 rank 垫底组内最后）
+  - L1 分组金额 / 分组候选 / 分组排名（REMOVEFILTERS 三列组合 + TREATAS 重建 (category, 分组) 二元组 + 物化 @GroupValue，注意事项 16 净化机制）保持不变，仅层级标签 L2→L1；依赖收窄为 [SLS Amt Value] / [EOH Amt Value]（不再依赖 Amt% Value）
+  - size_rank 来源：两张事实表取数 SQL 新增列（LEFT JOIN dim_t00_size_category_mapping，按 (sku_size, sku_size_category) MIN(rank)，未命中映射为 NULL）；性能副产：组内候选 RANKX 迭代整块移除，排序键计算量下降
+  - 测试 SQL 同步：8 段 ORDER BY 由「L1 优先级 CASE + L2 this_denom DESC + L3 占比 ASC」改为「p.this_denom DESC + COALESCE(sr.size_rank, 999999) ASC」，各段外查询 LEFT JOIN 映射表子查询（MIN(rank)，与 PBI 取数 SQL 同逻辑）；头注释第 8 条同步
+  - 方案文档同步：版本 v1.1、§2 现状（size_rank 字段说明）、§3.5 两级编码表 + v1.1 简化背景 + 示例表重写、§4.17 / §4.18 代码与头注释、§5 清单 17/18、§6 血缘图字段清单、§7.1 / §7.2 排序说明、注意事项 7 / 14 / 15 / 16 / 17
+- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md；test_Top_Size_Sales_Performance_table.sql；维度复用/数据源/s02_trade_sku_data_d.sql、s02_inventory_stock_sales_detail_d.sql
+- **备注**: 其余指标（Rank / Value / Display / IsEmpty）未动（用户确认目前无问题）；数值口径不受排序键变更影响；多个空 size_rank 行之间顺序不确定（映射未覆盖数据，建议补 dim_t00_size_category_mapping 映射）；v1.0 的「升序 RANKX BLANK 候选须 FILTER 排除」与组内并列决胜注意事项已随候选迭代移除改写
 
 ## [2026-11-25 17:35] DAX 修改 — YTD / LTD ST% 改为全渠道口径（Series Sales Performance v1.1）
 
@@ -1156,19 +1177,72 @@
 - **关联文件**: SKU Sales Tracking/4 Series Sales Performance/Series_Sales_Table.md；同目录 test_Series_Sales_Table.sql
 - **备注**: 必须同步操作：PBI 内整段替换三个度量（名称均不变）——Series Sales YTD ST% (Unit) Value、Series Sales YTD ST% (Amt) Value、Series Sales LTD ST% (Unit) Value。验证：切换全局 Platform / Store Name 切片器，SLS Qty / SLS Amt / AUR / MD 等随之变化，三个 ST% 保持不变；SQL 两段本就无渠道条件，验证结果应与替换后的 PBI 一致，逻辑无需改。未改动项：This Period 及其他 YTD / LTD 销售类指标仍随渠道筛选；§24 / §25 / §27 的库存侧 inv 表无渠道字段，天然全渠道；占比分母 `REMOVEFILTERS(series, spu_id, spu_img_url)` 为事实表列级移除，保持不变
 
----
+## [2026-12-04 10:16] DAX 新建（视觉筛选辅助） — Top Size Sales Performance 隐藏四舍五入显示 0.0% 的行（v1.4）
 
-## [2026-11-26 10:20] DAX 修改 — vs LP / vs LY 改为金额同比（Label & Division Table v1.1 → v1.2）
+- **模块**: SKU Sales Tracking - Top Size Sales Performance
+- **任务**: 8 张表格（Sales ×4 / Inventory ×4）末尾各追加一条视觉级筛选器，隐藏占比四舍五入后显示 0.0% 的微小行；不改任何占比口径与测试 SQL
+- **操作**: 修改（新增度量 + 视觉筛选器配置文档）
+- **变更内容**:
+  - 新增 2 个辅助度量（§4.21 / §4.22）：`Top Size Sales SLS Amt% IsVisible` / `Top Size Inventory EOH Amt% IsVisible`，判定式 `IF(ISBLANK(Value) || ABS(Value) < 0.0005, 0, 1)`；1 = 显示、0 = 隐藏（Display Folder 归 Rank）
+  - 阈值 `0.0005 = 0.05%`，对应占比列 1 位小数显示（0.0%）；采用 ABS 判定——仅绝对值极小才隐藏，退货等较大负占比仍正常显示；BLANK 行返回 0（与既有「Value 不为空」语义一致）
+  - 视觉筛选器：Sales 表格 1~4 挂 `Sales SLS Amt% IsVisible = 1`，Inventory 表格 1~4 挂 `Inventory EOH Amt% IsVisible = 1`（各表末尾追加，保留原有 Rank = N 与 Value 不为空筛选器）
+  - 口径影响：分母不变、被隐藏行金额仍留在分母，故组内显示行占比合计略低于 100%（1 位小数下通常仍呈现 100.0% / 99.9%）；测试 SQL 继续输出全部行，对数时忽略 `ABS(占比) < 0.0005` 的行即可
+  - 文档同步：版本头 v1.4、§1.3 辅助度量说明、§3.1 分层图 IsVisible 层、§3.2 筛选器表新增一行、§4.21~§4.22 代码、§5 清单 19/20、§6 血缘图筛选说明、§7.1/§7.2 视觉级筛选器行、注意事项 6 补注 + 新增 18
+  - 占比列格式同步（业务确认实际 UI 为 1 位小数）：`#,##0%` → `#,##0.0%`——§1.3 指标清单（类型标记 percent_0dp → percent_1dp）、§3.1 分层图、§4.9/§4.10/§4.12/§4.13 Display 代码与注释、§5 清单元格式、§7.1/§7.2 列格式；注意事项 18 与 §4.21/§4.22 注释中的「0 位小数（#,##0%）」改为条件说明（若改 0 位则阈值 0.005）
+- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
+- **备注**: 测试 SQL 未修改（保留全量行）；该筛选器与「Value 不为空」功能重叠，可保留亦可由 IsVisible 单独替代；口径文档 SKU Sales Tracking.md 仍以 percent_0dp / #,##0% 定义（本轮未改），如需全量同步另行确认
 
-- **模块**: Dimension Cross Analysis - 2 Product Type Sales & Inventory Structure
-- **任务**: 指标口径变更——两张占比列（SLS Amt%、EOH Amt%）保留不动，其后的 vs LP / vs LY 从「占比相减 ×10000 转 bp」改为「金额同比」：销售侧用 SLS Amt、库存侧用 EOH Amt；度量名称全部不变，PBI 视觉对象绑定无需调整
+## [2026-12-04 11:05] DAX 修改 — Top Size Sales Performance IsVisible 升级为三列联合判定（v1.5）
+
+- **模块**: SKU Sales Tracking - Top Size Sales Performance
+- **任务**: 修正 v1.4 IsVisible 判定不足——当期 SLS Amt% 显示 0.0%、但 LP SLS Amt% 显示 0.1%（或 vs LP 显示非 0bp）的行被误隐藏；LP 占比与 vs LP 需一并纳入判定
 - **操作**: 修改
 - **变更内容**:
-  - 新增六个内部金额度量（Value，无 Display）：`Label & Division Table SLS Amt TY / LP / LY Value`（§4.18–§4.20，`SUM(a02_..._sales_summary_d[net_sales_amt])`，日期区间分别取 Min_This/Max_This、Min_Last/Max_Last、Min_This[TimeFrame_Min_LY]/Max_This[TimeFrame_Max_LY]）；`Label & Division Table EOH Amt TY / LP / LY Value`（§4.21–§4.23，`SUM(a02_..._inv_summary_d[msrp_inv_amt])`，分别取 Max_This、Max_Last、Max_This[TimeFrame_Max_LY] 单日快照）
-  - 替换四个 vs Value（名称不变）：`Label & Division Table SLS Amt% vs LP Value`（§4.5）、`… vs LY Value`（§4.7）、`Label & Division Table EOH Amt% vs LP Value`（§4.13）、`… vs LY Value`（§4.15）——逻辑统一为 `DIVIDE(__ThisAmt, __BaseAmt) - 1`；边界：同期 0 或空 → `BLANK()`（含双零 / 双空），本期 0 或空且同期有值 → `-1`
-  - 替换四个 Display（名称不变）：§4.6 / §4.8 / §4.14 / §4.16 改为 `FORMAT(__Value, "#,##0%")`，空值 "-"（原 bp 整数格式废止）
-  - 保留不删：§4.9 / §4.10 / §4.11 / §4.12 四个 LP / LY 占比中间度量（`… SLS Amt% LP / LY`、`… EOH Amt% LP / LY`）标注「v1.2 起不再被引用」
-  - 文档同步：版本头 v1.2；§1.2 指标定义 / 格式列、§1.3 适用度量、§1.4 币种、§1.5、§3.1 结构图、§3.3 说明、§5 度量清单（新增 11–16 行）、§6.1、§7 NULL 行为、§8 注意事项 5 / 6 / 7 / 8 重写并新增注意事项 10（PBI 操作与验证顺序）
-  - 测试 SQL 同步（两段 division / brand 一致改）：`pct` CTE 透出六列原始金额；四个 vs 列由 CASE 相减改为 `本期 / 同期 - 1`（基线空或 0 → NULL，本期空或 0 → -1）；追加 `SLS_Amt_TY / LP / LY`、`EOH_Amt_TY / LP / LY` 六个参照列；头部口径说明 5 / 6 / 7 / 8 更新，新增第 10 条（参照列与列序）
-- **关联文件**: Dimension Cross Analysis/2 Product Type Sales & Inventory Structure/Label_&_Division_table.md；同目录 test_Label_&_Division_table.sql
-- **备注**: 必须同步操作（顺序不可颠倒）：① PBI 内先新建六个金额度量（§4.18–§4.23）；② 再整段替换八个度量（四个 vs Value + 四个 vs Display，名称均不变）。验证：切换 This / Last Period 切片器，四列 vs 随对应金额变化；本期无销售而行内有库存的行显示 -100%；本期与基期均无数据的行为 "-"；IsEmpty（§4.17）判定范围未扩展，仍是原 SLS / EOH 指标，空行隐藏行为不变——金额同比仅被计算，不参与行可见性
+  - `Top Size Sales SLS Amt% IsVisible`（§4.21）：判定由 `ISBLANK(当期) || ABS(当期) < 0.0005` 改为**三列联合判定**——`COALESCE(ABS(当期),0) < 0.0005 && COALESCE(ABS(LP),0) < 0.0005 && COALESCE(ABS(vs LP),0) < 0.00005` 时返回 0（隐藏），任一列按显示精度非 0 返回 1（保留）
+  - `Top Size Inventory EOH Amt% IsVisible`（§4.22）：同构改造，引用 EOH Amt% / LP EOH Amt% / vs LP
+  - 阈值：占比列 1 位小数（#,##0.0%）→ 0.0005（0.05%）；vs LP 列整数 bp（#,##0bp）→ 0.00005（0.5bp，×10000 后四舍五入显示 0bp）；占比列若改 0 位小数则占比阈值改 0.005（vs LP 阈值不变）
+  - 语义：BLANK 按 0 参与判定（显示 "-"）；当期 0.0% 但 LP 0.1% 的行保留；当期与 LP 均 0.0% 但 vs LP 非 0bp（如 10bp）的行保留；三列均显示 0（0.0% / 0.0% / 0bp）才隐藏
+  - 文档同步：版本头 v1.5、§1.3 辅助度量说明、§3.1 分层图 IsVisible 层、§3.2 筛选器表、§4.21~§4.22 代码与注释、§5 清单 19/20、§7.1/§7.2 视觉级筛选器行、注意事项 6 补注 + 注意事项 18 重写
+- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
+- **备注**: 不改任何占比口径与分母；测试 SQL 未修改（仍输出全量行，对数时按三列显示精度忽略三列均为 0 的行）；度量名称未变，PBI 中现有 `IsVisible = 1` 视觉筛选器无需重新连线，仅需刷新度量公式
+
+## [2026-12-04 11:40] DAX 改名 — Top Size IsVisible 辅助度量更名为 Row IsVisible（v1.6）
+
+- **模块**: SKU Sales Tracking - Top Size Sales Performance
+- **任务**: 判定已于 v1.5 升级为三列联合判定，原度量名仍暗示单列（SLS Amt% / EOH Amt%），按用户确认改名对齐语义
+- **操作**: 修改（度量改名 + 文档引用同步）
+- **变更内容**:
+  - `Top Size Sales SLS Amt% IsVisible` → `Top Size Sales Row IsVisible`
+  - `Top Size Inventory EOH Amt% IsVisible` → `Top Size Inventory Row IsVisible`
+  - 判定逻辑、阈值、Display Folder（Rank）、BLANK / ABS 语义全部不变
+  - 文档同步：版本头 v1.6、§1.3 辅助度量说明、§3.2 筛选器表与 Inventory 对照行、§4.21 / §4.22 标题与代码首行（含改名说明注释）、§5 清单 19/20、§7.1 / §7.2 视觉级筛选器行、注意事项 18
+- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md
+- **备注**: **PBI 侧动作**——8 张表格（Sales×4 / Inventory×4）的 `IsVisible = 1` 视觉筛选器按旧度量名绑定，改名后需删除旧筛选项并按新度量名重新挂载；两个辅助度量无其他引用（无度量依赖），测试 SQL 与其他指标均不受影响
+
+## [2026-12-09 12:00] DAX 修改 + 测试 SQL 修改 — LP 基线改为 product_type 上年同季映射（Top Size v1.7 / Top Color v1.1；Emerging Style / Series Sales 不适用）
+
+- **模块**: SKU Sales Tracking - 1 Top Size Sales Performance / 2 Top Color Sales Performance
+- **任务**: 两个模块的 vs LP 基线统一改为 product_type 上年同季口径（切片器选中值 → product_type_prev 过滤），与 Merchandise Performance Overview / Dimension Cross Analysis 已落地映射保持一致；度量名称全部不变
+- **操作**: 修改
+- **变更内容**:
+  - Top Size Sales Performance（v1.6 → v1.7）：`Top Size Sales LP SLS Amt% Value`（§4.4）的 LP 销售分子 / 分母、`Top Size Inventory LP EOH Amt% Value`（§4.7）的 LP 快照分子 / 分母共 4 处 CALCULATE，均加 `REMOVEFILTERS('Slicer_Product_Type')` + `product_type_prev IN` 选中值过滤器；LP 分母的可见 size 集合限定（`__VisibleSizes`，This Period 判定）保持不变
+  - Top Color Sales Performance（v1.0 → v1.1）：`Top Color Sales LP SLS Amt Value`（§4.11）分子、`Top Color Sales LP SLS Amt% Value`（§4.12）分子 / 分母共 3 处 CALCULATE 映射；LP 占比分母仍为全量 color（prev 选中值下的全量）
+  - 两个模块行维度均不含 product_type（Top Size：ax_class / sku_size_category / sku_size；Top Color：color_name），事实表 product_type 只受切片器经 1:N 传导的单一筛选，因此只需移除切片器一层；只移除 product_type 相关筛选，不对事实表整表 REMOVEFILTERS；This 侧指标、Top4 / Top10 排名、可见 size 判定与币种换算均不变
+  - 测试 SQL 同步：`test_Top_Size_Sales_Performance_table.sql` 8 段 This 侧 `product_type IN`、Last 侧 `product_type_prev IN`（row_amt 按日期分支分别带条件，窗口 last_denom 自动继承）；`test_Top_Color_Sales_Performance_table.sql` row_agg_this / Inventory row_agg 加 `product_type IN`、row_agg_lp 加 `product_type_prev IN`；两组条件不合并
+  - 文档同步：两份方案版本头、关联维度、筛选影响范围、指标清单 / 时间口径表、§3 分层与占比说明、新增 §3.6「LP 基线的 product_type 上年同季映射」、§4 对应 DAX、注意事项 19
+  - 不适用项：Emerging Style Identification、Series Sales Performance 仅有 This Period / End Period / YTD / LTD 口径，无 vs LP / vs LY 指标，无需调整
+- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md 及 test_Top_Size_Sales_Performance_table.sql；SKU Sales Tracking/2 Top Color Sales Performance/Top_Color_Sales_Performance_table.md 及 test_Top_Color_Sales_Performance_table.sql；待业务确认事项_product_type上年同季口径.md
+- **备注**: 度量名称不变；切片器未选（全选）时 LP 只含 prev 落在切片器值域的行，属既有待确认事项 §3 范围。Top Size 测试 SQL 沿用原有的可见 size 窗口口径，本次仅补 product_type 条件
+
+## [2026-12-18 18:06] DAX 新建 — Series Sales Table 表格行过滤度量 + 文档按新规范整理（v1.2）
+
+- **模块**: SKU Sales Tracking - Series Sales Performance
+- **任务**: 表格隐藏当期无销售金额且期末库存数量不大于 0 的行
+- **操作**: 新建 + 文档调整
+- **变更内容**:
+  - 新增 `Series Sales Row IsVisible`（§4.34）：`[SLS Amt TY] <> 0 OR [EOH Unit TY] > 0` → 1，否则 0；两个值引用 `Series Sales SLS Amt Value`（§4.2）与 `Series Sales EOH Unit Value`（§4.8）；Display Folder 为 `Series Sales Performance\Visual Filters`；比较前用 `ISNUMBER` 判断；本模块不涉及同期 / 上期的行过滤
+  - 表格视觉对象级别筛选由 `Series Sales IsEmpty = 1` 改为 `Series Sales Row IsVisible = 1`（二者不要同时挂）；不使用「空值变横杠」计算组，空值 "-" 由各 Display 度量值输出，排序依据仍为 Sort Key 度量
+  - 同步更新 §3.1 度量值分层 / §3.5 命名规则 / §5 度量值清单（33 → 34 个）/ §7 表格视觉对象配置 / 注意事项 16，新增注意事项 21
+  - 文档按新规范整理：顶部版本行改为 `> **版本**: v1.2` + `> **功能说明**: ...`；正文版本标注移除（§1.3、§1.6、§1.7、§3、§4.13 / §4.14 / §4.16 注释、注意事项 1 / 20），DAX 代码未改动
+- **关联文件**: SKU Sales Tracking/4 Series Sales Performance/Series_Sales_Table.md
+- **备注**: 原顶部版本历史摘要迁入本日志——v1.1（YTD / LTD ST% 改全渠道口径，详见 2026-11-25 17:35 条目）；v1.0 为首版。表格为 series > spu_id > spu_img_url 三层行并开启行小计，行过滤在明细行和 series 汇总行上各自判断；`Series Sales IsEmpty` 保留不删。

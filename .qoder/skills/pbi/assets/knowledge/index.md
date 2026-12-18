@@ -11,6 +11,7 @@
 - **同比环比**: 时间智能函数 SAMEPERIODLASTYEAR / DATEADD → 见 dax-patterns.md §2
 - **动态 TopN**: TOPN + RANKX 组合实现动态排名 → 见 dax-patterns.md §3
 - **ABC 分析**: 帕累托分析的标准 DAX 模式 → 见 dax-patterns.md §4
+- **显示度量值模板**: 空值显示 "-"，非空值 FORMAT 格式化，四舍五入后为 0 的负数用 CONTAINSSTRING 判断后补负号；每个指标各写一个，只改变量 __Value 和 __Format → 见 dax-patterns.md §7
 
 # Power Query 模式库
 
@@ -46,3 +47,6 @@
 # 踩坑记录
 
 - **ColType 按 ColName_Sort 排序失败**: TTL 组 9 列、渠道组 5 列分别编号，TAR ACH% / MTD TAR Progress / YTD TAR Progress 各对应两个排序号 → 统一为 700/800/900，空档位不补 → 见 slicer-tips.md §7
+- **FORMAT 不显示极小负值的负号**: 负数按格式小数位数四舍五入后等于 0 时不再输出负号（-0.000013578 用 #,##0% 显示 0%）→ 在显示度量值里补负号，见 dax-patterns.md §7
+- **显示度量值不能直接用于排序**: 经 FORMAT 后全部是文本，按它排序是文本排序（111 排在 66 前面）→ 用数值度量值排序并把列宽拖到 0，见 dax-patterns.md §7
+- **计算组会改写其他度量值内部引用的度量值**: 视觉对象上挂了"空值变横杠"计算组后，没有放进表格的度量值也会被改写 → 行过滤度量值比较前先加 ISNUMBER，并且自身只返回 1 或 0

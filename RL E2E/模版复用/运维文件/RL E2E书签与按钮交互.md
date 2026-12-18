@@ -5,13 +5,20 @@
 ![1796292291639](image/RLE2E书签与按钮交互/1796292291639.png)
 ![1796292886911](image/RLE2E书签与按钮交互/1796292886911.png)
 
-## Sales Performance Details by Channel
+### Sales Performance Details by Channel
 两元按钮+2个六元按钮，书签状态直接选择这一整个Detail
 ![1797495088879](image/RLE2E书签与按钮交互/1797495088879.png)
 
 ## Dimension Cross Analysis
-2 Label & Division 两元按钮涉及到的选择和书签态：
+### 1 Label & Product
+![1797563957911](image/RLE2E书签与按钮交互/1797563957911.png)
+![1797564131167](image/RLE2E书签与按钮交互/1797564131167.png)
+### 2 Label & Division 两元按钮涉及到的选择和书签态：
 ![1796887821435](image/RLE2E书签与按钮交互/1796887821435.png)
+### 5 Platform Merchandising
+![1797586425585](image/RLE2E书签与按钮交互/1797586425585.png)
+### 7 Handbags & Outwear
+![1797586899134](image/RLE2E书签与按钮交互/1797586899134.png)
 
 
 # Customer_Dashboard

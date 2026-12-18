@@ -1,6 +1,7 @@
 # Label & Product Type Inventory Structure 表格解决方案
 
-> **版本**: v1.5（vs LP 附属的商品维度改为上年同季：LP SLS Amt% / LP EOH Amt% 两个 Last Period 基线解除 Slicer_Product_Type 对事实表的筛选，改按事实表 product_type_prev 过滤；行维度为 Slicer_Product_Type[product_type] 时行上下文自动按该行取上一季；占比分母的 product_type 改用外部选中值 prev 过滤器，其余五维度 ALLSELECTED 整表不变；度量名称不变，详见 §4.3 / §4.8）。v1.4（主视图新增 SLS Amt / EOH Amt 两个绝对金额指标（currency：Value 层 ÷ 汇率、Display 层拼接币种符号），时间口径同 SLS Unit / EOH Unit——SLS Amt 取 This Period 区间 sum(net_sales_amt)、EOH Amt 取期末快照日单日 sum(msrp_inv_amt)，无占比分母，详见 §4.39~§4.42）。v1.3（YTD ST% 改为全渠道口径：分子（sales 侧）整表 REMOVEFILTERS Slicer_Platform_Selection / Slicer_Store_Name，与无渠道维度的分母库存对齐，度量名称不变；核对 ALLSELECTED：六 / 五个商品维度表均为整表写法，无列级残留，详见 §4.15 / 注意事项 1、14）。v1.2（MD 口径变更（业务确认）：MD 分子由 md_net_sales_amt 改为 net_sales_amt，MD = 1 − sum(net_sales_amt) / sum(msrp_net_sales_amt)，时间范围仍为 This Period，详见 §4.17 / 指标清单 #8）。v1.1（商品维度 category → ax_class 字段替换（度量名称不变，仅改度量内字段引用与描述）；占比分母 ALLSELECTED 由列级改为六个商品维度表【整表】移除——按列排序 auto-existence 隐藏筛选传播，详见 §4.1 / §3.2）
+> **版本**: v1.6
+> **功能说明**: Label & Product Type Inventory Structure 主视图表格（商品维度六选一）+ 两张交叉柱形图（Label 基数 / Super Season 基数）；主视图 10 个指标：SLS Amt% / EOH Amt% / vs LP / SLS Amt / EOH Amt / SLS Unit / EOH Unit / YTD ST% / MD，占比分母 ALLSELECTED 六个商品维度表整表；期末库存取 TimeFrame_Max 单日快照；vs LP 的 LP 商品维度按 product_type 上年同季映射；YTD ST% 为全渠道口径；主视图表格视觉对象级别筛选 [Label & PT Table Row IsVisible] = 1 隐藏当期无销售且期末无库存的行
 > **模块**: RL E2E Merch Dashboard - Dimension Cross Analysis Tab - Label & Product Type Inventory Structure
 > **关联口径**: 口径文档/口径Markdown格式/Dimension Cross Analysis.md - 子模块一~子模块四（§1~§16）
 > **数据底表（销售类）**: a02_e2e_product_performance_sales_summary_d
@@ -47,7 +48,7 @@
 | 4    | EOH Amt% vs LP | §2 / §10 附属 | 快照日 this − 快照日 LP      | EOH Amt%（this 快照日）− EOH Amt%（LP 快照日，商品维度为 product_type 上年同季），原始差值，×10000 转 bp 在 Display 层 | delta_bp → `#,##0bp`          |
 | 5    | SLS Unit       | §3 / §11      | This Period（区间）           | 行维度下 sum(net_sales_qty)                                                                                        | integer → `#,##0`             |
 | 6    | EOH Unit       | §4 / §12      | End Period（期末时点）        | 行维度下 sum(inv_qty)                                                                                              | integer → `#,##0`             |
-| 7    | YTD ST%        | §5 / §13      | YTD 区间 + 期末时点（跨双表） | sales.net_sales_qty / (sales.net_sales_qty + inv.inv_qty)，sales 侧为 YTD 区间（全渠道，v1.3），inv 侧为快照日单日 | percent_0dp → `#,##0%`        |
+| 7    | YTD ST%        | §5 / §13      | YTD 区间 + 期末时点（跨双表） | sales.net_sales_qty / (sales.net_sales_qty + inv.inv_qty)，sales 侧为 YTD 区间（全渠道），inv 侧为快照日单日 | percent_0dp → `#,##0%`        |
 | 8    | MD             | §6 / §14      | This Period（区间）           | 1 − sum(net_sales_amt) / sum(msrp_net_sales_amt)                                                                  | percent_0dp → `#,##0%`        |
 | 9    | SLS Amt        | §1 / §9       | This Period（区间）           | 行维度下 sum(net_sales_amt)（当前币种，Value ÷ 汇率）                                                             | currency → 币种符号 + `#,##0` |
 | 10   | EOH Amt        | §2 / §10      | End Period（期末时点）        | 行维度下 sum(msrp_inv_amt)（当前币种，Value ÷ 汇率）                                                              | currency → 币种符号 + `#,##0` |
@@ -129,6 +130,10 @@ Display（格式化显示）
 ←  currency: 币种符号 & FORMAT(#,##0)（主视图 SLS Amt / EOH Amt + 交叉视图金额类附属）
 ←  delta_bp: 值 ×10000 转 bp（FORMAT(#,##0) & "bp"，负数自带负号，零值 0bp）
 ←  BLANK 统一显示 "-"
+↓
+Row IsVisible（行可见性判定）
+←  引用 [SLS Amt Value] <> 0 OR [EOH Unit Value] > 0，任一成立返回 1，否则 0
+←  用于主视图表格视觉对象级别筛选（= 1），隐藏当期无销售且期末无库存的行
 ```
 
 ### 3.2 主视图占比分母机制（ALLSELECTED 六维度表整表）
@@ -158,8 +163,8 @@ Display（格式化显示）
 
 ### 3.5 度量值命名与组织
 
-- 命名规则：模块前缀 `Label & PT Table` + 指标名 + 层次后缀（Value / Display）；LP 中间度量值在指标名前加 `LP`；交叉视图在指标名前加 `Cross Label` / `Cross PT`
-- Display Folder：`Label & Product Type Inventory Structure\Base Metrics`、`Label & Product Type Inventory Structure\Formatting`
+- 命名规则：模块前缀 `Label & PT Table` + 指标名 + 层次后缀（Value / Display）；LP 中间度量值在指标名前加 `LP`；交叉视图在指标名前加 `Cross Label` / `Cross PT`；行过滤度量为 `Label & PT Table Row IsVisible`
+- Display Folder：`Label & Product Type Inventory Structure\Base Metrics`、`Label & Product Type Inventory Structure\Formatting`、`Label & Product Type Inventory Structure\Visual Filters`（行过滤度量）
 - 度量值统一存放于 `_Measures` 隐藏表
 
 ---
@@ -684,7 +689,7 @@ Label & PT Table YTD ST% Value =
 //           a02_e2e_product_performance_inv_summary_d（inv）
 // 说明: 跨双表时间口径不同——分子为 YTD 区间汇总，分母为快照日单日值，不可混用；
 //       行维度经维度表关系自动传导双表；分子（sales 侧）与分母（inv 侧）均为全渠道
-//       （v1.3：分子整表 REMOVEFILTERS Slicer_Platform_Selection / Slicer_Store_Name，
+//       （分子整表 REMOVEFILTERS Slicer_Platform_Selection / Slicer_Store_Name，
 //       与无渠道字段的 inv 侧对齐）；
 //       YTD 起点 Fiscal_Year_First_Day 为 TimeFrame_Min 落入的财年第一天，
 //       财年型时间选项内 TimeFrame_Min 与 TimeFrame_Max 同属一个财年，
@@ -702,7 +707,7 @@ VAR __EndPeriodMax = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 // ── 期末日期：end period 最后一天 = Max_This 表 TimeFrame_Max（直接单日过滤）──
 VAR __EndPeriodDate = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 
-// ── 分子：YTD 销售数量（YTD 区间，sales 表，行筛选自动传导；全渠道，v1.3）──
+// ── 分子：YTD 销售数量（YTD 区间，sales 表，行筛选自动传导；全渠道）──
 // REMOVEFILTERS 渠道两张维度表【整表】：渠道切片器的筛选落在维度表上，经 1:N 关系传播到
 // sales；移除维度表整表即无渠道筛选可传播，等价于全渠道。整表而非列级：维度表有按列排序
 // 字段，只移除值列时排序列隐藏筛选独自存活，渠道筛选切不干净。
@@ -759,7 +764,7 @@ Label & PT Table MD Value =
 // 用途: 当前行商品维度值 This Period 平均折扣，主视图六维度行切换共享
 // 依赖: Slicer_Time_Frame_Min_This[TimeFrame_Min] / Slicer_Time_Frame_Max_This[TimeFrame_Max]
 // 口径: 时间范围看 this period；1 - sum(net_sales_amt) / sum(msrp_net_sales_amt)
-//       （v1.2 口径变更（业务确认）：分子由 md_net_sales_amt 改为 net_sales_amt）
+//       （口径由业务确认）：分子由 md_net_sales_amt 改为 net_sales_amt）
 // 数据底表: a02_e2e_product_performance_sales_summary_d
 // 边界: 分母（吊牌金额）空或 0 时返回 BLANK，避免 1 - BLANK() = 1（即 100% 折扣）失真
 // 说明: 分子分母为同表金额字段（底表 CNY），折扣率不受币种选择影响
@@ -769,7 +774,7 @@ Label & PT Table MD Value =
 VAR __PeriodMin = SELECTEDVALUE(Slicer_Time_Frame_Min_This[TimeFrame_Min])
 VAR __PeriodMax = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 
-// ── 销售金额（分子，v1.2 口径变更：原 md_net_sales_amt）与吊牌价净销售金额（分母）──
+// ── 销售金额（分子，原口径字段 md_net_sales_amt 已停用）与吊牌价净销售金额（分母）──
 VAR __SalesAmt =
     CALCULATE(
         SUM('a02_e2e_product_performance_sales_summary_d'[net_sales_amt]),
@@ -1553,9 +1558,47 @@ Label & PT Table EOH Amt Display =
         )
 ```
 
----
+### 4.43 Label & PT Table Row IsVisible（行可见性判定）
 
-## 5. 度量值清单
+```dax
+Label & PT Table Row IsVisible =
+// ========================================
+// 度量值: Label & PT Table Row IsVisible
+// 中文名: 行可见性判定（行过滤度量值）
+// Display Folder: Label & Product Type Inventory Structure\Visual Filters
+// 用途: 主视图表格视觉对象级别筛选器使用（Row IsVisible = 1 仅保留
+//       当期有销售金额或期末库存数量大于 0 的行）；
+//       整行为空、整行为 0、有 0 有空的行均被隐藏
+// 判断条件: [SLS Amt TY] <> 0 OR [EOH Unit TY] > 0
+//       对应度量值：[Label & PT Table SLS Amt Value]（§4.39）
+//                   [Label & PT Table EOH Unit Value]（§4.13）
+// 说明: 空值参与 <> 0 / > 0 比较时均不成立，按无数据处理，无需额外空值判断；
+//       ISNUMBER 判断用于兼容视觉对象挂载「空值变横杠」计算组的情况——
+//       计算项会把空值改写为文本 "-"，文本与数字比较恒为不相等且恒大于数字，
+//       不加判断时空值行会被错误保留
+// ========================================
+
+// ── 当期净销售金额（This Period 区间，当前币种）──
+VAR __SlsAmt = [Label & PT Table SLS Amt Value]
+
+// ── 期末库存数量（快照日单日）──
+VAR __EohUnit = [Label & PT Table EOH Unit Value]
+
+// ── 非数字的值按无数据处理 ──
+VAR __HasSlsAmt = IF(ISNUMBER(__SlsAmt), __SlsAmt <> 0, FALSE)
+VAR __HasEohUnit = IF(ISNUMBER(__EohUnit), __EohUnit > 0, FALSE)
+
+RETURN
+    IF(
+        __HasSlsAmt || __HasEohUnit,
+        1,   // 任一条件成立：保留该行
+        0    // 当期无销售金额且期末库存数量 ≤ 0：隐藏该行
+    )
+```
+
+- **与 IsEmpty 系列度量值（§4.35~§4.38）的区别**：IsEmpty 系列只判断是否为空，值为 0 的行仍会保留；本度量值同时隐藏值为 0 的行
+- **比较符号**：销售额用 `<> 0`（负值净销售的行也保留），库存数量用 `> 0`（库存为 0 或负值的行不因库存保留），按业务给定条件实现
+- **配置方式**：主视图表格视觉对象级别筛选器加入 `[Label & PT Table Row IsVisible] = 1`；不要拆成两张筛选卡片，多张卡片之间是「并且」关系
 
 | #  | 度量值                                                | 指标类型              | 用于视觉对象                          |
 | -- | ----------------------------------------------------- | --------------------- | ------------------------------------- |
@@ -1579,8 +1622,9 @@ Label & PT Table EOH Amt Display =
 | 18 | Label & PT Table Cross PT EOH Amt Value / Display     | currency（金额附属）  | 交叉柱形图（Super Season 基数），备用 |
 | 19 | Label & PT Table SLS Amt Value / Display              | currency              | 主视图表格                            |
 | 20 | Label & PT Table EOH Amt Value / Display              | currency              | 主视图表格                            |
+| 21 | Label & PT Table Row IsVisible                       | 1 / 0（行过滤）       | 主视图表格（视觉对象级别筛选 = 1）    |
 
-- 全部度量值存放于 `_Measures` 隐藏表；Display Folder：`Label & Product Type Inventory Structure\Base Metrics`（Value 层）与 `Label & Product Type Inventory Structure\Formatting`（Display 层）
+- 全部度量值存放于 `_Measures` 隐藏表；Display Folder：`Label & Product Type Inventory Structure\Base Metrics`（Value 层）与 `Label & Product Type Inventory Structure\Formatting`（Display 层）；行过滤度量 `Label & PT Table Row IsVisible` 存放于 `Label & Product Type Inventory Structure\Visual Filters`
 
 ---
 
@@ -1596,6 +1640,7 @@ Label & PT Table EOH Amt Display =
 | 列标题             | 按口径指标名（SLS Amt% / EOH Amt% / SLS Amt% vs LP / EOH Amt% vs LP / SLS Amt / EOH Amt / SLS Unit / EOH Unit / YTD ST% / MD）                                                                          |
 | 排序               | 口径未定义排序规则，默认按行维度值排序；如需按值排序可对相应值列排序                                                                                                                                    |
 | 总计               | 若开启，行为见 §1.2（汇总语义正确）                                                                                                                                                                    |
+| 视觉对象级别筛选   | `Label & PT Table Row IsVisible = 1`（§4.43）：隐藏当期无销售金额且期末库存数量 ≤ 0 的行；条件之间是「或者」关系，需合并在该度量值内判断，不要拆成多张筛选卡片                                   |
 
 ### 6.2 交叉柱形图（子模块二，Label 基数）
 
@@ -1625,7 +1670,7 @@ Label & PT Table EOH Amt Display =
 | 切片器                                              | 类型                      | 作用                                                                                                          |
 | --------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | Slicer_Time_Frame                                   | 主时间筛选器              | 驱动 Min_This / Max_This / Min_Last / Max_Last 断开维度表，经 SELECTEDVALUE 读入度量值                        |
-| Slicer_Platform_Selection / Slicer_Store_Name       | 一对多关联（仅 sales 表） | 渠道筛选自动传递销售侧指标；例外：YTD ST% 分子整表 REMOVEFILTERS 两张维度表 = 全渠道（v1.3）                  |
+| Slicer_Platform_Selection / Slicer_Store_Name       | 一对多关联（仅 sales 表） | 渠道筛选自动传递销售侧指标；例外：YTD ST% 分子整表 REMOVEFILTERS 两张维度表 = 全渠道                   |
 | 商品维度切片器（Slicer_Label / Slicer_Division 等） | 一对多关联（双表）        | 外部筛选自动传递；占比分母经 ALLSELECTED 保留该外部筛选                                                       |
 | Slicer_Currency_Selection                           | 断开维度                  | 决定金额类指标币种：主视图 SLS Amt / EOH Amt 与交叉视图金额类附属，Value 层按汇率换算、Display 层拼接币种符号 |
 
@@ -1727,7 +1772,7 @@ FROM __sales s
 FULL OUTER JOIN __inv i ON s.label = i.label
 ```
 
-- sales 侧不附加渠道条件（YTD ST% 分子全渠道，v1.3：DAX 内整表 REMOVEFILTERS 两张渠道维度表，即使渠道切片器有选择也不收窄）、inv 侧不附加（无渠道字段）；外部商品维度条件双表同步附加
+- sales 侧不附加渠道条件（YTD ST% 分子全渠道：DAX 内整表 REMOVEFILTERS 两张渠道维度表，即使渠道切片器有选择也不收窄）、inv 侧不附加（无渠道字段）；外部商品维度条件双表同步附加
 
 ### 7.5 vs LP 附属
 
@@ -1755,23 +1800,29 @@ GROUP BY brand, product_type
 
 ## 8. 注意事项
 
-1. **inv 表无渠道字段与 YTD ST% 全渠道**：EOH Amt% / EOH Unit / Cross EOH Amt% 的分子分母及 YTD ST% 库存分母均不受渠道切片器影响；SLS Amt% / SLS Unit 分子受渠道筛选影响。YTD ST% 分子自 v1.3 起改为全渠道（整表 REMOVEFILTERS Slicer_Platform_Selection / Slicer_Store_Name），与分母库存对齐——原写法分子随渠道切片器收窄而分母不变，比率失真（详见注意事项 14）。EOH Unit 仍为库存侧单表口径，不受渠道影响
+1. **inv 表无渠道字段与 YTD ST% 全渠道**：EOH Amt% / EOH Unit / Cross EOH Amt% 的分子分母及 YTD ST% 库存分母均不受渠道切片器影响；SLS Amt% / SLS Unit 分子受渠道筛选影响。YTD ST% 分子为全渠道（整表 REMOVEFILTERS Slicer_Platform_Selection / Slicer_Store_Name），与分母库存对齐——原写法分子随渠道切片器收窄而分母不变，比率失真（详见注意事项 14）。EOH Unit 仍为库存侧单表口径，不受渠道影响
 2. **期末时点口径**：end period 范围 [Max_This[TimeFrame_Min], Max_This[TimeFrame_Max]] 内最后一个有数据的快照日，快照缺数时自动回退到范围内最近一天；快照表按日存储只取单日，对整段区间求和会把库存重复计数；LP 侧同法取 Max_Last 表范围
 3. **YTD ST% 跨双表口径**：分子（sales）为财年第一天至今的区间汇总，分母（inv）为快照日单日值，两者时间口径不同不可混用；YTD 起点 Fiscal_Year_First_Day 为 TimeFrame_Min 落入财年的第一天，财年型时间选项内 TimeFrame_Min 与 TimeFrame_Max 同属一个财年，与口径「end period 所在财年」等价
 4. **Last Period 读取方式**：直接读 Min_Last / Max_Last 筛选器的 TimeFrame_Min / TimeFrame_Max（非 _LY / _LP 字段对称映射），依赖模型中 Last 表与主时间筛选器的既有关系配置
 5. **ALLSELECTED 六维度表整表机制**：行维度六选一，其余五个未上行维度表的 ALLSELECTED 为无操作；ALLSELECTED 仅移除视觉对象内部筛选、保留外部切片器筛选，与 REMOVEFILTERS（连外部筛选一并移除）的语义差异是分母正确性的关键。**必须整表移除而不能只移除值列**：值列配置「按列排序」后，视觉对象查询经 auto-existence（同表共存）把排序列隐式并入 GroupBy 并合并为表粒度组合筛选；只移除值列时排序列筛选独自存活，排序键与业务值 1:1（Sort 表内唯一），1:1 反推等价于原值筛选，维度表仍被钉在当前行，分母与分子聚合范围重合 → 占比恒 100%（1:1 的指纹；Sort 不唯一则占比异常但非恒 100%）
 6. **行字段必须从 Slicer_ 维度表拉取**：行筛选直接落在维度表字段上，ALLSELECTED(维度表字段) 才能正确移除；若误用事实表字段（如 sales[brand]）作行字段，维度表字段上无视觉对象内部筛选，ALLSELECTED 为无效操作，事实表字段的行筛选不被移除，占比恒 100%
 7. **交叉视图度量值专用性**：Cross Label / Cross PT 度量值分别绑定对应柱形图（x 轴基数维度筛选是分母机制的组成部分）；在无基数维度筛选的上下文中复用时，分母退化为全量占比（等同主视图口径），勿跨视觉对象混用
-8. **MD 空值保护**：吊牌金额（msrp_net_sales_amt）空或 0 时返回 BLANK（显示 "-"），避免 1 − BLANK() = 1（即 100% 折扣）失真；**v1.2 起 MD 分子改用 net_sales_amt（销售额口径，业务确认变更），原 md_net_sales_amt 分子口径废止**（底表字段本身保留，另处沿用）
+8. **MD 空值保护**：吊牌金额（msrp_net_sales_amt）空或 0 时返回 BLANK（显示 "-"），避免 1 − BLANK() = 1（即 100% 折扣）失真；**MD 分子为 net_sales_amt（销售额口径，业务确认），原 md_net_sales_amt 分子口径停用**（底表字段本身保留，另处沿用）
 9. **vs LP 空值规则**：任一期占比为 BLANK 时差值返回 BLANK（显示 "-"），避免单侧缺失产生失真差值；×10000 转 bp 在 Display 层实现，Value 层差值保持原始小数可复用
 10. **主视图总计行**：占比类总计 = 100%（分子分母同范围）、数量类总计 = 全量合计、YTD ST% / MD 总计 = 全量分子分母重算，均为汇总语义下的正确行为
 11. **币种**：主视图占比 / 数量 / 比率类指标分子分母同表同币种（底表 CNY），不受币种切片器影响，无需汇率换算；金额类指标（主视图 SLS Amt / EOH Amt 与交叉视图金额类附属 Cross Label / Cross PT 的 SLS Amt、EOH Amt）按 currency 口径处理——Value 层 ÷ Currency_ExchangeRate 换算为当前币种（RMB 汇率 = 1 时换算前后值相同），Display 层拼接 Currency_Symbol（`#,##0`）
 12. **口径与语法**：口径文档中定义的所有指标必须遵守其数据类型与数据格式，与解决方案存在争议时一切以口径文档为准；DAX 文本常量使用双引号，单引号仅用于表名，列名使用方括号，例如：`[md_type] = "FP"`
 13. **金额附属口径**：交叉视图金额类附属与对应占比主指标的分子同维度同时间口径（SLS Amt = SLS Amt% 分子，This Period 区间；EOH Amt = EOH Amt% 分子，快照日单日），仅为金额绝对值，不涉及占比分母；SLS Amt 受渠道筛选影响（sales 侧），EOH Amt 不受（inv 表无渠道字段）
-14. **YTD ST% 全渠道（v1.3）**：`Label & PT Table YTD ST% Value` 的分子 `__SLSQty_YTD` 不再受渠道切片器筛选，CALCULATE 内追加 `REMOVEFILTERS('Slicer_Platform_Selection')` + `REMOVEFILTERS('Slicer_Store_Name')`（整表）；分母 `__InvQty_End` 不变；度量名称不变。三条结论：① `REMOVEFILTERS` 渠道维度表整表即可切断切片器对 sales 的筛选（sales 的渠道过滤是维度表筛选经 1:N 关系传播的结果），**不需要也不应该加 `REMOVEFILTERS(sales)`**——整表移除会误删行维度经关系传播的筛选；② 必须整表而非列级（维度表有按列排序字段，排序列隐藏筛选会独自存活）；③ 前提是渠道筛选只来自这两张维度表且关系单向，若有筛选器直接使用事实表 platform / shop_name 字段，需补事实表列级 REMOVEFILTERS。预期：切换渠道切片器，SLS Amt% / SLS Unit 变化，YTD ST% 不变；测试 SQL 1/3 主视图的 YTD 段本就不带渠道条件，无需改 SQL 逻辑
-15. **vs LP 商品维度 = 上年同季（product_type_prev 映射，v1.5）**：LP SLS Amt% / LP EOH Amt% 两个 Last Period 基线把 Last Period 的商品条件由 product_type 改为事实表 product_type_prev：
+14. **YTD ST% 全渠道**：`Label & PT Table YTD ST% Value` 的分子 `__SLSQty_YTD` 不再受渠道切片器筛选，CALCULATE 内追加 `REMOVEFILTERS('Slicer_Platform_Selection')` + `REMOVEFILTERS('Slicer_Store_Name')`（整表）；分母 `__InvQty_End` 不变；度量名称不变。三条结论：① `REMOVEFILTERS` 渠道维度表整表即可切断切片器对 sales 的筛选（sales 的渠道过滤是维度表筛选经 1:N 关系传播的结果），**不需要也不应该加 `REMOVEFILTERS(sales)`**——整表移除会误删行维度经关系传播的筛选；② 必须整表而非列级（维度表有按列排序字段，排序列隐藏筛选会独自存活）；③ 前提是渠道筛选只来自这两张维度表且关系单向，若有筛选器直接使用事实表 platform / shop_name 字段，需补事实表列级 REMOVEFILTERS。预期：切换渠道切片器，SLS Amt% / SLS Unit 变化，YTD ST% 不变；测试 SQL 1/3 主视图的 YTD 段本就不带渠道条件，无需改 SQL 逻辑
+15. **vs LP 商品维度 = 上年同季（product_type_prev 映射）**：LP SLS Amt% / LP EOH Amt% 两个 Last Period 基线把 Last Period 的商品条件由 product_type 改为事实表 product_type_prev：
     - **两步缺一不可**：CALCULATE 之外捕获 `__SelectedProductType = VALUES('Slicer_Product_Type'[product_type])`；CALCULATE 内加 `REMOVEFILTERS('Slicer_Product_Type')` + prev 过滤器。只加第二步不加第一步：product_type 与 product_type_prev 两个条件同时生效，LP 基线几乎无数据；只加第一步不加第二步：Last Period 变成全部商品合计。选中值必须在移除筛选之前捕获，写进 CALCULATE 内会被还原成全表值。
     - **占比分母用外部选中值**：分母的 prev 过滤器取 `CALCULATETABLE(VALUES('Slicer_Product_Type'[product_type]), ALLSELECTED('Slicer_Product_Type'))`（外部切片器选中集合），不能用分子的 `VALUES`——行维度含 product_type 时 VALUES 只含当前行一个值，分母与分子相同，占比恒 100%；其余五个维度表 ALLSELECTED 整表不变。
     - **行维度为 product_type**：行字段为 `Slicer_Product_Type[product_type]`，行上下文中的 `VALUES` 即当前行值，每行 LP 基线自动取该行季度的上一季（行 FA26 → 去年 FA25）；行 / 列汇总单元格回退切片器选中值。
     - **未选 / 全选切片器**：LP 基线只统计 product_type_prev 落在切片器表值域内的行，product_type 为空的行、最新一季在 Last Period 已有销售的行（prev = 下一季名称，不在切片器表内）不计入；差异与备选方案见 `待业务确认事项_product_type上年同季口径.md`。
     - **不受影响的指标**：SLS Amt% / EOH Amt% / SLS Unit / EOH Unit / SLS Amt / EOH Amt / YTD ST% / MD 仍按 product_type 经关系自动筛选，本次未改动。度量名称不变。
+16. **主视图行过滤**：主视图表格视觉对象级别筛选 `[Label & PT Table Row IsVisible] = 1`（§4.43），判断条件为 `[Label & PT Table SLS Amt Value] <> 0 OR [Label & PT Table EOH Unit Value] > 0`：
+    - **隐藏范围**：整行为空、整行为 0、有 0 有空的行都被隐藏；保留行内的空值仍由各 Display 度量值显示 "-"，0 显示 0。
+    - **与自动隐藏的区别**：表格只会在整行全部度量为空时自动隐藏，值为 0 的行不会被隐藏；空值显示为 "-"（文本）后自动隐藏不再生效，所以行的显示与否由行过滤度量值控制。
+    - **条件外的指标**：判断条件只包含 SLS Amt 与 EOH Unit，其余指标不参与判断。这两个指标为 0 或为空的行，即使 YTD ST%、MD 等比率类指标有值，也会被隐藏。
+    - **与 IsEmpty 系列的关系**：`Label & Product Dimensions Table IsEmpty`（§4.37）只判断是否为空，与行过滤度量值的隐藏范围不同；主视图表格二者选用其一，同时挂上时两张卡片为「并且」关系，结果以隐藏范围大的本度量值为准。
+    - **计算组兼容**：比较前用 `ISNUMBER` 判断，视觉对象挂载「空值变横杠」计算组时结果同样正确。

@@ -1,6 +1,7 @@
 # Label & Division Table 表格解决方案
 
-> **版本**: v1.3（vs LP / vs LY 基线的商品维度改为上年同季：SLS Amt LP / LY、EOH Amt LP / LY 四个金额基线及 LP / LY 占比中间度量解除 Slicer_Product_Type 对事实表的筛选，改按事实表 product_type_prev 过滤；行维度为 AX_Class，product_type 不上行，基线按切片器选中值取数；度量名称不变，详见 §4.3 / §4.4 / §4.11 / §4.12 / §4.19 / §4.20 / §4.22 / §4.23 / 注意事项 11）。v1.2（vs LP / vs LY 改为金额同比口径：原「占比相减 ×10000 = bp」改为「本期金额 / 同期金额 − 1」，新增 6 个金额度量 SLS Amt / EOH Amt × TY / LP / LY（仅内部引用、不进视觉对象）；4 个 vs 度量名称不变（PBI 已绑定），Display 由 bp 改为百分比整数；原 SLS Amt% / EOH Amt% 及其 Display 不动，原 LP / LY 占比中间度量保留但自 v1.2 起不再被引用。详见 §1.2 / §3.1 / §3.3 / §4.5–§4.8 / §4.13–§4.16 / §4.18–§4.23 / 注意事项 6、10）。v1.1（商品维度 category → ax_class 字段替换（度量名称不变，仅改度量内字段引用与描述）；占比分母 ALLSELECTED 由列级改为维度表【整表】移除——按列排序 auto-existence 隐藏筛选传播，详见 §4.1 / §3.2）
+> **版本**: v1.5
+> **功能说明**: Product Type Sales & Inventory Structure：行 = AX_Class，按 Division（4 张）或 Label 分组的表格；指标为占比类（SLS Amt% / EOH Amt%，组内分母 ALLSELECTED Slicer_AX_Class 整表）与金额同比类（vs LP / vs LY = 本期金额 / 同期金额 − 1，Display 为整数百分比）；vs LP 读 Last Period 区间，vs LY 读日期表预计算的 _LY 区间，期末库存取各自快照日单日；LP / LY 基线的商品维度按 product_type 上年同季映射；分组表视觉对象级别筛选 [Label & Division Table Row IsVisible] = 1 隐藏本期 / LP / LY 销售金额与期末库存数量六项全为空或 0 的行（库存数量为内部引用度量，不直接展示）
 > **模块**: RL E2E Merch Dashboard - Dimension Cross Analysis Tab - Product Type Sales & Inventory Structure【AX_Class × Division/Label】
 > **关联口径**: 口径文档/口径Markdown格式/Dimension Cross Analysis.md - 子模块五（§17~§18）
 > **数据底表（销售类）**: a02_e2e_product_performance_sales_summary_d
@@ -16,10 +17,10 @@
 
 本板块以 AX_Class 为固定粒度，Division / Label 作为视觉对象筛选器固定单值形成分组表，统计各 AX_Class 在所属分组内的销售金额占比与期末库存金额占比，以及两列金额（销售金额 / 期末库存金额）相对 LP / LY 的金额同比：
 
-| 视觉对象 | 分组筛选器（视觉对象级，单值） | 行 | 值列（6 列） |
-|---|---|---|---|
-| Division 分组表 ×4 | Slicer_Division[division]，每表固定一个值（CW / HM / MN / WM） | Slicer_AX_Class[ax_class] | SLS Amt%、SLS Amt% vs LP、SLS Amt% vs LY、EOH Amt%、EOH Amt% vs LP、EOH Amt% vs LY |
-| Label 分组表 ×N | Slicer_Label[label]，每表固定一个值（值域 = sales 表 brand distinct） | 同上 | 同上 |
+| 视觉对象            | 分组筛选器（视觉对象级，单值）                                        | 行                        | 值列（6 列）                                                                       |
+| ------------------- | --------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------- |
+| Division 分组表 ×4 | Slicer_Division[division]，每表固定一个值（CW / HM / MN / WM）        | Slicer_AX_Class[ax_class] | SLS Amt%、SLS Amt% vs LP、SLS Amt% vs LY、EOH Amt%、EOH Amt% vs LP、EOH Amt% vs LY |
+| Label 分组表 ×N    | Slicer_Label[label]，每表固定一个值（值域 = sales 表 brand distinct） | 同上                      | 同上                                                                               |
 
 - **行粒度固定 AX_Class**：行区域拉 Slicer_AX_Class[ax_class]，无层级、无行小计（单级行）
 - **Division / Label 为视觉对象筛选器而非行维度**：页面通过多个表格视觉对象各固定一个 Division / Label 值形成分组展示；该筛选经 Slicer_Division / Slicer_Label 与双事实表的一对多关系自动传递，度量值内无需感知分组模式——**同一套度量值同时服务 Division 分组表与 Label 分组表**
@@ -27,30 +28,30 @@
 
 ### 1.2 指标清单
 
-| 序号 | 指标 | 口径章节 | 时间口径 | 计算公式 | 数据类型 / 格式 |
-|---|---|---|---|---|---|
-| 1 | SLS Amt% | §17 | This Period（区间） | 分子：该分组值 × AX_Class 下 sum(net_sales_amt)；分母：该分组值下全量 sum(net_sales_amt)（ALLSELECTED AX_Class，组内分母） | percent_0dp → `#,##0%` |
-| 2 | SLS Amt% vs LP | §17 附属 | This vs Last Period（金额同比） | SLS Amt(TY) / SLS Amt(LP) − 1（LP 商品维度为 product_type 上年同季）；同期为 0 或空 → BLANK，本期为 0 或空（同期有值）→ −1 | percent_0dp → `#,##0%` |
-| 3 | SLS Amt% vs LY | §17 附属 | This vs Last Year（金额同比） | SLS Amt(TY) / SLS Amt(LY) − 1（LY 商品维度为 product_type 上年同季）；边界同 vs LP | percent_0dp → `#,##0%` |
-| 4 | EOH Amt% | §18 | End Period（期末时点） | 分子：该分组值 × AX_Class 下 sum(msrp_inv_amt)（快照日单日）；分母：该分组值下全量 sum(msrp_inv_amt)（ALLSELECTED AX_Class，组内分母） | percent_0dp → `#,##0%` |
-| 5 | EOH Amt% vs LP | §18 附属 | 快照日 this vs 快照日 LP（金额同比） | EOH Amt(TY) / EOH Amt(LP) − 1（LP 商品维度为 product_type 上年同季）；边界同 vs LP | percent_0dp → `#,##0%` |
-| 6 | EOH Amt% vs LY | §18 附属 | 快照日 this vs 快照日 LY（金额同比） | EOH Amt(TY) / EOH Amt(LY) − 1（LY 商品维度为 product_type 上年同季）；边界同 vs LP | percent_0dp → `#,##0%` |
+| 序号 | 指标           | 口径章节  | 时间口径                             | 计算公式                                                                                                                                | 数据类型 / 格式          |
+| ---- | -------------- | --------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| 1    | SLS Amt%       | §17      | This Period（区间）                  | 分子：该分组值 × AX_Class 下 sum(net_sales_amt)；分母：该分组值下全量 sum(net_sales_amt)（ALLSELECTED AX_Class，组内分母）             | percent_0dp →`#,##0%` |
+| 2    | SLS Amt% vs LP | §17 附属 | This vs Last Period（金额同比）      | SLS Amt(TY) / SLS Amt(LP) − 1（LP 商品维度为 product_type 上年同季）；同期为 0 或空 → BLANK，本期为 0 或空（同期有值）→ −1          | percent_0dp →`#,##0%` |
+| 3    | SLS Amt% vs LY | §17 附属 | This vs Last Year（金额同比）        | SLS Amt(TY) / SLS Amt(LY) − 1（LY 商品维度为 product_type 上年同季）；边界同 vs LP                                                     | percent_0dp →`#,##0%` |
+| 4    | EOH Amt%       | §18      | End Period（期末时点）               | 分子：该分组值 × AX_Class 下 sum(msrp_inv_amt)（快照日单日）；分母：该分组值下全量 sum(msrp_inv_amt)（ALLSELECTED AX_Class，组内分母） | percent_0dp →`#,##0%` |
+| 5    | EOH Amt% vs LP | §18 附属 | 快照日 this vs 快照日 LP（金额同比） | EOH Amt(TY) / EOH Amt(LP) − 1（LP 商品维度为 product_type 上年同季）；边界同 vs LP                                                     | percent_0dp →`#,##0%` |
+| 6    | EOH Amt% vs LY | §18 附属 | 快照日 this vs 快照日 LY（金额同比） | EOH Amt(TY) / EOH Amt(LY) − 1（LY 商品维度为 product_type 上年同季）；边界同 vs LP                                                     | percent_0dp →`#,##0%` |
 
-说明（v1.2）：
+说明：
 
 - 指标名与列标题**沿用旧名**（SLS Amt% vs LP 等），PBI 视觉对象绑定关系不变，仅度量内部逻辑替换；实际口径已经是**金额同比**（两期金额之比减 1），不再是占比差值
 - 第 2/3/5/6 项依赖 §4.18–§4.23 新增的 6 个金额度量（内部引用，不出现在视觉对象）；第 1/4 项与原有 SLS Amt%（§4.1）/ EOH Amt%（§4.9）逻辑完全一致，未改动
 
 ### 1.3 时间口径
 
-| 口径 | 时间范围 | 适用指标 |
-|---|---|---|
-| This Period（区间类） | data_date ∈ [Slicer_Time_Frame_Min_This[TimeFrame_Min], Slicer_Time_Frame_Max_This[TimeFrame_Max]] | SLS Amt%（§4.1）；SLS Amt TY（vs LP / vs LY 的 this 侧，§4.18） |
-| Last Period（vs LP 基线，区间类） | data_date ∈ [Slicer_Time_Frame_Min_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]]（商品维度为 product_type_prev 上年同季） | SLS Amt LP（vs LP 基线金额，§4.19）；旧 LP SLS Amt% 中间度量保留但不再被引用 |
-| Last Year（vs LY 基线，区间类） | data_date ∈ [Slicer_Time_Frame_Min_This[TimeFrame_Min_LY], Slicer_Time_Frame_Max_This[TimeFrame_Max_LY]]（商品维度为 product_type_prev 上年同季） | SLS Amt LY（vs LY 基线金额，§4.20）；旧 LY SLS Amt% 中间度量保留但不再被引用 |
-| End Period This（期末时点类） | end period 范围 [Slicer_Time_Frame_Max_This[TimeFrame_Min], Slicer_Time_Frame_Max_This[TimeFrame_Max]] 内**最后一个有数据的快照日** | EOH Amt%（§4.9）；EOH Amt TY（vs 的 this 侧，§4.21） |
-| End Period LP（期末时点类） | end period LP 范围 [Slicer_Time_Frame_Max_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]] 内**最后一个有数据的快照日**（商品维度为 product_type_prev 上年同季） | EOH Amt LP（vs LP 基线金额，§4.22）；旧 LP EOH Amt% 中间度量保留但不再被引用 |
-| End Period LY（期末时点类） | LY 区间范围 [Slicer_Time_Frame_Max_This[TimeFrame_Min_LY], Slicer_Time_Frame_Max_This[TimeFrame_Max_LY]] 内**最后一个有数据的快照日**（商品维度为 product_type_prev 上年同季） | EOH Amt LY（vs LY 基线金额，§4.23）；旧 LY EOH Amt% 中间度量保留但不再被引用 |
+| 口径                              | 时间范围                                                                                                                                                                              | 适用指标                                                                      |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| This Period（区间类）             | data_date ∈ [Slicer_Time_Frame_Min_This[TimeFrame_Min], Slicer_Time_Frame_Max_This[TimeFrame_Max]]                                                                                   | SLS Amt%（§4.1）；SLS Amt TY（vs LP / vs LY 的 this 侧，§4.18）             |
+| Last Period（vs LP 基线，区间类） | data_date ∈ [Slicer_Time_Frame_Min_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]]（商品维度为 product_type_prev 上年同季）                                          | SLS Amt LP（vs LP 基线金额，§4.19）；旧 LP SLS Amt% 中间度量保留但不再被引用 |
+| Last Year（vs LY 基线，区间类）   | data_date ∈ [Slicer_Time_Frame_Min_This[TimeFrame_Min_LY], Slicer_Time_Frame_Max_This[TimeFrame_Max_LY]]（商品维度为 product_type_prev 上年同季）                                    | SLS Amt LY（vs LY 基线金额，§4.20）；旧 LY SLS Amt% 中间度量保留但不再被引用 |
+| End Period This（期末时点类）     | end period 范围 [Slicer_Time_Frame_Max_This[TimeFrame_Min], Slicer_Time_Frame_Max_This[TimeFrame_Max]] 内**最后一个有数据的快照日**                                             | EOH Amt%（§4.9）；EOH Amt TY（vs 的 this 侧，§4.21）                        |
+| End Period LP（期末时点类）       | end period LP 范围 [Slicer_Time_Frame_Max_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]] 内**最后一个有数据的快照日**（商品维度为 product_type_prev 上年同季） | EOH Amt LP（vs LP 基线金额，§4.22）；旧 LP EOH Amt% 中间度量保留但不再被引用 |
+| End Period LY（期末时点类）       | LY 区间范围 [Slicer_Time_Frame_Max_This[TimeFrame_Min_LY], Slicer_Time_Frame_Max_This[TimeFrame_Max_LY]] 内**最后一个有数据的快照日**（商品维度为 product_type_prev 上年同季）  | EOH Amt LY（vs LY 基线金额，§4.23）；旧 LY EOH Amt% 中间度量保留但不再被引用 |
 
 说明：
 
@@ -60,7 +61,7 @@
 
 ### 1.4 币种口径
 
-本方案指标为占比类（SLS Amt% / EOH Amt%）与金额同比类（vs LP / vs LY，v1.2 起为两期金额之比减 1），均不涉及金额绝对值展示：占比与同比的分子分母均为同表同币种的金额字段（底表金额均存储 CNY），换算与否比值不变，不受币种切片器影响，无需汇率换算与币种符号拼接。新增的 6 个金额度量（§4.18–§4.23）只用于内部相除、不直接展示数值，同样无需汇率换算。
+本方案指标为占比类（SLS Amt% / EOH Amt%）与金额同比类（vs LP / vs LY，为两期金额之比减 1），均不涉及金额绝对值展示：占比与同比的分子分母均为同表同币种的金额字段（底表金额均存储 CNY），换算与否比值不变，不受币种切片器影响，无需汇率换算与币种符号拼接。新增的 6 个金额度量（§4.18–§4.23）只用于内部相除、不直接展示数值，同样无需汇率换算。
 
 ### 1.5 占比分母机制（组内分母）
 
@@ -68,10 +69,10 @@
 
 - 分母对行维度 Slicer_AX_Class 整表应用 `ALLSELECTED`：移除视觉对象内部的 AX_Class 行筛选（含按列排序隐式带入的排序列筛选），恢复该分组筛选值下的全量 AX_Class 合计；**Division / Label 视觉对象筛选器与全部外部切片器筛选均保留**
 - 效果：每个‍分组表内各 AX_Class 的 SLS Amt% / EOH Amt% 之和 = 100%（组内占比）
--  主指标与全部附属基线（LP / LY 占比）的分母同机制：各自时间范围内的组内全量合计
+- 主指标与全部附属基线（LP / LY 占比）的分母同机制：各自时间范围内的组内全量合计
 - 行字段从 Slicer_AX_Class 维度表拉取，行筛选直接落在维度表上，ALLSELECTED(维度表整表) 正确移除后经一对多关系向双事实表正向传导，分母恢复组内全量
 - **必须整表移除而不能只移除值列**：值列配置「按列排序」后，视觉对象查询经 auto-existence（同表共存）把排序列隐式并入 GroupBy 并合并为表粒度组合筛选；只移除值列时排序列筛选独自存活——排序键与业务值 1:1（Sort 表内唯一），1:1 反推等价于原值筛选，维度表仍被钉在当前行，分母与分子聚合范围重合，占比恒 100%
-- **vs LP / vs LY 不使用组内分母（v1.2）**：金额同比只比较行级金额（本期 / 同期），分子分母同为该 AX_Class 行在该期的金额，与占比分母机制无关；组内分母只服务 SLS Amt% / EOH Amt% 两列
+- **vs LP / vs LY 不使用组内分母**：金额同比只比较行级金额（本期 / 同期），分子分母同为该 AX_Class 行在该期的金额，与占比分母机制无关；组内分母只服务 SLS Amt% / EOH Amt% 两列
 
 ---
 
@@ -93,12 +94,12 @@ Value（口径计算，保留原始小数）
 ←  占比类（SLS Amt% / EOH Amt%，逻辑不变）：分子 / 分母按各自时间范围显式筛选
 ←  占比分母：ALLSELECTED('Slicer_AX_Class')——移除 AX_Class 行筛选（整表移除，含按列排序隐式带入的排序列筛选），
     保留 Division / Label 视觉对象筛选与外部切片器（组内分母，组内占比之和 = 100%）
-←  金额类（v1.2 新增，仅内部引用）：SLS Amt TY / LP / LY、EOH Amt TY / LP / LY
+←  金额类（仅内部引用）：SLS Amt TY / LP / LY、EOH Amt TY / LP / LY
     行级聚合（行筛选 + 分组筛选自动传导），无组内分母；期末类取各自快照日单日
 ←  期末快照日先经 REMOVEFILTERS(整表) 确定性取值（This / LP / LY 三个范围各自取值），
     不随行上下文 / 切片器漂移
 ←  LP / LY 占比中间度量值（LP SLS Amt% / LY SLS Amt% / LP EOH Amt% / LY EOH Amt%）
-    v1.2 起保留但不再被 vs 引用（vs 改用金额类）
+    保留但不再被 vs 引用（vs 改用金额类）
 ↓
 vs LP / vs LY Value（比率，原始小数）
 ←  本期金额 / 同期金额 − 1
@@ -106,6 +107,10 @@ vs LP / vs LY Value（比率，原始小数）
 ↓
 Display（格式化显示）
 ←  percent_0dp: FORMAT(#,##0%)；BLANK 显示 "-"
+↓
+Row IsVisible（行可见性判定）
+←  引用六个基础度量：SLS Amt TY / LP / LY <> 0，EOH Unit TY / LP / LY > 0，任一成立返回 1，否则 0
+←  用于 Division / Label 分组表视觉对象级别筛选（= 1），隐藏六项全为空或 0 的行
 ```
 
 ### 3.2 占比分母机制（组内分母）
@@ -119,8 +124,8 @@ Display（格式化显示）
 
 - **vs LP**：基线读 Last Period 日期切片器（Slicer_Time_Frame_Min_Last[TimeFrame_Min] / Slicer_Time_Frame_Max_Last[TimeFrame_Max]），对比期由切片器选择决定；EOH 基线快照日取 Max_Last 表范围最后快照日
 - **vs LY**：基线读 This Period 所选时间行的财年同期映射字段（Slicer_Time_Frame_Min_This[TimeFrame_Min_LY] / Slicer_Time_Frame_Max_This[TimeFrame_Max_LY]），与 Last Period 切片器无关；EOH 基线快照日取 LY 区间范围（Max_This 表 _LY 字段）最后快照日
-- **vs 改为金额同比（v1.2）**：新增 SLS Amt / EOH Amt × TY / LP / LY 六个金额度量（行级聚合，LP / LY 读各自基线时间范围 / 快照日，见 §4.18–§4.23），vs LP / vs LY Value = 本期金额 / 同期金额 − 1（原始比率，Display 用 percent_0dp 输出整数百分比）；边界：同期为 0 或空 → BLANK()（含双零 / 双空），本期为 0 或空且同期有值 → −1（−100%）。4 个 vs 度量名称沿用旧名，PBI 视觉对象绑定不变，只需整段替换度量逻辑
-- LP / LY 占比中间度量值（LP / LY × SLS / EOH 共 4 个）保留不删（防止其它潜在引用报错），但自 v1.2 起不再被任何度量引用
+- **vs 为金额同比**：新增 SLS Amt / EOH Amt × TY / LP / LY 六个金额度量（行级聚合，LP / LY 读各自基线时间范围 / 快照日，见 §4.18–§4.23），vs LP / vs LY Value = 本期金额 / 同期金额 − 1（原始比率，Display 用 percent_0dp 输出整数百分比）；边界：同期为 0 或空 → BLANK()（含双零 / 双空），本期为 0 或空且同期有值 → −1（−100%）。4 个 vs 度量名称沿用旧名，PBI 视觉对象绑定不变，只需整段替换度量逻辑
+- LP / LY 占比中间度量值（LP / LY × SLS / EOH 共 4 个）保留不删（防止其它潜在引用报错），但不再被任何度量引用
 
 ### 3.4 期末时点取值
 
@@ -129,8 +134,8 @@ Display（格式化显示）
 
 ### 3.5 度量值命名与组织
 
-- 命名规则：模块前缀 `Label & Division Table` + 指标名 + 层次后缀（Value / Display）；中间基线度量值在指标名前加 `LP` / `LY`
-- Display Folder：`Label & Division Table\Base Metrics`（Value 层）、`Label & Division Table\Formatting`（Display 层）
+- 命名规则：模块前缀 `Label & Division Table` + 指标名 + 层次后缀（Value / Display）；中间基线度量值在指标名前加 `LP` / `LY`；行过滤度量为 `Label & Division Table Row IsVisible`
+- Display Folder：`Label & Division Table\Base Metrics`（Value 层）、`Label & Division Table\Formatting`（Display 层）、`Label & Division Table\Visual Filters`（行过滤度量）
 - 度量值统一存放于 `_Measures` 隐藏表
 
 ---
@@ -193,7 +198,7 @@ RETURN
 ### 4.2 Label & Division Table SLS Amt% Display（当期销售金额占比显示）
 
 ```dax
-Label & Division Table SLS Amt% Display =
+Label & Division Table SLS Amt% Display = 
 // ========================================
 // 度量值: Label & Division Table SLS Amt% Display
 // 中文名: 当期销售金额占比显示
@@ -201,13 +206,21 @@ Label & Division Table SLS Amt% Display =
 // 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
 // 依赖: [Label & Division Table SLS Amt% Value]
 // 数据格式: #,##0%（如 26%）
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号
 // ========================================
     VAR __Value = [Label & Division Table SLS Amt% Value]
+    VAR __Format = "#,##0%"
+    VAR __Text = FORMAT(__Value, __Format)
     RETURN
         IF(
             ISBLANK(__Value),
             "-",
-            FORMAT(__Value, "#,##0%")
+            IF(
+                // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+                __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+                "-" & __Text,
+                __Text
+            )
         )
 ```
 
@@ -349,7 +362,7 @@ Label & Division Table SLS Amt% vs LP Value =
 //       指标名沿用旧名「SLS Amt% vs LP」，PBI 视觉对象绑定不变
 // 依赖: [Label & Division Table SLS Amt TY Value]（§4.18）、
 //       [Label & Division Table SLS Amt LP Value]（§4.19）
-// 口径: 金额同比（v1.2 起；原「占比相减 ×10000 转 bp」已废止）
+// 口径: 金额同比（原「占比相减 ×10000 转 bp」已废止）
 // 边界: 同期为 0 或空 → BLANK()（含双零 / 双空，显示 "-"）；
 //       本期为 0 或空且同期有值 → -1（显示 -100%）
 // ========================================
@@ -379,7 +392,7 @@ Label & Division Table SLS Amt% vs LP Display =
 // 用途: percent_0dp 格式化（百分比整数，负数自带负号）；BLANK 显示 "-"
 // 依赖: [Label & Division Table SLS Amt% vs LP Value]
 // 数据格式: #,##0%（如 12%、-8%）
-// 说明: v1.2 起 vs 为金额同比比率，不再 ×10000 转 bp
+// 说明: vs 为金额同比比率，不再 ×10000 转 bp
 // ========================================
     VAR __Value = [Label & Division Table SLS Amt% vs LP Value]
     RETURN
@@ -402,7 +415,7 @@ Label & Division Table SLS Amt% vs LY Value =
 //       指标名沿用旧名「SLS Amt% vs LY」，PBI 视觉对象绑定不变
 // 依赖: [Label & Division Table SLS Amt TY Value]（§4.18）、
 //       [Label & Division Table SLS Amt LY Value]（§4.20）
-// 口径: 金额同比（v1.2 起；原「占比相减 ×10000 转 bp」已废止）；
+// 口径: 金额同比（原「占比相减 ×10000 转 bp」已废止）；
 //       TY 与 This Period 同区间，LY 为 _LY 字段财年同期映射，与 Last Period 切片器无关
 // 边界: 同期为 0 或空 → BLANK()（含双零 / 双空，显示 "-"）；
 //       本期为 0 或空且同期有值 → -1（显示 -100%）
@@ -655,7 +668,7 @@ Label & Division Table EOH Amt% vs LP Value =
 //       PBI 视觉对象绑定不变
 // 依赖: [Label & Division Table EOH Amt TY Value]（§4.21）、
 //       [Label & Division Table EOH Amt LP Value]（§4.22）
-// 口径: 金额同比（v1.2 起；原「占比相减 ×10000 转 bp」已废止）；
+// 口径: 金额同比（原「占比相减 ×10000 转 bp」已废止）；
 //       双期各自取 Max_This / Max_Last 表 TimeFrame_Max 的单日快照
 // 边界: 同期为 0 或空 → BLANK()（含双零 / 双空，显示 "-"）；
 //       本期为 0 或空且同期有值 → -1（显示 -100%）
@@ -709,7 +722,7 @@ Label & Division Table EOH Amt% vs LY Value =
 //       PBI 视觉对象绑定不变
 // 依赖: [Label & Division Table EOH Amt TY Value]（§4.21）、
 //       [Label & Division Table EOH Amt LY Value]（§4.23）
-// 口径: 金额同比（v1.2 起；原「占比相减 ×10000 转 bp」已废止）；
+// 口径: 金额同比（原「占比相减 ×10000 转 bp」已废止）；
 //       LY 快照日为 _LY 字段财年同期映射区间单日（Max_This[TimeFrame_Max_LY]），
 //       与 Last Period 切片器无关
 // 边界: 同期为 0 或空 → BLANK()（含双零 / 双空，显示 "-"）；
@@ -752,6 +765,7 @@ Label & Division Table EOH Amt% vs LY Display =
 ```
 
 ### 4.17 Label & Division Dimensions IsEmpty(可以共用同一个度量作用于视觉对象筛选器)
+
 ```dax
 Label & Division Dimensions IsEmpty = 
 // ========================================
@@ -777,7 +791,7 @@ Label & Division Dimensions IsEmpty =
     )
 ```
 
-### 4.18 Label & Division Table SLS Amt TY Value（本期销售金额，v1.2 新增，内部引用）
+### 4.18 Label & Division Table SLS Amt TY Value（本期销售金额，内部引用）
 
 ```dax
 Label & Division Table SLS Amt TY Value =
@@ -786,7 +800,7 @@ Label & Division Table SLS Amt TY Value =
 // 中文名: 本期销售金额（vs 的 this 侧）
 // Display Folder: Label & Division Table\Base Metrics
 // 用途: 仅供 [SLS Amt% vs LP Value] / [SLS Amt% vs LY Value] 引用的金额分子
-//       （v1.2 新增），不直接进视觉对象、不做 Display
+//       （内部引用），不直接进视觉对象、不做 Display
 // 依赖: Slicer_Time_Frame_Min_This[TimeFrame_Min] / Slicer_Time_Frame_Max_This[TimeFrame_Max]
 // 口径: This Period 区间 sum(net_sales_amt)；行级聚合（AX_Class 行筛选 + Division /
 //       Label 分组筛选自动传导），无组内分母；渠道切片器经关系正常生效
@@ -805,7 +819,7 @@ RETURN
     )
 ```
 
-### 4.19 Label & Division Table SLS Amt LP Value（LP 销售金额，v1.2 新增，内部引用）
+### 4.19 Label & Division Table SLS Amt LP Value（LP 销售金额，内部引用）
 
 ```dax
 Label & Division Table SLS Amt LP Value =
@@ -813,7 +827,7 @@ Label & Division Table SLS Amt LP Value =
 // 度量值: Label & Division Table SLS Amt LP Value
 // 中文名: LP 销售金额（vs LP 基线）
 // Display Folder: Label & Division Table\Base Metrics
-// 用途: 仅供 [SLS Amt% vs LP Value] 引用的基线金额（v1.2 新增），
+// 用途: 仅供 [SLS Amt% vs LP Value] 引用的基线金额，
 //       不直接进视觉对象、不做 Display
 // 依赖: Slicer_Time_Frame_Min_Last[TimeFrame_Min] / Slicer_Time_Frame_Max_Last[TimeFrame_Max]
 // 口径: Last Period 区间 sum(net_sales_amt)（对比期由 LP 日期切片器选择决定）；
@@ -846,7 +860,7 @@ RETURN
     )
 ```
 
-### 4.20 Label & Division Table SLS Amt LY Value（LY 销售金额，v1.2 新增，内部引用）
+### 4.20 Label & Division Table SLS Amt LY Value（LY 销售金额，内部引用）
 
 ```dax
 Label & Division Table SLS Amt LY Value =
@@ -854,7 +868,7 @@ Label & Division Table SLS Amt LY Value =
 // 度量值: Label & Division Table SLS Amt LY Value
 // 中文名: LY 销售金额（vs LY 基线）
 // Display Folder: Label & Division Table\Base Metrics
-// 用途: 仅供 [SLS Amt% vs LY Value] 引用的基线金额（v1.2 新增），
+// 用途: 仅供 [SLS Amt% vs LY Value] 引用的基线金额，
 //       不直接进视觉对象、不做 Display
 // 依赖: Slicer_Time_Frame_Min_This[TimeFrame_Min_LY] / Slicer_Time_Frame_Max_This[TimeFrame_Max_LY]
 // 口径: Last Year 区间 sum(net_sales_amt)（_LY 字段财年同期映射，与 Last Period
@@ -887,7 +901,7 @@ RETURN
     )
 ```
 
-### 4.21 Label & Division Table EOH Amt TY Value（本期期末库存金额，v1.2 新增，内部引用）
+### 4.21 Label & Division Table EOH Amt TY Value（本期期末库存金额，内部引用）
 
 ```dax
 Label & Division Table EOH Amt TY Value =
@@ -896,7 +910,7 @@ Label & Division Table EOH Amt TY Value =
 // 中文名: 本期期末库存金额（vs 的 this 侧）
 // Display Folder: Label & Division Table\Base Metrics
 // 用途: 仅供 [EOH Amt% vs LP Value] / [EOH Amt% vs LY Value] 引用的金额分子
-//       （v1.2 新增），不直接进视觉对象、不做 Display
+//       （内部引用），不直接进视觉对象、不做 Display
 // 依赖: Slicer_Time_Frame_Max_This[TimeFrame_Max]
 // 口径: This 期末快照日（Max_This 表 TimeFrame_Max，直接单日过滤）sum(msrp_inv_amt)；
 //       行级聚合，无组内分母；期末时点只取单日，对区间求和会重复计数库存
@@ -914,7 +928,7 @@ RETURN
     )
 ```
 
-### 4.22 Label & Division Table EOH Amt LP Value（LP 期末库存金额，v1.2 新增，内部引用）
+### 4.22 Label & Division Table EOH Amt LP Value（LP 期末库存金额，内部引用）
 
 ```dax
 Label & Division Table EOH Amt LP Value =
@@ -922,7 +936,7 @@ Label & Division Table EOH Amt LP Value =
 // 度量值: Label & Division Table EOH Amt LP Value
 // 中文名: LP 期末库存金额（vs LP 基线）
 // Display Folder: Label & Division Table\Base Metrics
-// 用途: 仅供 [EOH Amt% vs LP Value] 引用的基线金额（v1.2 新增），
+// 用途: 仅供 [EOH Amt% vs LP Value] 引用的基线金额，
 //       不直接进视觉对象、不做 Display
 // 依赖: Slicer_Time_Frame_Max_Last[TimeFrame_Max]
 // 口径: LP 期末快照日（Max_Last 表 TimeFrame_Max，直接单日过滤）sum(msrp_inv_amt)；
@@ -952,7 +966,7 @@ RETURN
     )
 ```
 
-### 4.23 Label & Division Table EOH Amt LY Value（LY 期末库存金额，v1.2 新增，内部引用）
+### 4.23 Label & Division Table EOH Amt LY Value（LY 期末库存金额，内部引用）
 
 ```dax
 Label & Division Table EOH Amt LY Value =
@@ -960,7 +974,7 @@ Label & Division Table EOH Amt LY Value =
 // 度量值: Label & Division Table EOH Amt LY Value
 // 中文名: LY 期末库存金额（vs LY 基线）
 // Display Folder: Label & Division Table\Base Metrics
-// 用途: 仅供 [EOH Amt% vs LY Value] 引用的基线金额（v1.2 新增），
+// 用途: 仅供 [EOH Amt% vs LY Value] 引用的基线金额，
 //       不直接进视觉对象、不做 Display
 // 依赖: Slicer_Time_Frame_Max_This[TimeFrame_Max_LY]
 // 口径: LY 期末快照日（Max_This 表 TimeFrame_Max_LY，_LY 字段财年同期映射，
@@ -990,31 +1004,199 @@ RETURN
         'a02_e2e_product_performance_inv_summary_d'[data_date] = __EndPeriodDate_LY
     )
 ```
+
+### 4.24 Label & Division Table Row IsVisible（行可见性判定）
+
+```dax
+Label & Division Table Row IsVisible =
+// ========================================
+// 度量值: Label & Division Table Row IsVisible
+// 中文名: 行可见性判定（行过滤度量值）
+// Display Folder: Label & Division Table\Visual Filters
+// 用途: Division / Label 分组表视觉对象级别筛选器使用（Row IsVisible = 1 仅保留
+//       本期 / LP / LY 任一期有销售金额，或期末库存数量大于 0 的行）；
+//       六个值全为空或全为 0 的行被隐藏
+// 判断条件: [SLS Amt TY] <> 0 OR [EOH Unit TY] > 0
+//           OR [SLS Amt LY] <> 0 OR [EOH Unit LY] > 0
+//           OR [SLS Amt LP] <> 0 OR [EOH Unit LP] > 0
+//       对应度量值：SLS Amt TY（§4.18）/ LP（§4.19）/ LY（§4.20）
+//                   EOH Unit TY（§4.25）/ LP（§4.26）/ LY（§4.27）
+// 说明: 空值参与 <> 0 / > 0 比较时均不成立，按无数据处理，无需额外空值判断；
+//       ISNUMBER 判断用于兼容视觉对象挂载「空值变横杠」计算组的情况——
+//       计算项会把空值改写为文本 "-"，文本与数字比较恒为不相等且恒大于数字，
+//       不加判断时空值行会被错误保留
+// ========================================
+
+// ── 本期 / LP / LY 销售金额（区间聚合）──
+VAR __SlsAmtTY = [Label & Division Table SLS Amt TY Value]
+VAR __SlsAmtLY = [Label & Division Table SLS Amt LY Value]
+VAR __SlsAmtLP = [Label & Division Table SLS Amt LP Value]
+
+// ── 本期 / LP / LY 期末库存数量（各自快照日单日）──
+VAR __EohUnitTY = [Label & Division Table EOH Unit TY Value]
+VAR __EohUnitLY = [Label & Division Table EOH Unit LY Value]
+VAR __EohUnitLP = [Label & Division Table EOH Unit LP Value]
+
+// ── 非数字的值按无数据处理 ──
+VAR __HasSlsAmtTY = IF(ISNUMBER(__SlsAmtTY), __SlsAmtTY <> 0, FALSE)
+VAR __HasEohUnitTY = IF(ISNUMBER(__EohUnitTY), __EohUnitTY > 0, FALSE)
+VAR __HasSlsAmtLY = IF(ISNUMBER(__SlsAmtLY), __SlsAmtLY <> 0, FALSE)
+VAR __HasEohUnitLY = IF(ISNUMBER(__EohUnitLY), __EohUnitLY > 0, FALSE)
+VAR __HasSlsAmtLP = IF(ISNUMBER(__SlsAmtLP), __SlsAmtLP <> 0, FALSE)
+VAR __HasEohUnitLP = IF(ISNUMBER(__EohUnitLP), __EohUnitLP > 0, FALSE)
+
+RETURN
+    IF(
+        __HasSlsAmtTY
+            || __HasEohUnitTY
+            || __HasSlsAmtLY
+            || __HasEohUnitLY
+            || __HasSlsAmtLP
+            || __HasEohUnitLP,
+        1,   // 任一条件成立：保留该行
+        0    // 六个值全为空或 0：隐藏该行
+    )
+```
+
+- **与 `Label & Division Dimensions IsEmpty`（§4.17）的区别**：IsEmpty 只判断六个展示指标是否为空，销售或库存为 0 但占比或同比有值的行仍会保留；本度量值按六个基础值判断，六个值全为 0 的行被隐藏
+- **比较符号**：销售金额用 `<> 0`（负值净销售的行也保留），期末库存数量用 `> 0`，按业务给定条件实现
+- **配置方式**：Division 分组表（§6.1）与 Label 分组表（§6.2）的视觉对象级别筛选器各加入 `[Label & Division Table Row IsVisible] = 1`；六个条件之间是「或者」关系，需合并在该度量值内判断，不要拆成多张筛选卡片
+
+### 4.25 Label & Division Table EOH Unit TY Value（本期期末库存数量，内部引用）
+
+```dax
+Label & Division Table EOH Unit TY Value =
+// ========================================
+// 度量值: Label & Division Table EOH Unit TY Value
+// 中文名: 本期期末库存数量
+// Display Folder: Label & Division Table\Base Metrics
+// 用途: 仅供 [Label & Division Table Row IsVisible]（§4.24）引用的库存数量，
+//       不直接进视觉对象、不做 Display
+// 依赖: Slicer_Time_Frame_Max_This[TimeFrame_Max]
+// 口径: This 期末快照日（Max_This 表 TimeFrame_Max，直接单日过滤）sum(inv_qty)；
+//       行级聚合，无组内分母；期末时点只取单日，对区间求和会重复计数库存
+//       （时间口径与结构同 EOH Amt TY Value，仅聚合字段为数量）
+// 数据底表: a02_e2e_product_performance_inv_summary_d
+// 说明: inv 表无 platform / shop_name 字段，不受渠道筛选影响
+// ========================================
+
+// ── 期末日期：end period 最后一天 = Max_This 表 TimeFrame_Max（直接单日过滤）──
+VAR __EndPeriodDate = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
+
+RETURN
+    CALCULATE(
+        SUM('a02_e2e_product_performance_inv_summary_d'[inv_qty]),
+        'a02_e2e_product_performance_inv_summary_d'[data_date] = __EndPeriodDate
+    )
+```
+
+### 4.26 Label & Division Table EOH Unit LP Value（LP 期末库存数量，内部引用）
+
+```dax
+Label & Division Table EOH Unit LP Value =
+// ========================================
+// 度量值: Label & Division Table EOH Unit LP Value
+// 中文名: LP 期末库存数量
+// Display Folder: Label & Division Table\Base Metrics
+// 用途: 仅供 [Label & Division Table Row IsVisible]（§4.24）引用的库存数量，
+//       不直接进视觉对象、不做 Display
+// 依赖: Slicer_Time_Frame_Max_Last[TimeFrame_Max]
+// 口径: LP 期末快照日（Max_Last 表 TimeFrame_Max，直接单日过滤）sum(inv_qty)；
+//       行级聚合，无组内分母；商品维度为上年同季——按事实表 product_type_prev 取数
+//       （时间口径与结构同 EOH Amt LP Value，仅聚合字段为数量）
+// 数据底表: a02_e2e_product_performance_inv_summary_d
+// ========================================
+
+// ── 期末日期（LP）：end period LP 最后一天 = Max_Last 表 TimeFrame_Max（直接单日过滤）──
+VAR __EndPeriodDate_LP = SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Max])
+
+// ── 商品维度（上年同季）：切片器选中值 ──
+// 必须在移除筛选【之前】的上下文捕获；本模块行维度为 AX_Class，VALUES 即切片器选中集合
+VAR __SelectedProductType = VALUES('Slicer_Product_Type'[product_type])
+
+VAR __PrevFilter_Inv =
+    FILTER(
+        ALL('a02_e2e_product_performance_inv_summary_d'[product_type_prev]),
+        'a02_e2e_product_performance_inv_summary_d'[product_type_prev] IN __SelectedProductType
+    )
+
+RETURN
+    CALCULATE(
+        SUM('a02_e2e_product_performance_inv_summary_d'[inv_qty]),
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Inv,
+        'a02_e2e_product_performance_inv_summary_d'[data_date] = __EndPeriodDate_LP
+    )
+```
+
+### 4.27 Label & Division Table EOH Unit LY Value（LY 期末库存数量，内部引用）
+
+```dax
+Label & Division Table EOH Unit LY Value =
+// ========================================
+// 度量值: Label & Division Table EOH Unit LY Value
+// 中文名: LY 期末库存数量
+// Display Folder: Label & Division Table\Base Metrics
+// 用途: 仅供 [Label & Division Table Row IsVisible]（§4.24）引用的库存数量，
+//       不直接进视觉对象、不做 Display
+// 依赖: Slicer_Time_Frame_Max_This[TimeFrame_Max_LY]
+// 口径: LY 期末快照日（Max_This 表 TimeFrame_Max_LY，直接单日过滤）sum(inv_qty)；
+//       行级聚合，无组内分母；商品维度为上年同季——按事实表 product_type_prev 取数
+//       （时间口径与结构同 EOH Amt LY Value，仅聚合字段为数量）
+// 数据底表: a02_e2e_product_performance_inv_summary_d
+// ========================================
+
+// ── 期末日期（LY）：This Period 所选时间行的财年同期 = Max_This 表 TimeFrame_Max_LY（直接单日过滤）──
+VAR __EndPeriodDate_LY = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max_LY])
+
+// ── 商品维度（上年同季）：切片器选中值 ──
+// 必须在移除筛选【之前】的上下文捕获；本模块行维度为 AX_Class，VALUES 即切片器选中集合
+VAR __SelectedProductType = VALUES('Slicer_Product_Type'[product_type])
+
+VAR __PrevFilter_Inv =
+    FILTER(
+        ALL('a02_e2e_product_performance_inv_summary_d'[product_type_prev]),
+        'a02_e2e_product_performance_inv_summary_d'[product_type_prev] IN __SelectedProductType
+    )
+
+RETURN
+    CALCULATE(
+        SUM('a02_e2e_product_performance_inv_summary_d'[inv_qty]),
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Inv,
+        'a02_e2e_product_performance_inv_summary_d'[data_date] = __EndPeriodDate_LY
+    )
+```
+
 ---
 
 ## 5. 度量值清单
 
-| # | 度量值 | 指标类型 | 用于视觉对象 |
-|---|---|---|---|
-| 1 | Label & Division Table SLS Amt% Value / Display | percent_0dp | Division / Label 分组表 |
-| 2 | Label & Division Table LP SLS Amt% Value | percent_0dp（中间值） | v1.2 起不再被引用（保留不删） |
-| 3 | Label & Division Table LY SLS Amt% Value | percent_0dp（中间值） | v1.2 起不再被引用（保留不删） |
-| 4 | Label & Division Table SLS Amt% vs LP Value / Display | percent_0dp（金额同比） | Division / Label 分组表 |
-| 5 | Label & Division Table SLS Amt% vs LY Value / Display | percent_0dp（金额同比） | Division / Label 分组表 |
-| 6 | Label & Division Table EOH Amt% Value / Display | percent_0dp | Division / Label 分组表 |
-| 7 | Label & Division Table LP EOH Amt% Value | percent_0dp（中间值） | v1.2 起不再被引用（保留不删） |
-| 8 | Label & Division Table LY EOH Amt% Value | percent_0dp（中间值） | v1.2 起不再被引用（保留不删） |
-| 9 | Label & Division Table EOH Amt% vs LP Value / Display | percent_0dp（金额同比） | Division / Label 分组表 |
-| 10 | Label & Division Table EOH Amt% vs LY Value / Display | percent_0dp（金额同比） | Division / Label 分组表 |
-| 11 | Label & Division Table SLS Amt TY Value（§4.18） | 金额（中间值） | 仅被 vs LP / vs LY 引用 |
-| 12 | Label & Division Table SLS Amt LP Value（§4.19） | 金额（中间值） | 仅被 vs LP 引用 |
-| 13 | Label & Division Table SLS Amt LY Value（§4.20） | 金额（中间值） | 仅被 vs LY 引用 |
-| 14 | Label & Division Table EOH Amt TY Value（§4.21） | 金额（中间值） | 仅被 vs LP / vs LY 引用 |
-| 15 | Label & Division Table EOH Amt LP Value（§4.22） | 金额（中间值） | 仅被 vs LP 引用 |
-| 16 | Label & Division Table EOH Amt LY Value（§4.23） | 金额（中间值） | 仅被 vs LY 引用 |
+| #  | 度量值                                                | 指标类型                | 用于视觉对象                                    |
+| -- | ----------------------------------------------------- | ----------------------- | ----------------------------------------------- |
+| 1  | Label & Division Table SLS Amt% Value / Display       | percent_0dp             | Division / Label 分组表                         |
+| 2  | Label & Division Table LP SLS Amt% Value              | percent_0dp（中间值）   | 不再被引用（保留不删）                          |
+| 3  | Label & Division Table LY SLS Amt% Value              | percent_0dp（中间值）   | 不再被引用（保留不删）                          |
+| 4  | Label & Division Table SLS Amt% vs LP Value / Display | percent_0dp（金额同比） | Division / Label 分组表                         |
+| 5  | Label & Division Table SLS Amt% vs LY Value / Display | percent_0dp（金额同比） | Division / Label 分组表                         |
+| 6  | Label & Division Table EOH Amt% Value / Display       | percent_0dp             | Division / Label 分组表                         |
+| 7  | Label & Division Table LP EOH Amt% Value              | percent_0dp（中间值）   | 不再被引用（保留不删）                          |
+| 8  | Label & Division Table LY EOH Amt% Value              | percent_0dp（中间值）   | 不再被引用（保留不删）                          |
+| 9  | Label & Division Table EOH Amt% vs LP Value / Display | percent_0dp（金额同比） | Division / Label 分组表                         |
+| 10 | Label & Division Table EOH Amt% vs LY Value / Display | percent_0dp（金额同比） | Division / Label 分组表                         |
+| 11 | Label & Division Table SLS Amt TY Value（§4.18）     | 金额（中间值）          | 仅被 vs LP / vs LY 引用                         |
+| 12 | Label & Division Table SLS Amt LP Value（§4.19）     | 金额（中间值）          | 仅被 vs LP 引用                                 |
+| 13 | Label & Division Table SLS Amt LY Value（§4.20）     | 金额（中间值）          | 仅被 vs LY 引用                                 |
+| 14 | Label & Division Table EOH Amt TY Value（§4.21）     | 金额（中间值）          | 仅被 vs LP / vs LY 引用                         |
+| 15 | Label & Division Table EOH Amt LP Value（§4.22）     | 金额（中间值）          | 仅被 vs LP 引用                                 |
+| 16 | Label & Division Table EOH Amt LY Value（§4.23）     | 金额（中间值）          | 仅被 vs LY 引用                                 |
+| 17 | Label & Division Table Row IsVisible（§4.24）        | 1 / 0（行过滤）         | Division / Label 分组表（视觉对象级别筛选 = 1） |
+| 18 | Label & Division Table EOH Unit TY Value（§4.25）    | 数量（中间值）          | 仅被 Row IsVisible 引用                         |
+| 19 | Label & Division Table EOH Unit LP Value（§4.26）    | 数量（中间值）          | 仅被 Row IsVisible 引用                         |
+| 20 | Label & Division Table EOH Unit LY Value（§4.27）    | 数量（中间值）          | 仅被 Row IsVisible 引用                         |
 
 - 全部度量值存放于 `_Measures` 隐藏表；Display Folder：`Label & Division Table\Base Metrics`（Value 层）与 `Label & Division Table\Formatting`（Display 层）
-- v1.2 新增 6 个金额度量（#11–#16），仅内部引用、不做 Display、不进视觉对象；新增度量无同名旧度量，需在 PBI 内**新建**
+- 6 个金额度量（#11–#16）仅内部引用、不做 Display、不进视觉对象；度量在 `_Measures` 表内新建
 - #2 / #3 / #7 / #8 四个占比中间度量保留不删，仅不再被引用（vs 已改用金额度量）
 
 ---
@@ -1023,35 +1205,36 @@ RETURN
 
 ### 6.1 Division 分组表（×4）
 
-| 配置项 | 内容 |
-|---|---|
-| 视觉对象类型 | 表格 |
-| 视觉对象筛选器 | Slicer_Division[division] = 单值（CW / HM / MN / WM 各一表，is required 筛选器） |
-| 行 | Slicer_AX_Class[ax_class] |
-| 值列（按口径顺序） | SLS Amt% Display → SLS Amt% vs LP Display → SLS Amt% vs LY Display → EOH Amt% Display → EOH Amt% vs LP Display → EOH Amt% vs LY Display |
-| 列标题 | 按口径指标名（SLS Amt% / SLS Amt% vs LP / SLS Amt% vs LY / EOH Amt% / EOH Amt% vs LP / EOH Amt% vs LY） |
-| 行可见性 | 六个指标全为 BLANK 的 AX_Class 行由表格自动隐藏 |
-| 总计 | 单级行无行小计需求；若开启总计行，占比类总计 = 100%（组内分母同范围） |
+| 配置项             | 内容                                                                                                                                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 视觉对象类型       | 表格                                                                                                                                                                                                    |
+| 视觉对象筛选器     | Slicer_Division[division] = 单值（CW / HM / MN / WM 各一表，is required 筛选器）                                                                                                                        |
+| 行                 | Slicer_AX_Class[ax_class]                                                                                                                                                                               |
+| 值列（按口径顺序） | SLS Amt% Display → SLS Amt% vs LP Display → SLS Amt% vs LY Display → EOH Amt% Display → EOH Amt% vs LP Display → EOH Amt% vs LY Display                                                            |
+| 列标题             | 按口径指标名（SLS Amt% / SLS Amt% vs LP / SLS Amt% vs LY / EOH Amt% / EOH Amt% vs LP / EOH Amt% vs LY）                                                                                                 |
+| 行可见性           | 视觉对象级别筛选`[Label & Division Table Row IsVisible] = 1`（§4.24）：隐藏销售金额与期末库存数量六项全为空或 0 的 AX_Class 行；条件之间是「或者」关系，需合并在该度量值内判断，不要拆成多张筛选卡片 |
+| 总计               | 单级行无行小计需求；若开启总计行，占比类总计 = 100%（组内分母同范围）                                                                                                                                   |
 
-- 第 2/3/5/6 列（vs LP / vs LY）自 v1.2 起为**金额同比**（整数百分比），列标题与绑定的度量名称均不变——PBI 侧无需调整视觉对象配置，只整段替换度量逻辑
+- 第 2/3/5/6 列（vs LP / vs LY）为**金额同比**（整数百分比），列标题与绑定的度量名称均不变——PBI 侧无需调整视觉对象配置，只整段替换度量逻辑
 
 ### 6.2 Label 分组表（×N）
 
-| 配置项 | 内容 |
-|---|---|
-| 视觉对象类型 | 表格 |
+| 配置项         | 内容                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------ |
+| 视觉对象类型   | 表格                                                                                 |
 | 视觉对象筛选器 | Slicer_Label[label] = 单值（每表固定一个 Label 值；Label 在事实表中对应 brand 字段） |
-| 行 | Slicer_AX_Class[ax_class] |
-| 值列 | 同 §6.1（与 Division 分组表共用全部度量值） |
+| 行             | Slicer_AX_Class[ax_class]                                                            |
+| 值列           | 同 §6.1（与 Division 分组表共用全部度量值）                                         |
+| 行可见性       | 同 §6.1：视觉对象级别筛选`[Label & Division Table Row IsVisible] = 1`             |
 
 ### 6.3 切片器
 
-| 切片器 | 类型 | 作用 |
-|---|---|---|
-| Slicer_Time_Frame | 主时间筛选器 | 驱动 Min_This / Max_This / Min_Last / Max_Last 断开维度表；vs LY 的去年区间取自 Min_This / Max_This 表的 TimeFrame_Min_LY / TimeFrame_Max_LY 字段 |
-| Slicer_Platform_Selection / Slicer_Store_Name | 一对多关联（仅 sales 表） | 渠道筛选自动传递销售侧指标 |
-| 商品维度切片器（Slicer_Division / Slicer_Label / Slicer_AX_Class 等） | 一对多关联（双表） | 外部筛选自动传递；占比分母经 ALLSELECTED(Slicer_AX_Class) 整表移除保留该外部筛选 |
-| Slicer_Currency_Selection | 断开维度 | 本板块无金额展示指标，不影响任何指标值 |
+| 切片器                                                                | 类型                      | 作用                                                                                                                                              |
+| --------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Slicer_Time_Frame                                                     | 主时间筛选器              | 驱动 Min_This / Max_This / Min_Last / Max_Last 断开维度表；vs LY 的去年区间取自 Min_This / Max_This 表的 TimeFrame_Min_LY / TimeFrame_Max_LY 字段 |
+| Slicer_Platform_Selection / Slicer_Store_Name                         | 一对多关联（仅 sales 表） | 渠道筛选自动传递销售侧指标                                                                                                                        |
+| 商品维度切片器（Slicer_Division / Slicer_Label / Slicer_AX_Class 等） | 一对多关联（双表）        | 外部筛选自动传递；占比分母经 ALLSELECTED(Slicer_AX_Class) 整表移除保留该外部筛选                                                                  |
+| Slicer_Currency_Selection                                             | 断开维度                  | 本板块无金额展示指标，不影响任何指标值                                                                                                            |
 
 ---
 
@@ -1059,12 +1242,12 @@ RETURN
 
 验证 SQL 为 MySQL 8.0+ 语法（CTE / 窗口函数），与配套测试文件 `test_Label_&_Division_table.sql` 两段对应：段 1 Division 分组、段 2 Label 分组；对数时按视觉对象筛选器固定值筛选分组列（division / label）后与对应 PBI 表逐行对比。
 
-| 指标 | 测试 SQL 还原 |
-|---|---|
-| SLS Amt% | 分组键 + ax_class 粒度聚合 net_sales_amt；分母 = SUM() OVER (PARTITION BY 分组键)（组内分母） |
-| SLS Amt% vs LP / vs LY | v1.2：SLS Amt(TY) / SLS Amt(基线) − 1；基线为 Last Period / Last Year 区间的行级金额（SQL 输出原始比率，×100 即百分比） |
-| EOH Amt% | inv 表三个快照日单日聚合；分母 = SUM() OVER (PARTITION BY 分组键) |
-| EOH Amt% vs LP / vs LY | v1.2：EOH Amt(TY) / EOH Amt(基线) − 1；基线为 LP / LY 快照日的单日库存金额 |
+| 指标                   | 测试 SQL 还原                                                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| SLS Amt%               | 分组键 + ax_class 粒度聚合 net_sales_amt；分母 = SUM() OVER (PARTITION BY 分组键)（组内分母）                       |
+| SLS Amt% vs LP / vs LY | SLS Amt(TY) / SLS Amt(基线) − 1；基线为 Last Period / Last Year 区间的行级金额（SQL 输出原始比率，×100 即百分比） |
+| EOH Amt%               | inv 表三个快照日单日聚合；分母 = SUM() OVER (PARTITION BY 分组键)                                                   |
+| EOH Amt% vs LP / vs LY | EOH Amt(TY) / EOH Amt(基线) − 1；基线为 LP / LY 快照日的单日库存金额                                               |
 
 - NULL 语义对齐：占比分子 NULL → 占比 NULL（显示 "-"）；vs 基线金额 NULL 或 0 → NULL；vs 本期金额 NULL 或 0 且基线非 0 → −1（−100%）
 - 时间参数与替换方法见测试文件头部参数区
@@ -1078,14 +1261,19 @@ RETURN
 3. **vs LP 与 vs LY 双基线独立**：vs LP 读 Last Period 日期切片器（Min_Last / Max_Last 表，对比期自由选择）；vs LY 读 This Period 所选时间行的 _LY 字段（TimeFrame_Min_LY / TimeFrame_Max_LY，财年日历去年同字段对称映射），与 Last Period 切片器无关。二者时间范围可以不同，属预期行为
 4. **EOH 三个快照日各自独立取值**：This（Max_This 表范围）、LP（Max_Last 表范围）、LY（Max_This 表 _LY 字段范围）内最后一个有数据的快照日；任一范围整段缺数时对应基线 BLANK，差值显示 "-"；期末时点只取单日，对整段区间求和会重复计数库存
 5. **inv 表无渠道字段**：EOH Amt% / EOH Amt TY / LP / LY 及其 vs 均不受渠道切片器影响；SLS Amt% / SLS Amt TY / LP / LY 及 vs 的金额分子受渠道筛选影响（sales 侧）——同一行两类指标的渠道口径不对称为模型物理限制，业务需知悉
-6. **vs LP / vs LY 为金额同比（v1.2）**：4 个 vs 度量名称不变（PBI 已绑定），逻辑改为 SLS Amt / EOH Amt 的本期金额 / 同期金额 − 1；边界：同期为 0 或空 → BLANK()（含双零 / 双空，显示 "-"），本期为 0 或空且同期有值 → −1（显示 -100%）；Display 用 percent_0dp（`#,##0%`），不再 ×10000 转 bp。旧「占比相减」口径已废止；LP / LY 占比中间度量保留不删但不再被引用
+6. **vs LP / vs LY 为金额同比**：4 个 vs 度量名称不变（PBI 已绑定），逻辑改为 SLS Amt / EOH Amt 的本期金额 / 同期金额 − 1；边界：同期为 0 或空 → BLANK()（含双零 / 双空，显示 "-"），本期为 0 或空且同期有值 → −1（显示 -100%）；Display 用 percent_0dp（`#,##0%`），不再 ×10000 转 bp。旧「占比相减」口径已废止；LP / LY 占比中间度量保留不删但不再被引用
 7. **币种**：本板块指标为占比类与金额同比类，分子分母均同表同币种（底表 CNY），不受币种切片器影响，无需汇率换算；新增 6 个金额度量仅内部相除、不直接展示数值
 8. **总计行为**：若表格开启总计行，占比类总计 = 100%（分子分母同范围）；金额同比总计 = 分组内全部 AX_Class 金额上卷后重算的比率（不是各行比率求和），均为汇总语义下的正确行为
 9. **口径与语法**：口径文档中定义的所有指标必须遵守其数据类型与数据格式，与解决方案存在争议时一切以口径文档为准；DAX 文本常量使用双引号，单引号仅用于表名，列名使用方括号，例如：`[md_type] = "FP"`
-10. **新增金额度量需在 PBI 内新建（v1.2）**：6 个 `… SLS Amt / EOH Amt × TY / LP / LY Value` 为全新度量名，需在 `_Measures` 表内新建（Display Folder 同 Base Metrics，不做 Display）；随后整段替换 4 个 vs Value + 4 个 vs Display 共 8 个度量（名称均不变）。验证：切换时间 / LP 切片器，vs 列随两期金额变化；某 AX_Class 本期无销售但有 LP 金额的行应显示 -100%；双期均无金额的行显示 "-"（行可见性由 IsEmpty 保持原逻辑，未纳入金额度量）
-11. **LP / LY 基线商品维度 = 上年同季（product_type_prev 映射，v1.3）**：SLS Amt LP / LY、EOH Amt LP / LY 四个金额基线及 LP / LY 占比中间度量（§4.3 / §4.4 / §4.11 / §4.12）把基线期的商品条件由 product_type 改为事实表 product_type_prev：
+10. **金额度量需在 PBI 内新建**：6 个 `… SLS Amt / EOH Amt × TY / LP / LY Value` 为全新度量名，需在 `_Measures` 表内新建（Display Folder 同 Base Metrics，不做 Display）；随后整段替换 4 个 vs Value + 4 个 vs Display 共 8 个度量（名称均不变）。验证：切换时间 / LP 切片器，vs 列随两期金额变化；某 AX_Class 本期无销售但有 LP 金额的行应显示 -100%；双期均无金额的行显示 "-"（行可见性由视觉对象级别筛选 [Label & Division Table Row IsVisible] = 1 控制，见注意事项 12）
+11. **LP / LY 基线商品维度 = 上年同季（product_type_prev 映射）**：SLS Amt LP / LY、EOH Amt LP / LY 四个金额基线及 LP / LY 占比中间度量（§4.3 / §4.4 / §4.11 / §4.12）把基线期的商品条件由 product_type 改为事实表 product_type_prev：
     - **两步缺一不可**：CALCULATE 之外捕获 `__SelectedProductType = VALUES('Slicer_Product_Type'[product_type])`；CALCULATE 内加 `REMOVEFILTERS('Slicer_Product_Type')` + prev 过滤器。只加第二步不加第一步：product_type 与 product_type_prev 两个条件同时生效，基线几乎无数据；只加第一步不加第二步：基线变成全部商品合计。选中值必须在移除筛选之前捕获，写进 CALCULATE 内会被还原成全表值。
     - **本模块行维度为 AX_Class，product_type 不上行**：`VALUES` 即切片器选中集合，基线统一按切片器选中值取数（无行级上一季差异）。
     - **占比中间度量的组内分母**：分母同样 REMOVEFILTERS('Slicer_Product_Type') + 同一 prev 过滤器（ALLSELECTED(Slicer_AX_Class) 机制不变），组内占比之和 = 100% 语义保持。
     - **未选 / 全选切片器**：基线只统计 product_type_prev 落在切片器表值域内的行，product_type 为空的行、最新一季在基线期已有销售的行（prev = 下一季名称，不在切片器表内）不计入；差异与备选方案见 `待业务确认事项_product_type上年同季口径.md`。
     - **不受影响的度量**：SLS Amt% / EOH Amt% 的 This 侧、SLS Amt TY / EOH Amt TY、IsEmpty 均按 product_type 经关系自动筛选，本次未改动。度量名称不变。
+12. **分组表行过滤**：Division 分组表（§6.1）与 Label 分组表（§6.2）的视觉对象级别筛选均加入 `[Label & Division Table Row IsVisible] = 1`（§4.24），判断条件为 `[SLS Amt TY] <> 0 OR [EOH Unit TY] > 0 OR [SLS Amt LY] <> 0 OR [EOH Unit LY] > 0 OR [SLS Amt LP] <> 0 OR [EOH Unit LP] > 0`（库存数量引用 §4.25–§4.27 三个度量值）：
+    - **隐藏范围**：销售金额与期末库存数量六项全为空或全为 0 的行被隐藏；保留行内各指标的空值仍由 Display 度量值显示 "-"。
+    - **与自动隐藏的区别**：表格只在整行全部度量为空时自动隐藏，占比或同比为 0 的行不会被隐藏；行的显示与否由行过滤度量值控制，不再依赖自动隐藏。
+    - **与 IsEmpty 的关系**：`Label & Division Dimensions IsEmpty`（§4.17）只判断六个展示指标是否为空，与本度量值的隐藏范围不同；分组表使用本度量值即可，不要同时挂 IsEmpty（两张卡片为「并且」关系）。
+    - **计算组兼容**：比较前用 `ISNUMBER` 判断，视觉对象挂载「空值变横杠」计算组时结果同样正确。
