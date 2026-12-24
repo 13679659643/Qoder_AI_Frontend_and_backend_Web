@@ -17,11 +17,14 @@ let
     `ly_timeframe_max` AS `TimeFrame_Max_LY` -- 去年同期结束自然日
 FROM 
 	    " & DIM & ".dim_t00_bi_fiscal_calendar t1
-WHERE (t1.`TimeFrame_ID` = 'Day' AND t1.`timeframe_value` >='2024-03-31' AND t1.`timeframe_value` < CURDATE())
-   OR (t1.`TimeFrame_ID` = 'Week' AND t1.`TimeFrame_Key` >=202501)
-   OR (t1.`TimeFrame_ID` = 'Month' AND t1.`TimeFrame_Key` >=202501)
-   OR (t1.`TimeFrame_ID` = 'Quarter' AND t1.`TimeFrame_Key` >=202501)
-   OR (t1.`TimeFrame_ID` = 'Year' AND t1.`TimeFrame_Key` >=2025)
+WHERE (
+       (t1.`TimeFrame_ID` = 'Day' AND t1.`timeframe_value` >='2024-03-31' AND t1.`timeframe_value` < CURDATE())
+    OR (t1.`TimeFrame_ID` = 'Week' AND t1.`TimeFrame_Key` >=202501)
+    OR (t1.`TimeFrame_ID` = 'Month' AND t1.`TimeFrame_Key` >=202501)
+    OR (t1.`TimeFrame_ID` = 'Quarter' AND t1.`TimeFrame_Key` >=202501)
+    OR (t1.`TimeFrame_ID` = 'Year' AND t1.`TimeFrame_Key` >=2025)
+     )
+  AND t1.`timeframe_max` < current_date()
 ORDER BY t1.`ID_Sort` DESC
     ")
 in

@@ -4,8 +4,11 @@ let
 WITH dim_t00_bi_fiscal_calendar AS (
 select t1.*
 from " & DIM & ".dim_t00_bi_fiscal_calendar t1
-where t1.timeframe_max < current_date()
-)
+-- 不在这里过滤未结束财期：自关联需要全量财期，最后输出时再过滤
+-- where t1.timeframe_max < current_date()
+),
+-- 自关联基于全量财期，结果先落到 CTE
+time_frame_full AS (
 SELECT
     t1.`etl_time`,
     t1.`TimeFrame_ID`,
@@ -75,11 +78,17 @@ FROM (
 LEFT JOIN dim_t00_bi_fiscal_calendar t2
     ON  t2.`timeframe_label` = '月'
     AND t2.`timeframe_value` = t1.`Last_Fiscal_Month`
-WHERE (t1.`TimeFrame_ID` = 'Day' AND t1.`timeframe_value` >='2024-03-31' AND t1.`timeframe_value` < CURDATE())
-   OR (t1.`TimeFrame_ID` = 'Week' AND t1.`TimeFrame_Key` >=202501)
-   OR (t1.`TimeFrame_ID` = 'Month' AND t1.`TimeFrame_Key` >=202501)
-   OR (t1.`TimeFrame_ID` = 'Quarter' AND t1.`TimeFrame_Key` >=202501)
-   OR (t1.`TimeFrame_ID` = 'Year' AND t1.`TimeFrame_Key` >=2025)
+)
+SELECT *
+FROM time_frame_full t1
+WHERE (
+       (t1.`TimeFrame_ID` = 'Day' AND t1.`timeframe_value` >='2024-03-31' AND t1.`timeframe_value` < CURDATE())
+    OR (t1.`TimeFrame_ID` = 'Week' AND t1.`TimeFrame_Key` >=202501)
+    OR (t1.`TimeFrame_ID` = 'Month' AND t1.`TimeFrame_Key` >=202501)
+    OR (t1.`TimeFrame_ID` = 'Quarter' AND t1.`TimeFrame_Key` >=202501)
+    OR (t1.`TimeFrame_ID` = 'Year' AND t1.`TimeFrame_Key` >=2025)
+     )
+  AND t1.`TimeFrame_Max` < current_date()
 ORDER BY t1.`ID_Sort` DESC;
 
     ")
