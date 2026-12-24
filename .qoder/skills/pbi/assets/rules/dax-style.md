@@ -23,6 +23,7 @@ alwaysApply: true
 | **Rank 结尾** | 排名 | `Sales Rank`, `Customer Rank` |
 | **_ 前缀** | 辅助/内部度量值（隐藏） | `_Base Revenue`, `_Helper Count` |
 | **_ Cell Display | 构建中国式报表的时候，行列需要自定义的情况，值返回格式化后的度量，度量命名需要带有矩阵名称 | `KPI Breakdown Cell Display` |
+| **_ Value / _ Display 后缀 | 表格类指标：Value 度量值返回数字，供排序、筛选和其他度量值引用；需要固定格式或带符号展示时另写 Display 度量值返回文本 | `Label & Division Table SLS Amt% Value`、`Label & Division Table SLS Amt% Display` |
 
 - 禁止使用拼音或中英混拼
 - 避免与列名冲突（度量值名称不应与模型中任何列名相同）

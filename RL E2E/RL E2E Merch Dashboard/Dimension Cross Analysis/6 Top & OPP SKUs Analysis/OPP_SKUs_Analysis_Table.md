@@ -1,9 +1,10 @@
 # OPP_SKUs_Analysis_Table 解决方案（OPP 部分）
 
-> **版本**: v3.0（AXC 颗粒度——行维度 category + spu_id（页面列名 AXC），五项资格判定与资格集合内 EOH Top3 均为 SPU 粒度；库存类取数源切换为 SPU 预聚合表 s02_inventory_stock_sales_detail_d_spu；条件 2 ST% 销售侧分子整表移除 Platform / Store 两张渠道维度表（全渠道，与库存侧对齐）；Sort Key 为名次编码 = category 名次 × 1,000,000 + 组内名次。度量名称全部不变。逐次修改点见 changelog.md，本文只描述当前实现）
+> **版本**: v3.1（EOH 取数字段改为 inv_qty：OPP SKUs Qualify / SKU Rank / Sort Key 内全部 SUM(inv_qty)（排序依据、条件 4 判定值与分组均值）；展示列改为绑定 Top SKUs 数值类 Value（空值返回 0，三段数字格式），文本类属性列空值显示 "-"，Price 空值显示 币种符号 & 0，见 §4.4 / 注意事项 25。度量名称全部不变。逐次修改点见 changelog.md，本文只描述当前实现）
+> v3.0——AXC 颗粒度：行维度 category + spu_id（页面列名 AXC），五项资格判定与资格集合内 EOH Top3 均为 SPU 粒度；库存类取数源切换为 SPU 预聚合表 s02_inventory_stock_sales_detail_d_spu；条件 2 ST% 销售侧分子整表移除 Platform / Store 两张渠道维度表（全渠道，与库存侧对齐）；Sort Key 为名次编码 = category 名次 × 1,000,000 + 组内名次
 > **模块**: RL E2E Merch Dashboard - Dimension Cross Analysis Tab - Top & OPP SKUs Analysis（OPP 部分）
 > **关联口径**: 口径文档/口径Markdown格式/Dimension Cross Analysis.md - 子模块九模块说明（OPP 定义 + 参与判断的计算：launch_time / ST%（金额））+ §40 Weeks Cover / §41 SLS Units / §42 EOH；§40~§42 与属性列口径同 Top 部分复用
-> **数据底表（库存为主）**: s02_inventory_stock_sales_detail_d_spu（SPU 粒度预聚合表，快照日每 spu 单行——排序依据 stock_inv_qty / 资格判定 launch_time / brand / ax_class / msrp_inv_amt / weeks_cover 同表直聚合或直读）
+> **数据底表（库存为主）**: s02_inventory_stock_sales_detail_d_spu（SPU 粒度预聚合表，快照日每 spu 单行——排序依据 inv_qty / 资格判定 launch_time / brand / ax_class / msrp_inv_amt / weeks_cover 同表直聚合或直读）
 > **数据底表（销售/属性类）**: s02_trade_sku_data_d（ST% 销售侧 + Top3 排除集排名基准 SLS Units + 属性列取值）
 > **关联维度**: Slicer_Time_Frame_Min_This / Max_This（时间，断开维度）；Slicer_Framework（framework 一对多关系，前置筛选 'Foundation' 自动传导双表）；Slicer_Platform_Selection / Slicer_Store_Name（一对多关系，ST% 销售侧整表移除）；Slicer_Currency_Selection（币种，断开维度）
 > **筛选影响范围**: dt（断开维度，DAX 显式筛选）+ framework 前置筛选 + Platform / Store Name（模型关系自动传导，仅 Top3 排除集与展示列受影响）+ 其余与两张事实表已建关系的商品维度切片器
@@ -21,11 +22,11 @@ Top & OPP SKUs Analysis 板块含 TOP 与 OPP 两部分，经页面按钮 + 书�
 | 视觉对象类型     | 表格（平铺，无层级小计，总计行交由视觉对象默认生成）                                                                 |
 | 字段井（行字段） | s02_trade_sku_data_d[category]、s02_trade_sku_data_d[spu_id]（页面列名 AXC，与 Top 表格同构）                      |
 | 值区域（属性列） | AXC / Product Photo / Product Type / Price / Predictive Buy（复用 Top SKUs 度量，见 §4.4）                           |
-| 值区域（指标列） | EOH / SLS Units / Weeks Cover Display（复用 Top SKUs 度量）+ Sort Key（行排序依据）                                  |
+| 值区域（指标列） | EOH / SLS Units / Weeks Cover（复用 Top SKUs 数值类 Value，空值返回 0）+ Sort Key（行排序依据）                        |
 | 视觉级筛选器     | framework = 'Foundation'（前置）+ **OPP SKUs SKU Rank 大于 0 且 小于或等于 3（资格 + Top3 单通道）** + 空白键排除 |
 | 行排序           | OPP SKUs Sort Key 升序（category 块按 EOH 降序 + 块内 SPU 按 EOH 降序，名次编码）                                   |
 
-- **以库存表为主**：排序依据指标（EOH = sum(stock_inv_qty)）与资格判定的库存侧（launch_time / brand / ax_class / msrp_inv_amt / stock / weeks_cover）全部取自 s02_inventory_stock_sales_detail_d_spu——库存侧判定**同表直聚合 / 直读，无需桥接**；仅销售侧标量（净销售金额）与 Top3 排除集排名基准（SLS Units）取自 trade 表
+- **以库存表为主**：排序依据指标（EOH = sum(inv_qty)）与资格判定的库存侧（launch_time / brand / ax_class / msrp_inv_amt / stock / weeks_cover）全部取自 s02_inventory_stock_sales_detail_d_spu——库存侧判定**同表直聚合 / 直读，无需桥接**；仅销售侧标量（净销售金额）与 Top3 排除集排名基准（SLS Units）取自 trade 表
 - **行字段沿用 trade 字段**：与 Top 表格同构（行字段双列 trade[category] + trade[spu_id]），展示指标与属性列度量直接复用 Top SKUs 系列（行字段筛选自动传导 trade 侧聚合）；库存指标经 TREATAS 桥接
 - **资格筛选与 Top3 单通道**：五条件判定内嵌 OPP SKUs SKU Rank 度量，视觉级仅挂 Rank 一条度量筛选器；Qualify 度量保留作对数 / 调试，不挂视觉（两条度量筛选器并行会触发内存不足，禁止恢复）
 
@@ -38,7 +39,7 @@ Top & OPP SKUs Analysis 板块含 TOP 与 OPP 两部分，经页面按钮 + 书�
 | 1   | 上架超 2 周      | launch_time（String 转日期）：上架日期至 end period 最后一天的天数                                          | > 14 天（严格大于）                                                                                   | inv_spu[launch_time]（快照日行） |
 | 2   | 售罄率低于均值   | ST% = SLS Amt / (SLS Amt + msrp_inv_amt)（销售侧 this period 全渠道区间，库存侧快照日，金额口径）            | 全部 SPU 比值均值 = sum(SLS Amt) / (sum(SLS Amt) + sum(msrp_inv_amt))（比值均值，先求总和再相除）    | trade + inv_spu                  |
 | 3   | 周转周数高于均值 | weeks_cover 字段直读：快照日 MAX(weeks_cover)                                                               | 全部 SPU 算术平均 = 各 SPU 直读值 Σ ÷ 参与计算 SPU 数（BLANK 不参与分子分母）                        | inv_spu[weeks_cover]（快照日行） |
-| 4   | 库存高于同组均值 | EOH = sum(stock_inv_qty)（快照日）                                                                         | 同 Label & CLASS（brand + ax_class）分组均值 = 分组 EOH 合计 / 分组 SPU 个数                            | inv_spu（brand / ax_class 同表） |
+| 4   | 库存高于同组均值 | EOH = sum(inv_qty)（快照日）                                                                         | 同 Label & CLASS（brand + ax_class）分组均值 = 分组 EOH 合计 / 分组 SPU 个数                            | inv_spu（brand / ax_class 同表） |
 | 5   | 非 Top Top3 SPU  | 当前 spu_id ∉ Top 表各 category 组内 SLS Units Top3 集合（SPU 级排除，非 category 级）                   | —（集合排除，无比较对象）                                                                             | trade（SLS Units，复用 Top 口径） |
 
 大白话对照（判定值 vs 比较对象，帮助理解 DAX 里在比什么）：
@@ -93,7 +94,7 @@ Top & OPP SKUs Analysis 板块含 TOP 与 OPP 两部分，经页面按钮 + 书�
 
 ## 2. 现状分析
 
-- inv_spu 表 `s02_inventory_stock_sales_detail_d_spu`（SPU 粒度预聚合表，dt 日快照，快照日每 spu 单行，取数源 = s02_inventory_stock_sales_detail_result_d 且 data_type = 'spu'）**字段齐备**（已逐一核对数据字典）：brand（Label）、ax_class、category、framework、launch_time（Nullable(String)，值形如 "2022-09-02 00:00:00.000"）、msrp_inv_amt（吊牌库存金额）、stock_inv_qty（在库库存）、weeks_cover（数仓预计算库存周转周数）——OPP 判定与排序的库存侧全部同表直聚合 / 直读，无桥接
+- inv_spu 表 `s02_inventory_stock_sales_detail_d_spu`（SPU 粒度预聚合表，dt 日快照，快照日每 spu 单行，取数源 = s02_inventory_stock_sales_detail_result_d 且 data_type = 'spu'）**字段齐备**（已逐一核对数据字典）：brand（Label）、ax_class、category、framework、launch_time（Nullable(String)，值形如 "2022-09-02 00:00:00.000"）、msrp_inv_amt（吊牌库存金额）、inv_qty（库存数量，EOH 口径）、weeks_cover（数仓预计算库存周转周数）——OPP 判定与排序的库存侧全部同表直聚合 / 直读，无桥接
 - **建模前提**：inv_spu 表需建立与原 inv 表同款的外部维度关系（Slicer_Framework 等），否则库存侧丢失切片器收窄（Item Stockout 模块 SPU 分支已按此配置）
 - trade 表 `s02_trade_sku_data_d`：net_sales_amt（PQ 行级列 ROUND(product_qty × sales_price, 6)）、product_qty（Top3 排除集排名基准 SLS Units）、category / spu_id / net_sales_amt 与属性字段齐备；ST% 销售侧需经 TREATAS 桥接（行字段筛选自动传导），Top3 排除集在 trade 侧按当前 category 物化
 - 两张事实表无模型关系：trade 行筛选向 inv 传递经 TREATAS 单列桥接（同 Top §3.4）
@@ -128,7 +129,14 @@ Sort Key（行排序，1 个度量，名次编码）
 ←  分组表头 → category 名次 × 1e6（块序 EOH 降序）
 ←  SPU 行无资格 / 无库存 → BLANK（空行防线，禁止删除）
 ↓
-展示指标（复用 Top SKUs 系列，见 §4.4）
+展示指标（复用 Top SKUs 系列，见 §4.4；OPP 不新建展示度量）
+←  数值类 Value（SLS Amt / SLS Units / EOH / Weeks Cover）空值返回 0，
+      表格直接绑定 Value，列格式用三段数字格式
+←  表格同时含数值列与文本列，不挂「空值变 0」计算组（会把文本列也变成 0）
+←  文本类（4 个属性度量：SPU ID / Product Photo / Product Type / Predictive Buy）
+      空值返回 "-"，直接进表格；Price 为金额类属性，空值显示 币种符号 & 0
+←  展示层补 0 只影响展示：资格判定 / 排名 / 排序键在本模块 Qualify / Rank /
+      Sort Key 内自行聚合，不引用 Top SKUs 的 Value 度量
 ```
 
 ### 3.2 行筛选机制
@@ -161,7 +169,7 @@ Sort Key（行排序，1 个度量，名次编码）
 
 **分组均值（条件 4）**：
 
-- 分组键 = inv_spu[brand] + inv_spu[ax_class]；分组 EOH 合计 = `CALCULATE(SUM(inv_spu[stock_inv_qty]), inv_spu[dt] = 快照日, TREATAS(ROW(brand, ax_class), inv_spu[brand], inv_spu[ax_class]))`
+- 分组键 = inv_spu[brand] + inv_spu[ax_class]；分组 EOH 合计 = `CALCULATE(SUM(inv_spu[inv_qty]), inv_spu[dt] = 快照日, TREATAS(ROW(brand, ax_class), inv_spu[brand], inv_spu[ax_class]))`
 - 分组 SPU 个数 = 快照日该分组内有库存记录的 distinct spu 数（`DISTINCTCOUNT(inv_spu[spu_id])` 同上下文）
 - SPU 的分组归属 = 该 spu 快照日行的 brand / ax_class（TREATAS(VALUES(trade[spu_id]), inv_spu[spu_id]) 桥接取值）
 
@@ -238,7 +246,7 @@ VAR __SpuFilter =
     )
 VAR __EOH =
     CALCULATE(
-        SUM('s02_inventory_stock_sales_detail_d_spu'[stock_inv_qty]),
+        SUM('s02_inventory_stock_sales_detail_d_spu'[inv_qty]),
         __SpuFilter,
         's02_inventory_stock_sales_detail_d_spu'[dt] = __EndPeriodDate_This
     )
@@ -331,7 +339,7 @@ VAR __GrpFilter =
     )
 VAR __GrpEOH =
     CALCULATE(
-        SUM('s02_inventory_stock_sales_detail_d_spu'[stock_inv_qty]),
+        SUM('s02_inventory_stock_sales_detail_d_spu'[inv_qty]),
         's02_inventory_stock_sales_detail_d_spu'[dt] = __EndPeriodDate_This,
         __GrpFilter
     )
@@ -406,7 +414,7 @@ OPP SKUs SKU Rank =
 // 中文名: 资格 SPU 集合内 category 组内 EOH 排名（Top3 筛选依据，度量名称沿用）
 // Display Folder: Top & OPP SKUs Analysis\OPP\Rank
 // 用途: 当前行 spu_id（AXC）通过五项资格条件后，在其 category 的「资格 SPU 集合」
-//       内按快照日 EOH（sum(stock_inv_qty)）降序的名次；视觉筛选器「大于 0 且
+//       内按快照日 EOH（sum(inv_qty)）降序的名次；视觉筛选器「大于 0 且
 //       小于或等于 3」取每类资格 SPU 的前三。无资格行返回 BLANK，不占名次
 // 依赖: Slicer_Time_Frame_Min_This[TimeFrame_Min] / Slicer_Time_Frame_Max_This[TimeFrame_Max]
 //
@@ -470,7 +478,7 @@ VAR __SpuFilter =
 // 库存侧（快照日单日）
 VAR __CurrentEOH =
     CALCULATE(
-        SUM('s02_inventory_stock_sales_detail_d_spu'[stock_inv_qty]),
+        SUM('s02_inventory_stock_sales_detail_d_spu'[inv_qty]),
         __SpuFilter,
         's02_inventory_stock_sales_detail_d_spu'[dt] = __EndPeriodDate_This
     )
@@ -571,7 +579,7 @@ IF(
         )
     VAR __GrpEOH =
         CALCULATE(
-            SUM('s02_inventory_stock_sales_detail_d_spu'[stock_inv_qty]),
+            SUM('s02_inventory_stock_sales_detail_d_spu'[inv_qty]),
             's02_inventory_stock_sales_detail_d_spu'[dt] = __EndPeriodDate_This,
             __GrpFilter
         )
@@ -641,7 +649,7 @@ IF(
                             's02_inventory_stock_sales_detail_d_spu'[brand],
                             's02_inventory_stock_sales_detail_d_spu'[ax_class]
                         ),
-                        "@EOH", CALCULATE(SUM('s02_inventory_stock_sales_detail_d_spu'[stock_inv_qty])),
+                        "@EOH", CALCULATE(SUM('s02_inventory_stock_sales_detail_d_spu'[inv_qty])),
                         "@InvAmt", CALCULATE(SUM('s02_inventory_stock_sales_detail_d_spu'[msrp_inv_amt])),
                         "@Wc", CALCULATE(MAX('s02_inventory_stock_sales_detail_d_spu'[weeks_cover])),
                         "@Launch", CALCULATE(MAX('s02_inventory_stock_sales_detail_d_spu'[launch_time]))
@@ -680,7 +688,7 @@ IF(
                             's02_inventory_stock_sales_detail_d_spu'[brand],
                             's02_inventory_stock_sales_detail_d_spu'[ax_class]
                         ),
-                        "@GrpEOH", CALCULATE(SUM('s02_inventory_stock_sales_detail_d_spu'[stock_inv_qty])),
+                        "@GrpEOH", CALCULATE(SUM('s02_inventory_stock_sales_detail_d_spu'[inv_qty])),
                         "@GrpCnt", CALCULATE(DISTINCTCOUNT('s02_inventory_stock_sales_detail_d_spu'[spu_id]))
                     ),
                     's02_inventory_stock_sales_detail_d_spu'[dt] = __EndPeriodDate_This
@@ -800,7 +808,7 @@ IF(
     // ── 当前 category 的 EOH 合计（category 单值桥接 inv_spu 上卷）──
     VAR __CatEOH =
         CALCULATE(
-            SUM('s02_inventory_stock_sales_detail_d_spu'[stock_inv_qty]),
+            SUM('s02_inventory_stock_sales_detail_d_spu'[inv_qty]),
             TREATAS(
                 VALUES('s02_trade_sku_data_d'[category]),
                 's02_inventory_stock_sales_detail_d_spu'[category]
@@ -821,7 +829,7 @@ IF(
             ),
             // 排名表达式：候选 category 的 EOH 合计（上下文转换带入候选 category）
             CALCULATE(
-                SUM('s02_inventory_stock_sales_detail_d_spu'[stock_inv_qty]),
+                SUM('s02_inventory_stock_sales_detail_d_spu'[inv_qty]),
                 TREATAS(
                     VALUES('s02_trade_sku_data_d'[category]),
                     's02_inventory_stock_sales_detail_d_spu'[category]
@@ -856,18 +864,19 @@ OPP 表格展示指标与属性列直接复用 Top 部分已建度量（行字�
 
 | 展示列         | 复用度量（见 Top_SKUs_Analysis_Table.md）                              |
 | -------------- | ---------------------------------------------------------------------- |
-| AXC            | Top SKUs SPU ID（与行字段 spu_id 一致，比对核对）                       |
-| Product Photo  | Top SKUs Product Photo（数据类别 = 图像 URL）                          |
-| Product Type   | Top SKUs Product Type                                                  |
-| Price          | Top SKUs Price                                                         |
-| Predictive Buy | Top SKUs Predictive Buy（整数比较，1 → "Y"、0 → "N"）                  |
-| SLS Units      | Top SKUs SLS Units Display（依赖 Top SKUs SLS Units Value）            |
-| EOH            | Top SKUs EOH Display（依赖 Top SKUs EOH Value，TREATAS 桥接 inv_spu） |
-| Weeks Cover    | Top SKUs Weeks Cover Display（依赖 Top SKUs Weeks Cover Value，字段直读——与 OPP 条件 3 判定值同源） |
-| 对数辅助       | Top SKUs SLS Amt Value / Display（OPP 不参与排序，对数时拖入；注意 OPP 条件 2 的 ST% 销售侧为全渠道，与该列的渠道筛选口径不同） |
+| AXC            | Top SKUs SPU ID（与行字段 spu_id 一致，比对核对；文本，空值 "-"）      |
+| Product Photo  | Top SKUs Product Photo（数据类别 = 图像 URL；文本，空值 "-"）         |
+| Product Type   | Top SKUs Product Type（文本，空值 "-"）                                |
+| Price          | Top SKUs Price（带币种符号；金额类属性，空值 币种符号 & 0）          |
+| Predictive Buy | Top SKUs Predictive Buy（整数比较，1 → "Y"、0 → "N"；空值 "-"）       |
+| SLS Units      | Top SKUs SLS Units Value（空值返回 0；三段格式 #,##0;-#,##0;0）       |
+| EOH            | Top SKUs EOH Value（空值返回 0；TREATAS 桥接 inv_spu；三段格式 #,##0;-#,##0;0） |
+| Weeks Cover    | Top SKUs Weeks Cover Value（空值返回 0；字段直读——与 OPP 条件 3 判定值同源；三段格式 #,##0.0;-#,##0.0;0.0） |
+| SLS Amt（对数辅助，可选） | Top SKUs SLS Amt Value（空值返回 0；OPP 不参与排序，对数时拖入；注意 OPP 条件 2 的 ST% 销售侧为全渠道，与该列的渠道筛选口径不同） |
 
-- 复用度量的时间口径与 OPP 判定一致（SLS 侧 this period、库存侧快照日）——**Weeks Cover 展示与条件 3 判定同源直读（快照日 MAX(weeks_cover)），对数可直接互验**
-- **属性列零销售行兜底**：AXC / Product Photo / Product Type / Price / Predictive Buy 的"最新日期"在 This Period 区间无记录时回退取该组合全历史 MAX(dt) 当天值——本期零销售 SPU 可凭 EOH 前三展示（ST% = 0 恒低于均值天然过条件 2），其属性列凭此回退展示最近已知值，全历史无记录 / 回退日当天全空白仍 BLANK
+- 复用度量的时间口径与 OPP 判定一致（SLS 侧 this period、库存侧快照日）——**Weeks Cover 展示与条件 3 判定同源直读（快照日 MAX(weeks_cover)），对数可直接互验**；区别只在空值：展示列 Value 返回 0，条件 3 判定仍按 BLANK 处理（BLANK 不满足"严格大于均值"，资格不成立）
+- **属性列零销售行兜底**：AXC / Product Photo / Product Type / Price / Predictive Buy 的"最新日期"在 This Period 区间无记录时回退取该组合全历史 MAX(dt) 当天值——本期零销售 SPU 可凭 EOH 前三展示（ST% = 0 恒低于均值天然过条件 2），其属性列凭此回退展示最近已知值，全历史无记录 / 回退日当天全空白时文本属性显示 "-"，Price 显示 币种符号 & 0
+- **空值显示在 Top SKUs 度量内处理**：数值类 Value 空值返回 0、文本类空值返回 "-"、Price 空值显示 币种符号 & 0，OPP 表格不挂「空值变 0」计算组（会把文本列也变成 0）；Top SKUs 的 Display 度量值页面未使用
 - 列头在视觉对象中可重命名（度量名不改）；如后续要求 OPP 指标集独立演化（如展示 ST%），再按需新建 OPP 前缀度量，勿改 Top 度量语义
 
 ---
@@ -906,15 +915,17 @@ OPP 表格展示指标与属性列直接复用 Top 部分已建度量（行字�
 | ---- | ------------------- | ------------------------------------------------------------- |
 | 1    | Sort Key（排序依据）| OPP SKUs Sort Key（收窄列宽）                                 |
 | 2    | Top Rank（可选）    | OPP SKUs SKU Rank（核对组内名次）                             |
-| 3    | SLS Amt（可选）     | Top SKUs SLS Amt Display                                      |
-| 4    | AXC                 | Top SKUs SPU ID                                               |
-| 5    | 图片                | Top SKUs Product Photo（数据类别 = 图像 URL）                 |
-| 6    | 类型 / 价格 / 标签  | Top SKUs Product Type、Top SKUs Price、Top SKUs Predictive Buy |
-| 7    | Weeks Cover         | Top SKUs Weeks Cover Display                                  |
-| 8    | SLS Units           | Top SKUs SLS Units Display                                    |
-| 9    | EOH（核心指标）     | Top SKUs EOH Display                                          |
+| 3    | SLS Amt（可选）     | Top SKUs SLS Amt Value（三段格式 #,##0;-#,##0;0）             |
+| 4    | AXC                 | Top SKUs SPU ID（文本，空值 "-"）                               |
+| 5    | 图片                | Top SKUs Product Photo（数据类别 = 图像 URL；空值 "-"）        |
+| 6    | 类型 / 价格 / 标签  | Top SKUs Product Type、Top SKUs Predictive Buy（文本，空值 "-"）；Top SKUs Price（带币种符号，空值 币种符号 & 0） |
+| 7    | Weeks Cover         | Top SKUs Weeks Cover Value（三段格式 #,##0.0;-#,##0.0;0.0）   |
+| 8    | SLS Units           | Top SKUs SLS Units Value（三段格式 #,##0;-#,##0;0）            |
+| 9    | EOH（核心指标）     | Top SKUs EOH Value（三段格式 #,##0;-#,##0;0）                  |
 
-- **总计行不做特判**：交由表格视觉对象默认生成（总计行 category / spu_id 为 BLANK，Rank / Sort Key / 属性度量返回 BLANK，数值指标为全量聚合）；需总计 = 展示行之和时关闭总计行
+- **数值列绑定 Top SKUs 数值类 Value + 三段数字格式**：Value 空值返回 0（OPP 典型场景是零销售、高库存的 SPU，SLS Units 列会显示 0）；列格式用三段格式（正数;负数;零），负数四舍五入后为 0 时仍显示负号
+- **不挂「空值变 0」计算组**：表格同时含数值列与文本列，计算组会把属性列的空值也变成 0；空值显示由 Top SKUs 各度量值自己处理（数值 0、文本 "-"）
+- **总计行不做特判**：交由表格视觉对象默认生成（总计行 category / spu_id 为 BLANK，Rank / Sort Key 返回 BLANK，属性度量返回 "-"，数值指标为全量聚合）；需总计 = 展示行之和时关闭总计行
 
 ### 6.2 按钮切换与切片器
 
@@ -929,15 +940,15 @@ OPP 表格展示指标与属性列直接复用 Top 部分已建度量（行字�
 
 | 指标 / 机制   | 测试 SQL 还原                                                                                                                       |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| inv_agg       | inv_spu WHERE dt = 快照日（每 spu 单行）：SUM(stock_inv_qty) EOH / SUM(msrp_inv_amt) / MAX(weeks_cover) WC / MAX(launch_time)；GROUP BY spu_id, brand, ax_class |
-| grp_avg       | inv_spu WHERE dt = 快照日 GROUP BY brand, ax_class：SUM(stock_inv_qty) / COUNT(DISTINCT spu_id)                                   |
+| inv_agg       | inv_spu WHERE dt = 快照日（每 spu 单行）：SUM(inv_qty) EOH / SUM(msrp_inv_amt) / MAX(weeks_cover) WC / MAX(launch_time)；GROUP BY spu_id, brand, ax_class |
+| grp_avg       | inv_spu WHERE dt = 快照日 GROUP BY brand, ax_class：SUM(inv_qty) / COUNT(DISTINCT spu_id)                                   |
 | trade_agg     | trade WHERE framework='Foundation' AND dt ∈ This（**不附加渠道条件**，ST% 全渠道）GROUP BY spu_id：SUM(ROUND(product_qty×sales_price,6)) sls_amt / SUM(product_qty) sls_unit |
 | 全局均值      | ST% 均值 = SUM(销售) / (SUM(销售) + SUM(msrp_inv_amt))（两侧各自全量）；WC 均值 = AVG(weeks_cover)（快照日，AVG 自动忽略 NULL） |
 | Top3 排除集   | 各 category 组内 DENSE_RANK() OVER (PARTITION BY category ORDER BY sls_unit DESC) ≤ 3 且 sls_unit 非空 → spu 全集（Top 表实际展示行；排除集受渠道筛选时 SQL 的 trade_agg 按渠道条件另算一份） |
 | 资格判定      | JOIN 三 CTE（on spu_id）+ 五条件：DATEDIFF(快照日, DATE(launch_time), day) > 14 && ST% < 均值 && WC > 均值 && EOH > 分组均值 && spu NOT IN Top3 排除集 |
 | Rank / Top3   | DENSE_RANK() OVER (PARTITION BY category ORDER BY EOH DESC) on 资格 SPU 集合；外层 WHERE rank > 0 AND rank <= 3                 |
 | Sort Key / 行序 | category EOH 合计降序 DENSE 名次 × 1000000 + 组内名次；ORDER BY sort_key ASC（分组表头返回 category 名次 × 1e6，块序修复）   |
-| 展示列        | 同 Top 测试还原（属性最新日期拼接 / 币种换算不在 SQL 范围，输出原值）                                                              |
+| 展示列        | 同 Top 测试还原（属性最新日期拼接 / 币种换算不在 SQL 范围，输出原值）；数值列无记录时 SQL 输出 NULL，对应 PBI Value 显示 0；属性列空值对应 PBI 显示 "-" |
 
 - NULL 语义对齐 DAX：ST% 的 DIVIDE 边界（分母 0 / NULL → NULL → 判定不成立）；WC 直读 NULL → 判定不成立；launch_time NULL / 解析失败 → 无资格；EOH 无 inv_spu 记录 → 无资格
 - 参数区（对齐同看板惯例）：framework = 'Foundation'、Platform / Store 全选（等价不筛选）、This Period dt ∈ ['2026-03-29', '2026-07-25']、快照日 '2026-07-25'
@@ -958,7 +969,7 @@ OPP 表格展示指标与属性列直接复用 Top 部分已建度量（行字�
 9. **候选域与行域对齐（Rank 全 1 的根因）**：时间切片器为断开维度 → 视觉行组 (category, spu) 不受 dt 筛选、全历史 SPU 照常显示；候选域 `__CandSpus` 必须 = 当前 category 全部 SPU（不滤 dt）——若带本期 dt 筛选，本期无 trade 记录的 SPU（OPP 典型场景：旧季零销售库存）缺席候选表 → 零销售 category 候选表为空 → RANKX 空表对全行返回 1、Top3 截断失效；dt 只约束销售侧当期口径（__TradeAgg / __TopCandSpus）
 10. **Rank 全 1 签名与调试配方**：全行 Rank 1 = 候选表 __Qualified 为空——空表无值可比较，RANKX 对所有行返回 1，不是排名基准错，是「和谁比」不存在。调试三步：① 临时把 §4.2 末尾 RANKX 换成 `COUNTROWS(__Qualified)`（0 = 资格 FILTER 筛光候选，查 [@Wc]/[@Launch] 等扩展列是否成 BLANK）；② 换成 `COUNTROWS(__InvAgg)`（0 = 候选 spu 无快照日 inv_spu 记录，查快照日数据）；③ 核对该 category SLS Units 展示列与 inv_spu 快照行是否存在
 11. **候选物化统一写法**：全部物化表用「SUMMARIZE 仅分组列 + CALCULATETABLE(ADDCOLUMNS + CALCULATE)」分组/扩展分离——传统 SUMMARIZE 扩展列在 CALCULATETABLE + TREATAS 组合下求值上下文脆弱，扩展列值一旦成 BLANK，资格 FILTER 筛光全部候选 → 空表 → 全 1；__TradeAgg 必须带 REMOVEFILTERS(spu_id)（否则仅含当前 spu，其余候选 @StAmt 全 BLANK）
-12. **零销售 SPU 边界**：WC 改直读后条件 3 不再天然排除零销售 SPU（数仓预计算 weeks_cover 可为高值）——零销售高库存 SPU 若满足其余条件将通过判定，业务需知悉；其属性列靠"区间无记录回退全历史最新 dt"展示
+12. **零销售 SPU 边界**：WC 改直读后条件 3 不再天然排除零销售 SPU（数仓预计算 weeks_cover 可为高值）——零销售高库存 SPU 若满足其余条件将通过判定，业务需知悉；其属性列靠"区间无记录回退全历史最新 dt"展示，全历史也无记录时显示 "-"
 13. **launch_time 解析**：String 前 10 位 DATEVALUE（"2022-09-02 00:00:00.000" → 2022-09-02）；BLANK / 格式异常经 IFERROR 容错为无资格；判定基准日为 end period 最后一天（= Max_This 表 TimeFrame_Max，直接单日过滤）
 14. **条件 4 分组口径**：分组键 inv_spu[brand] + inv_spu[ax_class]（同表，Label / CLASS）；分组 EOH 合计与 SPU 个数均为快照日 inv 侧口径（分组内有库存记录的 distinct spu 数）——SPU 分组归属取 inv_spu 快照日行值（勿改用 trade 侧 brand / ax_class，避免与 EOH 均值域错位）
 15. **排序键三种上下文（禁止简化合并）**：①category 空白 → BLANK；②分组表头（spu_id 不在作用域）→ 组内名次记 0，返回 category 名次 × 1e6——块与块的顺序由该上下文的值决定，返回 BLANK 会使全部块头排序键并列、块序回退 category 字母序；③SPU 行无资格 / 无库存 → BLANK 空行防线禁止删除。排序键为名次编码，唯一前提是单 category 内 SPU 数 < 1,000,000；排除逻辑落位资格 / 排名筛选层，被排除行不进入视觉，无排序求值
@@ -971,3 +982,4 @@ OPP 表格展示指标与属性列直接复用 Top 部分已建度量（行字�
 22. **inv_spu 建模前提**：inv_spu 表需建立与原 inv 表同款的外部维度关系（Slicer_Framework 等），否则库存侧判定与排序丢失切片器收窄；inv_spu 无 platform / shop_name 字段，库存侧天然全渠道
 23. **DAX 语法**：表达式内 VAR 块必须以 RETURN 结束才能接表达式——嵌套分支内声明 VAR 后漏写 RETURN 会报误导性的"找不到名称 _Xxx"；DAX 文本常量使用双引号，单引号仅用于表名，列名使用方括号
 24. **口径优先**：口径文档中定义的所有指标必须遵守其数据类型与数据格式，与解决方案存在争议时一切以口径文档为准
+25. **EOH 取数字段与展示列空值规则（v3.1）**：EOH 取数改为 `s02_inventory_stock_sales_detail_d_spu[inv_qty]`（库存数量），不再是 `stock_inv_qty`——`OPP SKUs Qualify` / `OPP SKUs SKU Rank` / `OPP SKUs Sort Key` 内全部 `SUM(inv_qty)`（排序依据、条件 4 判定值与分组均值、category 块序）同步改字段，判定逻辑不变；展示列复用 Top SKUs 度量：数值类 Value（SLS Amt / SLS Units / EOH / Weeks Cover）空值返回 0 并绑定 Value + 三段数字格式，文本类属性度量（SPU ID / Product Photo / Product Type / Predictive Buy）空值返回 "-"（`IF(LEN(__Result) = 0, "-", __Result)`，不用 COALESCE——它不替换空字符串），Price 空值显示 币种符号 & 0；表格不挂「空值变 0」计算组（会把文本列也变成 0）。资格判定、排名、排序键在本模块度量内自行聚合，不引用 Top SKUs 的 Value 度量，展示层补 0 不影响资格与 Top3

@@ -4,7 +4,7 @@
 -- 关联方案: Top_Size_Sales Performance_table.md
 -- 语法: MySQL 8.0+（CTE / 窗口函数；低于 8.0 不支持）
 -- 用途: 验证 Power BI 八个表格视觉对象的数值口径
---       Sales: SLS Amt% / LP SLS Amt% / vs LP；Inventory: EOH Amt% / LP EOH Amt% / vs LP
+--       Sales: SLS Amt% / LP SLS Amt% / SLS Amt% vs LP（金额同比）；Inventory: EOH Amt% / LP EOH Amt% / EOH Amt% vs LP（金额同比）
 --
 -- ★参数区★（直接硬编码，不使用变量；切换筛选时手动修改对应值）
 -- Division:              'WM'（单选，可选 WM / CW / HM / MN，每次只选一个值）
@@ -29,15 +29,19 @@
 --   5. 占比分母 = ax_class + sku_size_category 层级（窗口 PARTITION 对应
 --      DAX REMOVEFILTERS(sku_size)）
 --   6. CASE 无 ELSE：行组合在对应期间无记录或金额全为 NULL 时聚合结果
---      为 NULL，对应 DAX SUM 空集返回 BLANK；占比或分母为空 → 整行过滤
---      （对应视觉级筛选器「Value 不为空」）
---   7. vs LP = this % - last %（任一侧为 NULL 则差值为 NULL，对应 DAX
---      任一期 BLANK 返回 BLANK）；Vs_LP_Bp 为 ×10000 转 bp
---   8. 行序对应 Sort Key（v1.2 两级编码）：L1 分组当期金额降序，金额相同
+--      为 NULL，对应 DAX SUM 空集返回 BLANK；当期金额为 NULL → 整行过滤
+--      （对应视觉级筛选器「金额 Value 不为空」，占比 Value 空值已按 0 返回，
+--      不能再作为「不为空」的筛选依据）
+--   7. 占比（SLS_Amt_Pct / LP_SLS_Amt_Pct / EOH_Amt_Pct / LP_EOH_Amt_Pct）：
+--      SQL 输出 NULL 对应 DAX 占比 Value 补 0 后页面显示 0.0%
+--   8. vs LP = 本期金额 / LP 金额 - 1（金额同比）：LP 金额为 0 或 NULL 输出 NULL
+--      （对应 DAX 返回 BLANK，Display 显示 0%）；本期金额为 0 或 NULL 且 LP 有值
+--      输出 -1（Display 显示 -100.0%）；其余输出 this_amt / last_amt - 1
+--   9. 行序对应 Sort Key（两级编码）：L1 分组当期金额降序，金额相同
 --      按 sku_size_category 升序决胜；L2 组内 size_rank 升序——LEFT JOIN
 --      indep_rl_dim.dim_t00_size_category_mapping 取 MIN(rank)（与 PBI
 --      取数 SQL 同逻辑），未命中映射 COALESCE 999,999 垫底（对应 DAX 哨兵值）
---   9. product_type 切片器：This 侧聚合（cat_rank 与 row_amt 的 This 分支）加
+--   10. product_type 切片器：This 侧聚合（cat_rank 与 row_amt 的 This 分支）加
 --      product_type IN；Last 侧金额（row_amt 的 Last 分支，含窗口 last_denom）
 --      与 Last 快照库存加 product_type_prev IN 同一组选中值。两组互不合并；
 --      改切片器选择时同步替换两处列表
@@ -100,10 +104,10 @@ SELECT
     p.this_amt                                                                  AS SLS_Amt_Value,
     p.this_amt  / NULLIF(p.this_denom, 0)                                       AS SLS_Amt_Pct,
     p.last_amt  / NULLIF(p.last_denom, 0)                                       AS LP_SLS_Amt_Pct,
-    (p.this_amt / NULLIF(p.this_denom, 0)) - (p.last_amt / NULLIF(p.last_denom, 0))
-                                                                                AS Vs_LP,
-    ((p.this_amt / NULLIF(p.this_denom, 0)) - (p.last_amt / NULLIF(p.last_denom, 0))) * 10000
-                                                                                AS Vs_LP_Bp
+    CASE WHEN p.last_amt IS NULL OR p.last_amt = 0 THEN NULL              -- LP 金额为空或 0 → BLANK（Display 显示 0%）
+         WHEN p.this_amt IS NULL OR p.this_amt = 0 THEN -1               -- 本期金额为空或 0 且 LP 有值 → -1（Display 显示 -100.0%）
+         ELSE p.this_amt / p.last_amt - 1
+    END                                                                           AS Amt_Vs_LP
 FROM pct p
 JOIN top_category tc
   ON p.ax_class = tc.ax_class
@@ -116,7 +120,7 @@ LEFT JOIN (
  AND p.sku_size_category = sr.size_category
 WHERE p.this_amt IS NOT NULL       -- This Period 有记录且金额非全 NULL（对应 DAX SUM 空集 = BLANK）
   AND p.this_denom IS NOT NULL
-  AND p.this_denom <> 0            -- 分组分母为空/零 → 占比 BLANK → 行过滤（对应「Value 不为空」）
+  AND p.this_denom <> 0            -- 分组分母为 0 属金额正负抵消的极端情形；DAX 此时占比补 0 显示 0.0%，SQL 仍过滤该行
 ORDER BY
     p.this_denom DESC,                                                        -- L1 分组当期金额降序
     p.sku_size_category ASC,                                                   -- L1 决胜：金额相同时按 sku_size_category 升序
@@ -179,10 +183,10 @@ SELECT
     p.this_amt                                                                  AS SLS_Amt_Value,
     p.this_amt  / NULLIF(p.this_denom, 0)                                       AS SLS_Amt_Pct,
     p.last_amt  / NULLIF(p.last_denom, 0)                                       AS LP_SLS_Amt_Pct,
-    (p.this_amt / NULLIF(p.this_denom, 0)) - (p.last_amt / NULLIF(p.last_denom, 0))
-                                                                                AS Vs_LP,
-    ((p.this_amt / NULLIF(p.this_denom, 0)) - (p.last_amt / NULLIF(p.last_denom, 0))) * 10000
-                                                                                AS Vs_LP_Bp
+    CASE WHEN p.last_amt IS NULL OR p.last_amt = 0 THEN NULL              -- LP 金额为空或 0 → BLANK（Display 显示 0%）
+         WHEN p.this_amt IS NULL OR p.this_amt = 0 THEN -1               -- 本期金额为空或 0 且 LP 有值 → -1（Display 显示 -100.0%）
+         ELSE p.this_amt / p.last_amt - 1
+    END                                                                           AS Amt_Vs_LP
 FROM pct p
 JOIN top_category tc
   ON p.ax_class = tc.ax_class
@@ -258,10 +262,10 @@ SELECT
     p.this_amt                                                                  AS SLS_Amt_Value,
     p.this_amt  / NULLIF(p.this_denom, 0)                                       AS SLS_Amt_Pct,
     p.last_amt  / NULLIF(p.last_denom, 0)                                       AS LP_SLS_Amt_Pct,
-    (p.this_amt / NULLIF(p.this_denom, 0)) - (p.last_amt / NULLIF(p.last_denom, 0))
-                                                                                AS Vs_LP,
-    ((p.this_amt / NULLIF(p.this_denom, 0)) - (p.last_amt / NULLIF(p.last_denom, 0))) * 10000
-                                                                                AS Vs_LP_Bp
+    CASE WHEN p.last_amt IS NULL OR p.last_amt = 0 THEN NULL              -- LP 金额为空或 0 → BLANK（Display 显示 0%）
+         WHEN p.this_amt IS NULL OR p.this_amt = 0 THEN -1               -- 本期金额为空或 0 且 LP 有值 → -1（Display 显示 -100.0%）
+         ELSE p.this_amt / p.last_amt - 1
+    END                                                                           AS Amt_Vs_LP
 FROM pct p
 JOIN top_category tc
   ON p.ax_class = tc.ax_class
@@ -337,10 +341,10 @@ SELECT
     p.this_amt                                                                  AS SLS_Amt_Value,
     p.this_amt  / NULLIF(p.this_denom, 0)                                       AS SLS_Amt_Pct,
     p.last_amt  / NULLIF(p.last_denom, 0)                                       AS LP_SLS_Amt_Pct,
-    (p.this_amt / NULLIF(p.this_denom, 0)) - (p.last_amt / NULLIF(p.last_denom, 0))
-                                                                                AS Vs_LP,
-    ((p.this_amt / NULLIF(p.this_denom, 0)) - (p.last_amt / NULLIF(p.last_denom, 0))) * 10000
-                                                                                AS Vs_LP_Bp
+    CASE WHEN p.last_amt IS NULL OR p.last_amt = 0 THEN NULL              -- LP 金额为空或 0 → BLANK（Display 显示 0%）
+         WHEN p.this_amt IS NULL OR p.this_amt = 0 THEN -1               -- 本期金额为空或 0 且 LP 有值 → -1（Display 显示 -100.0%）
+         ELSE p.this_amt / p.last_amt - 1
+    END                                                                           AS Amt_Vs_LP
 FROM pct p
 JOIN top_category tc
   ON p.ax_class = tc.ax_class
@@ -413,10 +417,10 @@ SELECT
     p.this_amt                                                                  AS EOH_Amt_Value,
     p.this_amt  / NULLIF(p.this_denom, 0)                                       AS EOH_Amt_Pct,
     p.last_amt  / NULLIF(p.last_denom, 0)                                       AS LP_EOH_Amt_Pct,
-    (p.this_amt / NULLIF(p.this_denom, 0)) - (p.last_amt / NULLIF(p.last_denom, 0))
-                                                                                AS Vs_LP,
-    ((p.this_amt / NULLIF(p.this_denom, 0)) - (p.last_amt / NULLIF(p.last_denom, 0))) * 10000
-                                                                                AS Vs_LP_Bp
+    CASE WHEN p.last_amt IS NULL OR p.last_amt = 0 THEN NULL              -- LP 金额为空或 0 → BLANK（Display 显示 0%）
+         WHEN p.this_amt IS NULL OR p.this_amt = 0 THEN -1               -- 本期金额为空或 0 且 LP 有值 → -1（Display 显示 -100.0%）
+         ELSE p.this_amt / p.last_amt - 1
+    END                                                                           AS Amt_Vs_LP
 FROM pct p
 JOIN top_category tc
   ON p.ax_class = tc.ax_class
@@ -429,7 +433,7 @@ LEFT JOIN (
  AND p.sku_size_category = sr.size_category
 WHERE p.this_amt IS NOT NULL       -- This 时点有快照记录且金额非全 NULL（对应 DAX SUM 空集 = BLANK）
   AND p.this_denom IS NOT NULL
-  AND p.this_denom <> 0            -- 分组分母为空/零 → 占比 BLANK → 行过滤（对应「Value 不为空」）
+  AND p.this_denom <> 0            -- 分组分母为 0 属金额正负抵消的极端情形；DAX 此时占比补 0 显示 0.0%，SQL 仍过滤该行
 ORDER BY
     p.this_denom DESC,                                                        -- L1 分组当期期末库存金额降序
     p.sku_size_category ASC,                                                   -- L1 决胜：金额相同时按 sku_size_category 升序
@@ -487,10 +491,10 @@ SELECT
     p.this_amt                                                                  AS EOH_Amt_Value,
     p.this_amt  / NULLIF(p.this_denom, 0)                                       AS EOH_Amt_Pct,
     p.last_amt  / NULLIF(p.last_denom, 0)                                       AS LP_EOH_Amt_Pct,
-    (p.this_amt / NULLIF(p.this_denom, 0)) - (p.last_amt / NULLIF(p.last_denom, 0))
-                                                                                AS Vs_LP,
-    ((p.this_amt / NULLIF(p.this_denom, 0)) - (p.last_amt / NULLIF(p.last_denom, 0))) * 10000
-                                                                                AS Vs_LP_Bp
+    CASE WHEN p.last_amt IS NULL OR p.last_amt = 0 THEN NULL              -- LP 金额为空或 0 → BLANK（Display 显示 0%）
+         WHEN p.this_amt IS NULL OR p.this_amt = 0 THEN -1               -- 本期金额为空或 0 且 LP 有值 → -1（Display 显示 -100.0%）
+         ELSE p.this_amt / p.last_amt - 1
+    END                                                                           AS Amt_Vs_LP
 FROM pct p
 JOIN top_category tc
   ON p.ax_class = tc.ax_class
@@ -561,10 +565,10 @@ SELECT
     p.this_amt                                                                  AS EOH_Amt_Value,
     p.this_amt  / NULLIF(p.this_denom, 0)                                       AS EOH_Amt_Pct,
     p.last_amt  / NULLIF(p.last_denom, 0)                                       AS LP_EOH_Amt_Pct,
-    (p.this_amt / NULLIF(p.this_denom, 0)) - (p.last_amt / NULLIF(p.last_denom, 0))
-                                                                                AS Vs_LP,
-    ((p.this_amt / NULLIF(p.this_denom, 0)) - (p.last_amt / NULLIF(p.last_denom, 0))) * 10000
-                                                                                AS Vs_LP_Bp
+    CASE WHEN p.last_amt IS NULL OR p.last_amt = 0 THEN NULL              -- LP 金额为空或 0 → BLANK（Display 显示 0%）
+         WHEN p.this_amt IS NULL OR p.this_amt = 0 THEN -1               -- 本期金额为空或 0 且 LP 有值 → -1（Display 显示 -100.0%）
+         ELSE p.this_amt / p.last_amt - 1
+    END                                                                           AS Amt_Vs_LP
 FROM pct p
 JOIN top_category tc
   ON p.ax_class = tc.ax_class
@@ -635,10 +639,10 @@ SELECT
     p.this_amt                                                                  AS EOH_Amt_Value,
     p.this_amt  / NULLIF(p.this_denom, 0)                                       AS EOH_Amt_Pct,
     p.last_amt  / NULLIF(p.last_denom, 0)                                       AS LP_EOH_Amt_Pct,
-    (p.this_amt / NULLIF(p.this_denom, 0)) - (p.last_amt / NULLIF(p.last_denom, 0))
-                                                                                AS Vs_LP,
-    ((p.this_amt / NULLIF(p.this_denom, 0)) - (p.last_amt / NULLIF(p.last_denom, 0))) * 10000
-                                                                                AS Vs_LP_Bp
+    CASE WHEN p.last_amt IS NULL OR p.last_amt = 0 THEN NULL              -- LP 金额为空或 0 → BLANK（Display 显示 0%）
+         WHEN p.this_amt IS NULL OR p.this_amt = 0 THEN -1               -- 本期金额为空或 0 且 LP 有值 → -1（Display 显示 -100.0%）
+         ELSE p.this_amt / p.last_amt - 1
+    END                                                                           AS Amt_Vs_LP
 FROM pct p
 JOIN top_category tc
   ON p.ax_class = tc.ax_class

@@ -63,6 +63,10 @@
 --      product_type IN；Last 侧（row_agg_lp，含 LP 金额与 LP 占比分母）
 --      加 product_type_prev IN 同一组选中值。两组互不合并；改切片器选择时
 --      同步替换两处列表
+-- 15. EOH Unit / EOH Unit% 取 inv_qty（库存数量）；库存金额仍取 msrp_inv_amt
+-- 16. SQL 侧 NULL 对应 PBI Value 层 BLANK；页面绑定 Display 层，空值按列格式
+--      显示固定文本（金额 → 币种符号 & 0，百分比 → 0%，数量 → 0，bp → 0bp），
+--      SQL 不模拟该显示层转换，输出 NULL
 -- ======================================================================
 
 SET @division := 'WM';
@@ -165,7 +169,7 @@ WITH row_agg AS (
     SELECT
         color_name,
         SUM(msrp_inv_amt)                                 AS color_eoh_amt,
-        SUM(stock_inv_qty)                                AS color_stock_qty
+        SUM(inv_qty)                                         AS color_stock_qty
     FROM indep_rl_dw.s02_inventory_stock_sales_detail_d
     WHERE dt = '2026-07-25'
       AND division = @division

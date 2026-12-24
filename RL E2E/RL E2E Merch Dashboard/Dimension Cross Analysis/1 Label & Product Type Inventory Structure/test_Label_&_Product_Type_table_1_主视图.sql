@@ -2,7 +2,7 @@
 -- 测试 SQL 1/3: 主视图表格（子模块一 Label / 子模块三 Product Type 等，
 --                六种行维度切换一次输出）
 -- 所属模块: RL E2E Merch Dashboard - Dimension Cross Analysis - Label & Product Type Inventory Structure
--- 关联方案: Label_&_Product_Type_table.md（§4.3 / §4.8 LP 基线度量值，v1.5）
+-- 关联方案: Label_&_Product_Type_table.md（§4.3 / §4.8 LP 基线度量值 + §4.44~§4.49 金额同比度量值）
 -- 语法: MySQL 8.0+（CTE / 窗口函数）
 -- 结构: 单段独立执行；Row_Dimension 列区分六种行维度，对数时按 PBI
 --       当前所切行维度筛选该列（如行切到 Label → 只看 Row_Dimension='label'）
@@ -41,17 +41,17 @@
 --      回退到 end period 范围内最近一个快照日，SQL 对比时如发现快照日无
 --      数据需相应调整日期
 --   6. 空值行为对齐 DAX：分子 NULL 时占比 / MD / ST% 整体输出 NULL（对应
---      DAX DIVIDE 分子 BLANK → BLANK，显示 "-"）；YTD ST% 分母加法对 NULL
+--      DAX DIVIDE 分子 BLANK → BLANK，Display 按 0 显示）；YTD ST% 分母加法对 NULL
 --      侧按 0 处理（对应 DAX 算术运算 BLANK 当 0：销售侧有值 + 库存侧空 →
 --      分母 = 销售侧值）；vs LP 任一期 NULL 时差值输出 NULL（对应 DAX
---      ISBLANK 拦截）；MD 分母（吊牌金额）NULL 或 0 时输出 NULL（对应
---      DAX 显式拦截，避免 1 - BLANK() = 1 失真）；MD 分子口径（对齐方案
+--      ISBLANK 拦截，Display 显示 0bp）；MD 分母（吊牌金额）NULL 或 0 时输出 NULL（对应
+--      DAX 显式拦截，避免 1 - BLANK() = 1 失真，Display 显示 0%）；MD 分子口径（对齐方案
 --      v1.2）：net_sales_amt（原 md_net_sales_amt，业务确认变更）
 --   7. vs LP 输出原始差值（×10000 转 bp 在 PBI Display 层实现，如 -0.0152
 --      → PBI 显示 -152bp）
 --   8. 输出列顺序对齐方案 §6.1 值列顺序：SLS Amt% → EOH Amt% →
---      SLS Amt% vs LP → EOH Amt% vs LP → SLS Amt → EOH Amt → SLS Unit →
---      EOH Unit → YTD ST% → MD
+--      SLS Amt% vs LP → EOH Amt% vs LP → SLS Amt vs LP → EOH Amt vs LP →
+--      SLS Amt → EOH Amt → SLS Unit → EOH Unit → YTD ST% → MD
 --   9. YTD ST% 分子全渠道（对齐方案 v1.3）：DAX 内整表 REMOVEFILTERS 两张渠道维度表
 --      （Slicer_Platform_Selection / Slicer_Store_Name），即使页面选了渠道切片器也不收窄；
 --      本文件所有聚合本就不带渠道条件，无需改动，仅对数时知悉 YTD_ST_Pct 不随渠道变化
@@ -66,6 +66,11 @@
 --      product_type_prev IN (...)，当期 CTE 用 product_type IN (...)，两组条件
 --      不可同时出现在同一段。行维度切到 product_type 时，行 FA26 的 LP 侧 =
 --      trade_agg_last 中 product_type_prev = 'FA26' 的合计（去年 FA25）
+--  12. 金额同比（对齐方案 §4.44~§4.49）：SLS_Amt_vs_LP = sls_amt_this / sls_amt_last - 1，
+--      EOH_Amt_vs_LP = eoh_amt_this / eoh_amt_last - 1，复用 trade_agg_last / inv_agg_last 的
+--      LP 金额（上年同季口径，与占比 vs LP 的 LP 侧同一组取数条件）；同期金额 NULL 或 0
+--      → NULL（对应 DAX BLANK，Display 显示 0%），本期金额 NULL 或 0 且同期有值 → -1
+--      （PBI 显示 -100%）；SQL 输出原始比率（0.12 → PBI 显示 12%），汇率换算对比值无影响
 -- ======================================================================
 
 WITH
@@ -298,6 +303,16 @@ SELECT
       - sls_amt_last / NULLIF(st.total_sls_amt_last, 0)           AS SLS_Amt_Pct_vs_LP,   -- vs LP（原始差值，-0.0152 → PBI 显示 -152bp；LP 侧为上年同季口径）
     eoh_amt_this  / NULLIF(it.total_eoh_amt_this, 0)
       - eoh_amt_last  / NULLIF(it.total_eoh_amt_last, 0)          AS EOH_Amt_Pct_vs_LP,   -- vs LP（双期各自快照日；LP 侧为上年同季口径）
+    CASE
+        WHEN sls_amt_last IS NULL OR sls_amt_last = 0 THEN NULL    -- 同期金额 NULL / 0 → NULL（对应 DAX BLANK，Display 显示 0%）
+        WHEN sls_amt_this IS NULL OR sls_amt_this = 0 THEN -1      -- 本期金额 NULL / 0 且同期有值 → -1（PBI 显示 -100%）
+        ELSE sls_amt_this / sls_amt_last - 1
+    END                                                           AS SLS_Amt_vs_LP,    -- SLS Amt vs LP（金额同比，原始比率，0.12 → PBI 显示 12%；LP 侧为上年同季口径）
+    CASE
+        WHEN eoh_amt_last IS NULL OR eoh_amt_last = 0 THEN NULL    -- 同期金额 NULL / 0 → NULL（对应 DAX BLANK，Display 显示 0%）
+        WHEN eoh_amt_this IS NULL OR eoh_amt_this = 0 THEN -1      -- 本期金额 NULL / 0 且同期有值 → -1（PBI 显示 -100%）
+        ELSE eoh_amt_this / eoh_amt_last - 1
+    END                                                           AS EOH_Amt_vs_LP,    -- EOH Amt vs LP（金额同比，双期各自快照日；LP 侧为上年同季口径）
     sls_amt_this                                                  AS SLS_Amt,         -- 主视图 SLS Amt（This Period 区间金额，CNY 原值；PBI = 原值 ÷ 汇率）
     eoh_amt_this                                                  AS EOH_Amt,         -- 主视图 EOH Amt（期末快照日单日金额，CNY 原值；PBI = 原值 ÷ 汇率）
     sls_unit                                                      AS SLS_Unit,

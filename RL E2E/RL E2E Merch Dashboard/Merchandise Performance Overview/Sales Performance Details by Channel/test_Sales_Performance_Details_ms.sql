@@ -45,7 +45,7 @@
 --      ltd_sales CTE 不带渠道条件）；库存侧 = inv 表快照日单日 msrp_inv_amt（brand 经维度表关系
 --      传导，无渠道字段不受渠道影响）；Platform TTL（段 1）与 Store TTL（段 3）同值
 --   6. NULL 语义逐项对齐 DAX:
---      SLS Unit / SLS Amt / EOH Unit 无记录 → NULL（页面 BLANK，Display 显示 "-"）
+--      SLS Unit / SLS Amt / EOH Unit 无记录 → NULL（页面 BLANK，Display 按列格式显示 0 文本：¥0 / 0 / 0%）
 --      vs LP: Last NULL 或 0 → NULL；this NULL 按 0 处理（DIVIDE(BLANK,x)=0 → 结果 -1）
 --      占比类（SLS Amt% / Vert. / Horiz.）: 分母 NULL → NULL；分子 NULL → 0（DIVIDE(BLANK,x)=0）
 --      LTD ST%: 双侧 NULL → NULL；单侧 NULL 按 0（对齐加法 BLANK 当 0）

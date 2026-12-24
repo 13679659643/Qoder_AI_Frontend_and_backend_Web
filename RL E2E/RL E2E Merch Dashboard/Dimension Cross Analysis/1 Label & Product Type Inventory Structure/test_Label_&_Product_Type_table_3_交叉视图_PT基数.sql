@@ -29,16 +29,16 @@
 --      division），Super Season 基数视图图例不可切 super_season 自身；
 --      与 Label 基数视图（测试 SQL 2/3）的交叉维度集合互异，两视图独立对数
 --   4. 行组合 = trade ∪ inv（UNION ALL 再聚合还原 FULL OUTER 语义）：
---      PBI 柱形图数据点由度量值非空驱动——SLS_Amt_Pct 为 NULL 的行在
---      SLS Amt% 图上不存在，EOH_Amt_Pct 为 NULL 的行在 EOH Amt% 图上
---      不存在，对数时按对应图忽略另一侧 NULL 行
+--      SLS_Amt_Pct / EOH_Amt_Pct 为 NULL 的行对应 PBI Display 显示 0%，
+--      Value 层为 BLANK（原 BLANK 不显示数据点的写法以注释保留在度量内），
+--      对数时 SQL 的 NULL 与 PBI 的 0% 对应
 --   5. 金额类附属（SLS_Amt_RMB / EOH_Amt_RMB）输出 RMB 原始值：PBI Value 层
 --      ÷ Currency_ExchangeRate 换算（RMB 汇率 = 1 时直接对比），Display 层
 --      拼接币种符号（#,##0）
 --   6. 期末时点只取快照日单日；快照当日缺数时 PBI 回退到 end period 范围内
 --      最近一个快照日，SQL 对比时相应调整日期
 --   7. 空值行为对齐 DAX：分子 NULL 时占比输出 NULL（对应 DAX DIVIDE 分子
---      BLANK → BLANK，显示 "-"）
+--      BLANK → BLANK，Display 按 0 显示）
 --   8. inv 表无渠道字段：EOH Amt% / EOH_Amt_RMB 不受 Platform / Store 筛选
 --      影响；SLS 侧受渠道筛选影响（本参数全选 = 不筛选）
 -- ======================================================================
@@ -106,7 +106,7 @@ inv_long AS (
 ),
 
 -- ── 行组合 = trade ∪ inv（UNION ALL 再聚合还原 FULL OUTER；单侧 NULL 保留，
---    双侧 NULL → NULL，对齐 DAX 分子 BLANK 显示 "-" 的数据点缺失行为）──
+--    双侧 NULL → NULL，对应 DAX 分子 BLANK、Display 显示 0%）──
 cross_rollup AS (
     SELECT
         cross_dim,

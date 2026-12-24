@@ -1,7 +1,7 @@
 # Label & Division Table 表格解决方案
 
-> **版本**: v1.5
-> **功能说明**: Product Type Sales & Inventory Structure：行 = AX_Class，按 Division（4 张）或 Label 分组的表格；指标为占比类（SLS Amt% / EOH Amt%，组内分母 ALLSELECTED Slicer_AX_Class 整表）与金额同比类（vs LP / vs LY = 本期金额 / 同期金额 − 1，Display 为整数百分比）；vs LP 读 Last Period 区间，vs LY 读日期表预计算的 _LY 区间，期末库存取各自快照日单日；LP / LY 基线的商品维度按 product_type 上年同季映射；分组表视觉对象级别筛选 [Label & Division Table Row IsVisible] = 1 隐藏本期 / LP / LY 销售金额与期末库存数量六项全为空或 0 的行（库存数量为内部引用度量，不直接展示）
+> **版本**: v1.8
+> **功能说明**: Product Type Sales & Inventory Structure：行 = AX_Class，按 Division（4 张）或 Label 分组的表格；指标为占比类（SLS Amt% / EOH Amt%，组内分母 ALLSELECTED Slicer_AX_Class 整表）与金额同比类（vs LP / vs LY = 本期金额 / 同期金额 − 1，Display 为整数百分比）；六个展示指标的 Display 度量值对空值统一显示 0%（Value 层仍返回 BLANK）；vs LP 读 Last Period 区间，vs LY 读日期表预计算的 _LY 区间，期末库存取各自快照日单日；LP / LY 基线的商品维度按 product_type 上年同季映射；分组表视觉对象级别筛选 [Label & Division Table Row IsVisible] = 1 隐藏本期 / LP / LY 销售金额与期末库存数量六项全为空或 0 的行（库存数量为内部引用度量，不直接展示）
 > **模块**: RL E2E Merch Dashboard - Dimension Cross Analysis Tab - Product Type Sales & Inventory Structure【AX_Class × Division/Label】
 > **关联口径**: 口径文档/口径Markdown格式/Dimension Cross Analysis.md - 子模块五（§17~§18）
 > **数据底表（销售类）**: a02_e2e_product_performance_sales_summary_d
@@ -41,6 +41,7 @@
 
 - 指标名与列标题**沿用旧名**（SLS Amt% vs LP 等），PBI 视觉对象绑定关系不变，仅度量内部逻辑替换；实际口径已经是**金额同比**（两期金额之比减 1），不再是占比差值
 - 第 2/3/5/6 项依赖 §4.18–§4.23 新增的 6 个金额度量（内部引用，不出现在视觉对象）；第 1/4 项与原有 SLS Amt%（§4.1）/ EOH Amt%（§4.9）逻辑完全一致，未改动
+- **空值显示**：六个展示指标在表格中统一使用 Display 度量值，Display 对空值按 0 格式化，显示 0%；Value 层仍返回 BLANK，不做改动（原因见注意事项 13）
 
 ### 1.3 时间口径
 
@@ -106,7 +107,7 @@ vs LP / vs LY Value（比率，原始小数）
 ←  同期为 0 或空 → BLANK()；本期为 0 或空（同期有值）→ −1
 ↓
 Display（格式化显示）
-←  percent_0dp: FORMAT(#,##0%)；BLANK 显示 "-"
+←  percent_0dp: FORMAT(#,##0%)；BLANK 按 0 格式化，显示 0%
 ↓
 Row IsVisible（行可见性判定）
 ←  引用六个基础度量：SLS Amt TY / LP / LY <> 0，EOH Unit TY / LP / LY > 0，任一成立返回 1，否则 0
@@ -130,7 +131,7 @@ Row IsVisible（行可见性判定）
 ### 3.4 期末时点取值
 
 - 三个快照日各自独立确定性取值：This（Max_This 表 TimeFrame_Min / TimeFrame_Max 范围）、LP（Max_Last 表 TimeFrame_Min / TimeFrame_Max 范围）、LY（Max_This 表 TimeFrame_Min_LY / TimeFrame_Max_LY 范围）内 `MAX(inv[data_date])`，均以 `REMOVEFILTERS(inv 表)` 计算，保证快照日不随行维度、分组筛选或切片器上下文漂移
-- 快照日无数据时（该范围整段缺数）对应基线返回 BLANK，差值指标按空值规则显示 "-"
+- 快照日无数据时（该范围整段缺数）对应基线返回 BLANK，对应指标 Value 为 BLANK，Display 显示 0%
 
 ### 3.5 度量值命名与组织
 
@@ -203,25 +204,36 @@ Label & Division Table SLS Amt% Display =
 // 度量值: Label & Division Table SLS Amt% Display
 // 中文名: 当期销售金额占比显示
 // Display Folder: Label & Division Table\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 按 0 显示（0%）
 // 依赖: [Label & Division Table SLS Amt% Value]
 // 数据格式: #,##0%（如 26%）
 // 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 0%
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
     VAR __Value = [Label & Division Table SLS Amt% Value]
     VAR __Format = "#,##0%"
-    VAR __Text = FORMAT(__Value, __Format)
+    VAR __Text = FORMAT(COALESCE(__Value, 0), __Format)
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
         IF(
-            ISBLANK(__Value),
-            "-",
-            IF(
-                // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
-                __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
-                "-" & __Text,
-                __Text
-            )
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     IF(
+        //         // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+        //         __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+        //         "-" & __Text,
+        //         __Text
+        //     )
+        // )
 ```
 
 ### 4.3 Label & Division Table LP SLS Amt% Value（LP 销售金额占比，中间度量值）
@@ -363,7 +375,7 @@ Label & Division Table SLS Amt% vs LP Value =
 // 依赖: [Label & Division Table SLS Amt TY Value]（§4.18）、
 //       [Label & Division Table SLS Amt LP Value]（§4.19）
 // 口径: 金额同比（原「占比相减 ×10000 转 bp」已废止）
-// 边界: 同期为 0 或空 → BLANK()（含双零 / 双空，显示 "-"）；
+// 边界: 同期为 0 或空 → BLANK()（含双零 / 双空，Display 显示 0%）；
 //       本期为 0 或空且同期有值 → -1（显示 -100%）
 // ========================================
     VAR __ThisAmt = [Label & Division Table SLS Amt TY Value]
@@ -389,18 +401,37 @@ Label & Division Table SLS Amt% vs LP Display =
 // 度量值: Label & Division Table SLS Amt% vs LP Display
 // 中文名: 销售金额 vs LP 显示
 // Display Folder: Label & Division Table\Formatting
-// 用途: percent_0dp 格式化（百分比整数，负数自带负号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，负数自带负号）；BLANK 按 0 显示（0%）
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（显示 -0%）
 // 依赖: [Label & Division Table SLS Amt% vs LP Value]
 // 数据格式: #,##0%（如 12%、-8%）
 // 说明: vs 为金额同比比率，不再 ×10000 转 bp
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 0%
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
     VAR __Value = [Label & Division Table SLS Amt% vs LP Value]
+    VAR __Format = "#,##0%"
+    VAR __Text = FORMAT(COALESCE(__Value, 0), __Format)
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0%")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     IF(
+        //         // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+        //         __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+        //         "-" & __Text,
+        //         __Text
+        //     )
+        // )
 ```
 
 ### 4.7 Label & Division Table SLS Amt% vs LY Value（销售金额 vs LY 金额同比）
@@ -417,7 +448,7 @@ Label & Division Table SLS Amt% vs LY Value =
 //       [Label & Division Table SLS Amt LY Value]（§4.20）
 // 口径: 金额同比（原「占比相减 ×10000 转 bp」已废止）；
 //       TY 与 This Period 同区间，LY 为 _LY 字段财年同期映射，与 Last Period 切片器无关
-// 边界: 同期为 0 或空 → BLANK()（含双零 / 双空，显示 "-"）；
+// 边界: 同期为 0 或空 → BLANK()（含双零 / 双空，Display 显示 0%）；
 //       本期为 0 或空且同期有值 → -1（显示 -100%）
 // ========================================
     VAR __ThisAmt = [Label & Division Table SLS Amt TY Value]
@@ -443,17 +474,36 @@ Label & Division Table SLS Amt% vs LY Display =
 // 度量值: Label & Division Table SLS Amt% vs LY Display
 // 中文名: 销售金额 vs LY 显示
 // Display Folder: Label & Division Table\Formatting
-// 用途: percent_0dp 格式化（百分比整数，负数自带负号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，负数自带负号）；BLANK 按 0 显示（0%）
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（显示 -0%）
 // 依赖: [Label & Division Table SLS Amt% vs LY Value]
 // 数据格式: #,##0%（如 12%、-8%）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 0%
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
     VAR __Value = [Label & Division Table SLS Amt% vs LY Value]
+    VAR __Format = "#,##0%"
+    VAR __Text = FORMAT(COALESCE(__Value, 0), __Format)
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0%")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     IF(
+        //         // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+        //         __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+        //         "-" & __Text,
+        //         __Text
+        //     )
+        // )
 ```
 
 ### 4.9 Label & Division Table EOH Amt% Value（当期期末库存金额占比）
@@ -518,17 +568,35 @@ Label & Division Table EOH Amt% Display =
 // 度量值: Label & Division Table EOH Amt% Display
 // 中文名: 当期期末库存金额占比显示
 // Display Folder: Label & Division Table\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 按 0 显示（0%）
 // 依赖: [Label & Division Table EOH Amt% Value]
 // 数据格式: #,##0%（如 18%）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 0%
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
     VAR __Value = [Label & Division Table EOH Amt% Value]
+    VAR __Format = "#,##0%"
+    VAR __Text = FORMAT(COALESCE(__Value, 0), __Format)
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0%")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     IF(
+        //         // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+        //         __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+        //         "-" & __Text,
+        //         __Text
+        //     )
+        // )
 ```
 
 ### 4.11 Label & Division Table LP EOH Amt% Value（LP 期末库存金额占比，中间度量值）
@@ -670,7 +738,7 @@ Label & Division Table EOH Amt% vs LP Value =
 //       [Label & Division Table EOH Amt LP Value]（§4.22）
 // 口径: 金额同比（原「占比相减 ×10000 转 bp」已废止）；
 //       双期各自取 Max_This / Max_Last 表 TimeFrame_Max 的单日快照
-// 边界: 同期为 0 或空 → BLANK()（含双零 / 双空，显示 "-"）；
+// 边界: 同期为 0 或空 → BLANK()（含双零 / 双空，Display 显示 0%）；
 //       本期为 0 或空且同期有值 → -1（显示 -100%）
 // ========================================
     VAR __ThisAmt = [Label & Division Table EOH Amt TY Value]
@@ -696,17 +764,36 @@ Label & Division Table EOH Amt% vs LP Display =
 // 度量值: Label & Division Table EOH Amt% vs LP Display
 // 中文名: 期末库存金额 vs LP 显示
 // Display Folder: Label & Division Table\Formatting
-// 用途: percent_0dp 格式化（百分比整数，负数自带负号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，负数自带负号）；BLANK 按 0 显示（0%）
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（显示 -0%）
 // 依赖: [Label & Division Table EOH Amt% vs LP Value]
 // 数据格式: #,##0%（如 12%、-8%）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 0%
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
     VAR __Value = [Label & Division Table EOH Amt% vs LP Value]
+    VAR __Format = "#,##0%"
+    VAR __Text = FORMAT(COALESCE(__Value, 0), __Format)
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0%")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     IF(
+        //         // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+        //         __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+        //         "-" & __Text,
+        //         __Text
+        //     )
+        // )
 ```
 
 ### 4.15 Label & Division Table EOH Amt% vs LY Value（期末库存金额 vs LY 金额同比）
@@ -725,7 +812,7 @@ Label & Division Table EOH Amt% vs LY Value =
 // 口径: 金额同比（原「占比相减 ×10000 转 bp」已废止）；
 //       LY 快照日为 _LY 字段财年同期映射区间单日（Max_This[TimeFrame_Max_LY]），
 //       与 Last Period 切片器无关
-// 边界: 同期为 0 或空 → BLANK()（含双零 / 双空，显示 "-"）；
+// 边界: 同期为 0 或空 → BLANK()（含双零 / 双空，Display 显示 0%）；
 //       本期为 0 或空且同期有值 → -1（显示 -100%）
 // ========================================
     VAR __ThisAmt = [Label & Division Table EOH Amt TY Value]
@@ -751,17 +838,36 @@ Label & Division Table EOH Amt% vs LY Display =
 // 度量值: Label & Division Table EOH Amt% vs LY Display
 // 中文名: 期末库存金额 vs LY 显示
 // Display Folder: Label & Division Table\Formatting
-// 用途: percent_0dp 格式化（百分比整数，负数自带负号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，负数自带负号）；BLANK 按 0 显示（0%）
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（显示 -0%）
 // 依赖: [Label & Division Table EOH Amt% vs LY Value]
 // 数据格式: #,##0%（如 12%、-8%）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 0%
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
     VAR __Value = [Label & Division Table EOH Amt% vs LY Value]
+    VAR __Format = "#,##0%"
+    VAR __Text = FORMAT(COALESCE(__Value, 0), __Format)
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0%")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     IF(
+        //         // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+        //         __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+        //         "-" & __Text,
+        //         __Text
+        //     )
+        // )
 ```
 
 ### 4.17 Label & Division Dimensions IsEmpty(可以共用同一个度量作用于视觉对象筛选器)
@@ -1249,7 +1355,7 @@ RETURN
 | EOH Amt%               | inv 表三个快照日单日聚合；分母 = SUM() OVER (PARTITION BY 分组键)                                                   |
 | EOH Amt% vs LP / vs LY | EOH Amt(TY) / EOH Amt(基线) − 1；基线为 LP / LY 快照日的单日库存金额                                               |
 
-- NULL 语义对齐：占比分子 NULL → 占比 NULL（显示 "-"）；vs 基线金额 NULL 或 0 → NULL；vs 本期金额 NULL 或 0 且基线非 0 → −1（−100%）
+- NULL 语义对齐：占比分子 NULL → 占比 NULL（显示 0%）；vs 基线金额 NULL 或 0 → NULL（显示 0%）；vs 本期金额 NULL 或 0 且基线非 0 → −1（−100%）
 - 时间参数与替换方法见测试文件头部参数区
 
 ---
@@ -1259,13 +1365,13 @@ RETURN
 1. **组内分母**：分母 `ALLSELECTED(Slicer_AX_Class)` 整表移除 AX_Class 行筛选（含按列排序隐式带入的排序列筛选；auto-existence：同表共存时值列筛选会合并排序列为表粒度组合筛选，只移除值列则排序列筛选存活，排序键与业务值 1:1 → 占比恒 100%，必须整表移除），保留 Division / Label 视觉对象筛选器与全部外部切片器筛选——分母 = 该分组值下全量 AX_Class 合计，组内占比之和 = 100%。若误用 REMOVEFILTERS(Slicer_AX_Class)（移除该表全部筛选，含视觉对象筛选器），分母退化为跨分组全局合计，组内占比之和 ≠ 100%
 2. **行字段必须从 Slicer_AX_Class 维度表拉取**：行筛选直接落在维度表字段上，ALLSELECTED(维度表整表) 才能正确移除；若误用事实表字段作行字段，占比恒 100%
 3. **vs LP 与 vs LY 双基线独立**：vs LP 读 Last Period 日期切片器（Min_Last / Max_Last 表，对比期自由选择）；vs LY 读 This Period 所选时间行的 _LY 字段（TimeFrame_Min_LY / TimeFrame_Max_LY，财年日历去年同字段对称映射），与 Last Period 切片器无关。二者时间范围可以不同，属预期行为
-4. **EOH 三个快照日各自独立取值**：This（Max_This 表范围）、LP（Max_Last 表范围）、LY（Max_This 表 _LY 字段范围）内最后一个有数据的快照日；任一范围整段缺数时对应基线 BLANK，差值显示 "-"；期末时点只取单日，对整段区间求和会重复计数库存
+4. **EOH 三个快照日各自独立取值**：This（Max_This 表范围）、LP（Max_Last 表范围）、LY（Max_This 表 _LY 字段范围）内最后一个有数据的快照日；任一范围整段缺数时对应基线 BLANK，对应指标显示 0%；期末时点只取单日，对整段区间求和会重复计数库存
 5. **inv 表无渠道字段**：EOH Amt% / EOH Amt TY / LP / LY 及其 vs 均不受渠道切片器影响；SLS Amt% / SLS Amt TY / LP / LY 及 vs 的金额分子受渠道筛选影响（sales 侧）——同一行两类指标的渠道口径不对称为模型物理限制，业务需知悉
-6. **vs LP / vs LY 为金额同比**：4 个 vs 度量名称不变（PBI 已绑定），逻辑改为 SLS Amt / EOH Amt 的本期金额 / 同期金额 − 1；边界：同期为 0 或空 → BLANK()（含双零 / 双空，显示 "-"），本期为 0 或空且同期有值 → −1（显示 -100%）；Display 用 percent_0dp（`#,##0%`），不再 ×10000 转 bp。旧「占比相减」口径已废止；LP / LY 占比中间度量保留不删但不再被引用
+6. **vs LP / vs LY 为金额同比**：4 个 vs 度量名称不变（PBI 已绑定），逻辑改为 SLS Amt / EOH Amt 的本期金额 / 同期金额 − 1；边界：同期为 0 或空 → BLANK()（含双零 / 双空，Display 显示 0%），本期为 0 或空且同期有值 → −1（显示 -100%）；Display 用 percent_0dp（`#,##0%`），不再 ×10000 转 bp。旧「占比相减」口径已废止；LP / LY 占比中间度量保留不删但不再被引用
 7. **币种**：本板块指标为占比类与金额同比类，分子分母均同表同币种（底表 CNY），不受币种切片器影响，无需汇率换算；新增 6 个金额度量仅内部相除、不直接展示数值
 8. **总计行为**：若表格开启总计行，占比类总计 = 100%（分子分母同范围）；金额同比总计 = 分组内全部 AX_Class 金额上卷后重算的比率（不是各行比率求和），均为汇总语义下的正确行为
 9. **口径与语法**：口径文档中定义的所有指标必须遵守其数据类型与数据格式，与解决方案存在争议时一切以口径文档为准；DAX 文本常量使用双引号，单引号仅用于表名，列名使用方括号，例如：`[md_type] = "FP"`
-10. **金额度量需在 PBI 内新建**：6 个 `… SLS Amt / EOH Amt × TY / LP / LY Value` 为全新度量名，需在 `_Measures` 表内新建（Display Folder 同 Base Metrics，不做 Display）；随后整段替换 4 个 vs Value + 4 个 vs Display 共 8 个度量（名称均不变）。验证：切换时间 / LP 切片器，vs 列随两期金额变化；某 AX_Class 本期无销售但有 LP 金额的行应显示 -100%；双期均无金额的行显示 "-"（行可见性由视觉对象级别筛选 [Label & Division Table Row IsVisible] = 1 控制，见注意事项 12）
+10. **金额度量需在 PBI 内新建**：6 个 `… SLS Amt / EOH Amt × TY / LP / LY Value` 为全新度量名，需在 `_Measures` 表内新建（Display Folder 同 Base Metrics，不做 Display）；随后整段替换 4 个 vs Value + 4 个 vs Display 共 8 个度量（名称均不变）。验证：切换时间 / LP 切片器，vs 列随两期金额变化；某 AX_Class 本期无销售但有 LP 金额的行应显示 -100%；双期均无金额的行显示 0%（行可见性由视觉对象级别筛选 [Label & Division Table Row IsVisible] = 1 控制，见注意事项 12）
 11. **LP / LY 基线商品维度 = 上年同季（product_type_prev 映射）**：SLS Amt LP / LY、EOH Amt LP / LY 四个金额基线及 LP / LY 占比中间度量（§4.3 / §4.4 / §4.11 / §4.12）把基线期的商品条件由 product_type 改为事实表 product_type_prev：
     - **两步缺一不可**：CALCULATE 之外捕获 `__SelectedProductType = VALUES('Slicer_Product_Type'[product_type])`；CALCULATE 内加 `REMOVEFILTERS('Slicer_Product_Type')` + prev 过滤器。只加第二步不加第一步：product_type 与 product_type_prev 两个条件同时生效，基线几乎无数据；只加第一步不加第二步：基线变成全部商品合计。选中值必须在移除筛选之前捕获，写进 CALCULATE 内会被还原成全表值。
     - **本模块行维度为 AX_Class，product_type 不上行**：`VALUES` 即切片器选中集合，基线统一按切片器选中值取数（无行级上一季差异）。
@@ -1273,7 +1379,13 @@ RETURN
     - **未选 / 全选切片器**：基线只统计 product_type_prev 落在切片器表值域内的行，product_type 为空的行、最新一季在基线期已有销售的行（prev = 下一季名称，不在切片器表内）不计入；差异与备选方案见 `待业务确认事项_product_type上年同季口径.md`。
     - **不受影响的度量**：SLS Amt% / EOH Amt% 的 This 侧、SLS Amt TY / EOH Amt TY、IsEmpty 均按 product_type 经关系自动筛选，本次未改动。度量名称不变。
 12. **分组表行过滤**：Division 分组表（§6.1）与 Label 分组表（§6.2）的视觉对象级别筛选均加入 `[Label & Division Table Row IsVisible] = 1`（§4.24），判断条件为 `[SLS Amt TY] <> 0 OR [EOH Unit TY] > 0 OR [SLS Amt LY] <> 0 OR [EOH Unit LY] > 0 OR [SLS Amt LP] <> 0 OR [EOH Unit LP] > 0`（库存数量引用 §4.25–§4.27 三个度量值）：
-    - **隐藏范围**：销售金额与期末库存数量六项全为空或全为 0 的行被隐藏；保留行内各指标的空值仍由 Display 度量值显示 "-"。
+    - **隐藏范围**：销售金额与期末库存数量六项全为空或全为 0 的行被隐藏；保留行内各指标的空值仍由 Display 度量值显示 0%。
     - **与自动隐藏的区别**：表格只在整行全部度量为空时自动隐藏，占比或同比为 0 的行不会被隐藏；行的显示与否由行过滤度量值控制，不再依赖自动隐藏。
     - **与 IsEmpty 的关系**：`Label & Division Dimensions IsEmpty`（§4.17）只判断六个展示指标是否为空，与本度量值的隐藏范围不同；分组表使用本度量值即可，不要同时挂 IsEmpty（两张卡片为「并且」关系）。
     - **计算组兼容**：比较前用 `ISNUMBER` 判断，视觉对象挂载「空值变横杠」计算组时结果同样正确。
+13. **空值显示在 Display 层处理，Value 层保持 BLANK**：六个展示指标（SLS Amt% / EOH Amt% 及四个 vs）的 Display 度量值用 `COALESCE([… Value], 0)` 把空值按 0 格式化，表格显示 0%；Value 度量值与内部引用度量（SLS Amt / EOH Amt × TY / LP / LY、EOH Unit × TY / LP / LY）均不改动。不在 Value 层补 0 的原因：
+    - `Label & Division Dimensions IsEmpty`（§4.17）用 `ISBLANK` 判断六个展示指标的 Value，Value 补 0 后该度量值对任何行都返回 1，失去判定作用。
+    - vs 指标的「同期无数据」（BLANK）与「本期为 0」（−1）在 Value 层需要保持区分，补 0 后两种情况都变成数值，后续引用无法分辨。
+    - 空值显示 0% 属于展示规则，只影响表格里的文本输出；Value 保留原始比率，对数和其它度量引用不受影响。
+    - 六个 Display 度量值内同时保留两套空值写法：当前启用「空值显示 0%」，原「空值显示 "-"」的逻辑以注释保留；后续需求变动时，注释掉一套、放开另一套即可切换。
+    - 六个 Display 度量值均处理极小负值：负数四舍五入后为 0 时 FORMAT 不输出负号，度量值内判断 `__Value < 0` 且文本不含 "-" 时手动补负号，显示 -0%；两套空值写法中都保留该判断。

@@ -1,6 +1,7 @@
 # Top_SKUs_Analysis_Table 解决方案（Top 部分）
 
-> **版本**: v3.0（AXC 颗粒度——行维度 category + spu_id（页面列名 AXC），每 category 按本期 SLS Units 取 Top3；库存类指标（EOH / Weeks Cover）取数源为 SPU 预聚合表 s02_inventory_stock_sales_detail_d_spu；Sort Key 为名次编码 = category 名次 × 1,000,000 + 组内名次。度量名称全部不变。逐次修改点见 changelog.md，本文只描述当前实现）
+> **版本**: v3.1（EOH 取数字段改为 inv_qty；空值显示规则调整：数值类 Value（SLS Amt / SLS Units / EOH / Weeks Cover）空值返回 0，表格直接绑定 Value 并用三段数字格式；文本类属性度量（SPU ID / Product Photo / Product Type / Predictive Buy）空值返回 "-"，Price 空值显示 币种符号 & 0；四个 Display 度量值空值按 0 显示并处理极小负值，页面未使用、保留作扩展，详见 §3.1 / 注意事项 19。度量名称全部不变。逐次修改点见 changelog.md，本文只描述当前实现）
+> v3.0——AXC 颗粒度：行维度 category + spu_id（页面列名 AXC），每 category 按本期 SLS Units 取 Top3；库存类指标（EOH / Weeks Cover）取数源为 SPU 预聚合表 s02_inventory_stock_sales_detail_d_spu；Sort Key 为名次编码 = category 名次 × 1,000,000 + 组内名次
 > **模块**: RL E2E Merch Dashboard - Dimension Cross Analysis Tab - Top & OPP SKUs Analysis（Top 部分）
 > **关联口径**: 口径文档/口径Markdown格式/Dimension Cross Analysis.md - 子模块九（§40 Weeks Cover / §41 SLS Units / §42 EOH + 模块说明属性列）
 > **数据底表（销售/属性类）**: s02_trade_sku_data_d
@@ -43,7 +44,7 @@ Top & OPP SKUs Analysis 板块含 TOP 与 OPP 两部分（口径板块级商品�
 | 7    | Price                      | Top SKUs Price            | 属性列     | 最新日期            | md_price 最新日期值（§1.3 规则，币种换算 + 格式化）                              | currency → 币种符号 + `#,##0` |
 | 8    | Weeks Cover                | Top SKUs Weeks Cover      | §40        | End Period（期末）  | 快照日 MAX(weeks_cover) 直读                                                     | decimal_1dp → `#,##0.0`      |
 | 9    | SLS Units                  | Top SKUs SLS Units        | §41        | This Period（区间） | 该 category + spu_id 分组下 sum(product_qty)                                     | integer → `#,##0`            |
-| 10   | EOH                        | Top SKUs EOH              | §42        | End Period（期末）  | 该 spu_id 下 sum(stock_inv_qty)（快照日单日）                                    | integer → `#,##0`            |
+| 10   | EOH                        | Top SKUs EOH              | §42        | End Period（期末）  | 该 spu_id 下 sum(inv_qty)（快照日单日）                                    | integer → `#,##0`            |
 | 11   | Predictive Buy             | Top SKUs Predictive Buy   | 属性列     | 最新日期            | predictive_buy 最新日期值映射：1 → "Y"、0 → "N"、其余为空                        | 文本枚举（Y / N）            |
 
 ### 1.3 属性字段取值规则
@@ -52,11 +53,12 @@ Top & OPP SKUs Analysis 板块含 TOP 与 OPP 两部分（口径板块级商品�
 
 - **取值范围** = This Period 时间区间（[TimeFrame_Min, TimeFrame_Max]）+ 当前行 category + spu_id 分组筛选 + 外部切片器（framework / Platform / Store 等，自动传导）下的全部记录
 - **"最新"定义**：范围内该组合的最大 dt（`MAX(trade[dt])`）——用户选定时间段内最后一次出现记录的日期
-- **零销售回退**：区间内无记录（最大 dt 为 BLANK）时回退取该组合**全历史 MAX(dt)** 当天值——属性为慢变字段，取最近已知值；全历史也无记录 / 回退日当天该字段全空白仍返回 BLANK
+- **零销售回退**：区间内无记录（最大 dt 为 BLANK）时回退取该组合**全历史 MAX(dt)** 当天值——属性为慢变字段，取最近已知值；全历史也无记录 / 回退日当天该字段全空白返回 "-"（见下方"空值显示"）
 - **取值**：最大 dt 那天的该字段 distinct 值，按升序顿号（、）拼接——trade 表为 sku 粒度，同一 spu 同日多行为常态（不同尺码 / 订单 / 店铺）；spu 级属性通常一致，拼接退化为单值，跨 sku 不一致时全部拼接展示
 - **AXC（Top SKUs SPU ID）**：行字段本身就是 spu_id，该度量返回值与行字段一致，用于比对核对
 - **Price 特殊**：md_price 为 CNY 单价，逐个值 ÷ Currency_ExchangeRate 换算 + 币种符号 + `#,##0` 格式化后拼接（md_price 为 0 的行展示 ¥0，NULL 行排除）
-- **Predictive Buy 特殊**：predictive_buy 为整数类型（Nullable(Int32)），值包括 1 / 0 / NULL——最新日期当天仅 1 / 0 参与映射，NULL 不参与，全部为空时返回 BLANK
+- **Predictive Buy 特殊**：predictive_buy 为整数类型（Nullable(Int32)），值包括 1 / 0 / NULL——最新日期当天仅 1 / 0 参与映射，NULL 不参与，全部为空时返回 "-"
+- **空值显示**：属性度量为文本类，全历史无记录 / 回退日当天该字段全空白时返回 "-"（不是空白，也不是 0）；Price 为金额类属性，空值显示 币种符号 & 0（如 ¥0 / $0）
 - 示例：某 category + spu_id 组合在 this period 区间内最后记录日为 2026-07-20，当天该 spu 有 3 行记录，product_type 均为 T-shirt → Product Type 列显示 "T-shirt"
 
 ### 1.4 时间口径
@@ -97,7 +99,7 @@ Top & OPP SKUs Analysis 板块含 TOP 与 OPP 两部分（口径板块级商品�
 ## 2. 现状分析
 
 - 数据底表 `s02_trade_sku_data_d`（SKU 粒度交易表，dt 日粒度）：net_sales_amt 为 Power Query 取数新增列（行级 `ROUND(product_qty * sales_price, 6)` 生成，模型内存在，数据库无此列——测试 SQL 验证时按行级乘积还原）；category / spu_id（Nullable(String)）/ spu_img_url / product_type / md_price / framework 字段齐备（已逐一核对数据字典）；predictive_buy 为 Nullable(Int32) 整数类型（值 1 / 0 / NULL）；同一 spu 同日多行为常态（不同尺码 / 订单 / 店铺）
-- 数据底表 `s02_inventory_stock_sales_detail_d_spu`（SPU 粒度预聚合表，dt 日快照，快照日每 spu 单行）：取数源 = s02_inventory_stock_sales_detail_result_d 且 data_type = 'spu'；stock_inv_qty（在库库存，EOH 口径）、weeks_cover（数仓预计算库存周转周数）、framework 字段齐备（已逐一核对数据字典）；**无 platform / shop_name 字段**（渠道筛选不影响库存侧）
+- 数据底表 `s02_inventory_stock_sales_detail_d_spu`（SPU 粒度预聚合表，dt 日快照，快照日每 spu 单行）：取数源 = s02_inventory_stock_sales_detail_result_d 且 data_type = 'spu'；inv_qty（库存数量，EOH 口径）、weeks_cover（数仓预计算库存周转周数）、framework 字段齐备（已逐一核对数据字典）；**无 platform / shop_name 字段**（渠道筛选不影响库存侧）
 - 两张事实表之间无模型关系：spu_id 行筛选向库存类指标的传递经 DAX TREATAS 单列显式桥接（桥接锚点仅需 spu_id 单列）
 - **建模前提**：inv_spu 表需建立与原 inv 表同款的外部维度关系（Slicer_Framework 等），否则库存侧丢失切片器收窄（Item Stockout 模块 SPU 分支已按此配置）
 - 日期筛选器（Min_This / Max_This）为断开维度，时间范围在 DAX 中显式筛选
@@ -115,15 +117,22 @@ Rank / Sort Key（Top3 行筛选 + 行排序，2 个度量）
 ←  Top SKUs Sort Key：category 名次 × 1,000,000 + [Top SKUs SKU Rank]
       （category 名次 = 各 category 本期 SLS Units 合计降序的 RANKX DENSE 名次）
 ↓
-Value（口径计算，3 个指标各一 + 5 个属性度量）
+Value（口径计算，4 个数值指标各一 + 5 个属性度量）
 ←  trade 侧：时间范围显式筛选，行字段（category + spu_id）自动传导
 ←  inv 侧：TREATAS(trade[spu_id] → inv_spu[spu_id]) 单列桥接
       + inv_spu[dt] = end period 最后一天（单日时点）
-←  SLS Amt / Price 金额类 Value 层完成币种换算（原始 CNY ÷ 汇率）
+←  SLS Amt Value / Price 金额类 Value 层完成币种换算（原始 CNY ÷ 汇率）
+←  数值类 Value（SLS Amt / SLS Units / EOH / Weeks Cover）空值返回 0
+      （COALESCE(__Result, 0)），表格列用三段数字格式
+←  表格同时含数值列与文本列，不挂「空值变 0」计算组（会把文本列也变成 0）
+←  文本类（4 个属性度量：SPU ID / Product Photo / Product Type / Predictive Buy）
+      空值返回 "-"，直接进表格；Price 为金额类属性，空值显示 币种符号 & 0
 ↓
-Display（格式化显示）
+Display（格式化显示，页面未使用，保留作扩展）
 ←  currency: 币种符号 & FORMAT(#,##0)；integer: FORMAT(#,##0)
-←  decimal_1dp: FORMAT(#,##0.0)；文本类（属性）BLANK 显示 "-"
+←  decimal_1dp: FORMAT(#,##0.0)
+←  空值按 0 显示（金额 → 币种符号 & 0；integer / decimal_1dp → 0），
+   原 "-" 写法以注释保留；处理极小负值补负号
 ```
 
 ### 3.2 Top3 行筛选机制
@@ -180,7 +189,7 @@ Display（格式化显示）
 
 ```dax
 CALCULATE(
-    SUM('s02_inventory_stock_sales_detail_d_spu'[stock_inv_qty]),
+    SUM('s02_inventory_stock_sales_detail_d_spu'[inv_qty]),
     TREATAS(
         VALUES('s02_trade_sku_data_d'[spu_id]),
         's02_inventory_stock_sales_detail_d_spu'[spu_id]
@@ -220,6 +229,9 @@ Top SKUs SLS Amt Value =
 // 行维度传递: 行字段（category + spu_id）筛选自动落在 trade 表，无需分支
 // 渠道: Platform / Store 切片器经模型关系自动传导（不显式处理）
 // 币种: 底表仅存 CNY，÷ 汇率换算为当前币种（RMB 汇率 = 1 时值不变）
+// 空值规则: 数值类 Value 空值返回 0（COALESCE(__Result, 0)），表格直接绑定
+//       本度量并用三段数字格式；本度量不参与 Top3 筛选与排序（依据为 SLS Units），
+//       补 0 不影响行筛选
 // ========================================
 
 // ── This Period 时间区间 ──
@@ -237,8 +249,12 @@ VAR __BaseValue =
         's02_trade_sku_data_d'[dt] <= __PeriodMax
     )
 
+// ── 币种换算：BLANK ÷ 汇率 = BLANK（当期无销售）──
+VAR __Result = DIVIDE(__BaseValue, __ExchangeRate)
+
+// 空值按 0 返回：数值类 Value 直接进表格（三段格式），当期无销售时显示 0 而不是空白
 RETURN
-    DIVIDE(__BaseValue, __ExchangeRate)   // BLANK ÷ 汇率 = BLANK（当期无销售返回空）
+    COALESCE(__Result, 0)
 ```
 
 ### 4.2 Top SKUs SLS Amt Display（当期净销售金额显示）
@@ -249,18 +265,39 @@ Top SKUs SLS Amt Display =
 // 度量值: Top SKUs SLS Amt Display
 // 中文名: 当期净销售金额显示
 // Display Folder: Top & OPP SKUs Analysis\Top\Formatting
-// 用途: currency 格式化（币种符号 + 千分位整数）；BLANK 显示 "-"
+// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）
+//       页面当前绑定 Value，本度量未使用，保留作扩展
 // 依赖: [Top SKUs SLS Amt Value], Slicer_Currency_Selection[Currency_Symbol]
 // 数据格式: 币种符号 & #,##0（如 ¥1,000 / $1,000）
+// 空值规则（两套写法二选一，见 RETURN；Value 已按 0 返回，这里的空值分支
+//       用于 Value 仍可能为空的扩展场景，如改回不补 0 的 Value）:
+//   方案一（当前启用）: 空值显示 币种符号 & 0
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [Top SKUs SLS Amt Value]
+    VAR __RawValue = [Top SKUs SLS Amt Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
     VAR __CurrencySymbol = SELECTEDVALUE(Slicer_Currency_Selection[Currency_Symbol], "¥")
-    RETURN
+    VAR __Text = __CurrencySymbol & FORMAT(__RawValue, "#,##0")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            __CurrencySymbol & FORMAT(__Value, "#,##0")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 币种符号 & 0 ──
+    IF(
+        __IsEmpty,
+        __CurrencySymbol & "0",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.3 Top SKUs SKU Rank（category 组内 SPU 排名，Top3 筛选依据）
@@ -455,10 +492,11 @@ Top SKUs Product Photo =
 // 数据底表: s02_trade_sku_data_d
 // 取值规则（§1.3）: 最新日期（区间内该组合最大 dt）当天 spu_img_url distinct
 //       值升序顿号拼接（spu 级属性通常单值，跨 sku 不一致时全部拼接）；
-//       区间无记录回退全历史最新 dt；全历史无记录 / 当天全空白返回 BLANK
+//       区间无记录回退全历史最新 dt；全历史无记录 / 当天全空白返回 "-"
 // 行维度传递: 行字段（category + spu_id）筛选自动限定取值范围，
 //       framework / 渠道等外部切片器自动传导
 // 配置: 度量工具 → 数据类别 → 图像 URL
+// 空值规则: 文本类属性度量空值返回 "-"（IF(LEN(__Result) = 0, "-", __Result)），直接进表格
 // ========================================
 
 // ── This Period 时间区间 ──
@@ -478,7 +516,7 @@ VAR __MaxDt =
         CALCULATE(MAX('s02_trade_sku_data_d'[dt]))
     )
 
-RETURN
+VAR __Result =
     IF(
         ISBLANK(__MaxDt),
         BLANK(),
@@ -495,6 +533,11 @@ RETURN
             's02_trade_sku_data_d'[spu_img_url], ASC
         )
     )
+
+// 空值返回 "-"：文本类属性度量直接进表格；用 LEN 判断，空白和空字符串都会显示 "-"
+//       （CONCATENATEX 没有可拼接的值时返回空白，写 COALESCE(__Result, "-") 同样有效）
+RETURN
+    IF(LEN(__Result) = 0, "-", __Result)
 ```
 
 ### 4.6 Top SKUs Product Type（产品类型，属性列）
@@ -510,6 +553,7 @@ Top SKUs Product Type =
 // 取值规则（§1.3）: 最新日期（区间内最大 dt；无记录回退全历史最新 dt）当天
 //       product_type distinct 值顿号拼接（spu 级属性通常单值，
 //       同一 spu 跨 sku 不一致时全部拼接，如 "Jacket、T-shirt"）
+// 空值规则: 文本类属性度量空值返回 "-"（IF(LEN(__Result) = 0, "-", __Result)），直接进表格
 // ========================================
 
 // ── This Period 时间区间 ──
@@ -527,7 +571,7 @@ VAR __MaxDt =
         CALCULATE(MAX('s02_trade_sku_data_d'[dt]))
     )
 
-RETURN
+VAR __Result =
     IF(
         ISBLANK(__MaxDt),
         BLANK(),
@@ -544,6 +588,11 @@ RETURN
             's02_trade_sku_data_d'[product_type], ASC
         )
     )
+
+// 空值返回 "-"：文本类属性度量直接进表格；用 LEN 判断，空白和空字符串都会显示 "-"
+//       （CONCATENATEX 没有可拼接的值时返回空白，写 COALESCE(__Result, "-") 同样有效）
+RETURN
+    IF(LEN(__Result) = 0, "-", __Result)
 ```
 
 ### 4.7 Top SKUs Price（价格，属性列）
@@ -562,7 +611,11 @@ Top SKUs Price =
 //       md_price distinct 值逐个换算格式化后顿号拼接
 // 币种: md_price 为 CNY 单价，逐值 ÷ Currency_ExchangeRate 换算 + 币种符号
 //       + #,##0（如 ¥599）；md_price 为 0 的行展示 ¥0，NULL 行排除；
-//       全历史无记录 / 当天全空白返回 BLANK
+//       全历史无记录 / 当天全空白返回 币种符号 & 0（如 ¥0 / $0）
+// 空值规则: 价格为金额类属性，空值显示 币种符号 & 0（IF(LEN(__Result) = 0, __CurrencySymbol & "0", __Result)；
+//       用 LEN 判断，空白和空字符串都会显示 币种符号 & 0；CONCATENATEX 没有可拼接的值时返回空白，
+//       写 COALESCE(__Result, __CurrencySymbol & "0") 同样有效），
+//       与 md_price 为 0 的行显示一致，直接进表格；不做 Display
 // ========================================
 
 // ── This Period 时间区间 ──
@@ -584,7 +637,7 @@ VAR __MaxDt =
         CALCULATE(MAX('s02_trade_sku_data_d'[dt]))
     )
 
-RETURN
+VAR __Result =
     IF(
         ISBLANK(__MaxDt),
         BLANK(),
@@ -601,6 +654,10 @@ RETURN
             's02_trade_sku_data_d'[md_price], ASC
         )
     )
+
+// 空值显示 币种符号 & 0（如 ¥0 / $0）：金额类属性直接进表格，有值时自带币种符号
+RETURN
+    IF(LEN(__Result) = 0, __CurrencySymbol & "0", __Result)
 ```
 
 ### 4.8 Top SKUs Predictive Buy（Predictive Buy 标签，属性列）
@@ -616,9 +673,10 @@ Top SKUs Predictive Buy =
 // 数据底表: s02_trade_sku_data_d
 // 取值规则（§1.3）: 最新日期（区间内最大 dt；无记录回退全历史最新 dt）当天
 //       predictive_buy distinct 值中仅 1 / 0 参与映射；NULL 不参与；
-//       全历史无记录 / 当天无有效值返回 BLANK
+//       全历史无记录 / 当天无有效值返回 "-"
 // 类型口径: predictive_buy 为整数类型（Nullable(Int32)，值 1 / 0 / NULL）——
 //       比较使用整数字面量；禁止 String 比较（"1" ≠ 1 恒不成立，会输出全空）
+// 空值规则: 文本类属性度量空值返回 "-"（IF(LEN(__Result) = 0, "-", __Result)），直接进表格
 // ========================================
 
 // ── This Period 时间区间 ──
@@ -636,7 +694,7 @@ VAR __MaxDt =
         CALCULATE(MAX('s02_trade_sku_data_d'[dt]))
     )
 
-RETURN
+VAR __Result =
     IF(
         ISBLANK(__MaxDt),
         BLANK(),
@@ -654,6 +712,11 @@ RETURN
             's02_trade_sku_data_d'[predictive_buy], ASC
         )
     )
+
+// 空值返回 "-"：文本类属性度量直接进表格；用 LEN 判断，空白和空字符串都会显示 "-"
+//       （CONCATENATEX 没有可拼接的值时返回空白，写 COALESCE(__Result, "-") 同样有效）
+RETURN
+    IF(LEN(__Result) = 0, "-", __Result)
 ```
 
 ### 4.9 Top SKUs SLS Units Value（当期净销售数量）
@@ -671,18 +734,26 @@ Top SKUs SLS Units Value =
 // 数据底表: s02_trade_sku_data_d
 // 行维度传递: 行字段（category + spu_id）筛选自动传导，无需分支
 // 说明: 数量类指标，不涉及币种换算
+// 空值规则: 数值类 Value 空值返回 0（COALESCE(__Result, 0)），表格直接绑定
+//       本度量并用三段数字格式；Top SKUs SKU Rank / Sort Key 的排名与空行拦截
+//       用各自度量内的 SUM(product_qty)，不引用本度量，补 0 不影响 Top3 筛选与排序
 // ========================================
 
 // ── This Period 时间区间 ──
 VAR __PeriodMin = SELECTEDVALUE(Slicer_Time_Frame_Min_This[TimeFrame_Min])
 VAR __PeriodMax = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 
-RETURN
+// ── 当前行组合 This Period 净销售数量 ──
+VAR __Result =
     CALCULATE(
         SUM('s02_trade_sku_data_d'[product_qty]),
         's02_trade_sku_data_d'[dt] >= __PeriodMin,
         's02_trade_sku_data_d'[dt] <= __PeriodMax
     )
+
+// 空值按 0 返回：数值类 Value 直接进表格（三段格式），当期无销售时显示 0 而不是空白
+RETURN
+    COALESCE(__Result, 0)
 ```
 
 ### 4.10 Top SKUs SLS Units Display（当期净销售数量显示）
@@ -693,17 +764,36 @@ Top SKUs SLS Units Display =
 // 度量值: Top SKUs SLS Units Display
 // 中文名: 当期净销售数量显示
 // Display Folder: Top & OPP SKUs Analysis\Top\Formatting
-// 用途: integer 格式化（千分位整数）；BLANK 显示 "-"
+// 用途: integer 格式化（千分位整数）；页面当前绑定 Value，本度量未使用，保留作扩展
 // 依赖: [Top SKUs SLS Units Value]
 // 数据格式: #,##0（如 12,345）
+// 空值规则（两套写法二选一，见 RETURN）:
+//   方案一（当前启用）: 空值显示 "0"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [Top SKUs SLS Units Value]
-    RETURN
+    VAR __RawValue = [Top SKUs SLS Units Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
+    VAR __Text = FORMAT(__RawValue, "#,##0")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 0 ──
+    IF(
+        __IsEmpty,
+        "0",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.11 Top SKUs EOH Value（期末库存数量）
@@ -716,26 +806,33 @@ Top SKUs EOH Value =
 // Display Folder: Top & OPP SKUs Analysis\Top\Base Metrics
 // 用途: 当前行 spu_id（AXC）的期末库存数量（This 期末快照日单日时点）
 // 依赖: Slicer_Time_Frame_Max_This[TimeFrame_Max]（end period 最后一天，直接单日过滤）
-// 口径: §42——该 spu_id 下 sum(stock_inv_qty)
+// 口径: §42——该 spu_id 下 sum(inv_qty)
 // 数据底表: s02_inventory_stock_sales_detail_d_spu（SPU 预聚合表，快照日每 spu 单行）
 // 行维度传递: 两表无模型关系——TREATAS(trade[spu_id] → inv_spu[spu_id]) 单列桥接
 //       （spu_id 单列即唯一锚定快照日行，无需 IF 分支）
 // 渠道: inv_spu 表无 platform / shop_name 字段，本指标不受渠道筛选影响
 // 说明: 期末时点只取快照日单日，对区间求和会重复计数库存
+// 空值规则: 数值类 Value 空值返回 0（COALESCE(__Result, 0)），表格直接绑定
+//       本度量并用三段数字格式；快照日无该 spu 记录 / inv_qty 为空时显示 0
 // ========================================
 
 // ── 期末日期：end period 最后一天 = Max_This 表 TimeFrame_Max（直接单日过滤）──
 VAR __EndPeriodDate_This = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 
-RETURN
+// ── 当前行 spu_id 的期末库存数量 ──
+VAR __Result =
     CALCULATE(
-        SUM('s02_inventory_stock_sales_detail_d_spu'[stock_inv_qty]),
+        SUM('s02_inventory_stock_sales_detail_d_spu'[inv_qty]),
         TREATAS(
             VALUES('s02_trade_sku_data_d'[spu_id]),
             's02_inventory_stock_sales_detail_d_spu'[spu_id]
         ),
         's02_inventory_stock_sales_detail_d_spu'[dt] = __EndPeriodDate_This
     )
+
+// 空值按 0 返回：数值类 Value 直接进表格（三段格式），无库存记录时显示 0 而不是空白
+RETURN
+    COALESCE(__Result, 0)
 ```
 
 ### 4.12 Top SKUs EOH Display（期末库存数量显示）
@@ -746,17 +843,36 @@ Top SKUs EOH Display =
 // 度量值: Top SKUs EOH Display
 // 中文名: 期末库存数量显示
 // Display Folder: Top & OPP SKUs Analysis\Top\Formatting
-// 用途: integer 格式化（千分位整数）；BLANK 显示 "-"
+// 用途: integer 格式化（千分位整数）；页面当前绑定 Value，本度量未使用，保留作扩展
 // 依赖: [Top SKUs EOH Value]
 // 数据格式: #,##0（如 45,678）
+// 空值规则（两套写法二选一，见 RETURN）:
+//   方案一（当前启用）: 空值显示 "0"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [Top SKUs EOH Value]
-    RETURN
+    VAR __RawValue = [Top SKUs EOH Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
+    VAR __Text = FORMAT(__RawValue, "#,##0")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 0 ──
+    IF(
+        __IsEmpty,
+        "0",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.13 Top SKUs Weeks Cover Value（库存周转周数）
@@ -774,14 +890,17 @@ Top SKUs Weeks Cover Value =
 // 防御性写法: 聚合取 MAX(weeks_cover)——快照日每 spu 单行，MAX 退化为行值
 // 数据底表: s02_inventory_stock_sales_detail_d_spu
 // 行维度传递: TREATAS(trade[spu_id] → inv_spu[spu_id]) 单列桥接（同 EOH Value）
-// 空值处理: 快照日无对应表行（或 weeks_cover 为 NULL）时返回 BLANK
+// 空值处理: 快照日无对应表行（或 weeks_cover 为 NULL）时 Value 返回 0（COALESCE(__Result, 0)），
+//       表格直接绑定本度量并用三段数字格式；OPP 条件 3 判定用 Rank / Qualify 内的
+//       weeks_cover 直读，不引用本度量，补 0 不影响资格判定
 // 渠道: inv_spu 表无渠道字段，本指标不受渠道筛选影响
 // ========================================
 
 // ── 期末日期：end period 最后一天 = Max_This 表 TimeFrame_Max（直接单日过滤）──
 VAR __EndPeriodDate_This = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 
-RETURN
+// ── 当前行 spu_id 的库存周转周数 ──
+VAR __Result =
     CALCULATE(
         MAX('s02_inventory_stock_sales_detail_d_spu'[weeks_cover]),
         TREATAS(
@@ -790,6 +909,10 @@ RETURN
         ),
         's02_inventory_stock_sales_detail_d_spu'[dt] = __EndPeriodDate_This
     )
+
+// 空值按 0 返回：数值类 Value 直接进表格（三段格式），无周转周数时显示 0 而不是空白
+RETURN
+    COALESCE(__Result, 0)
 ```
 
 ### 4.14 Top SKUs Weeks Cover Display（库存周转周数显示）
@@ -800,17 +923,36 @@ Top SKUs Weeks Cover Display =
 // 度量值: Top SKUs Weeks Cover Display
 // 中文名: 库存周转周数显示
 // Display Folder: Top & OPP SKUs Analysis\Top\Formatting
-// 用途: decimal_1dp 格式化（1 位小数，千分位）；BLANK 显示 "-"
+// 用途: decimal_1dp 格式化（1 位小数，千分位）；页面当前绑定 Value，本度量未使用，保留作扩展
 // 依赖: [Top SKUs Weeks Cover Value]
 // 数据格式: #,##0.0（如 12.3；按周数语义取 1 位小数）
+// 空值规则（两套写法二选一，见 RETURN）:
+//   方案一（当前启用）: 空值显示 "0"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [Top SKUs Weeks Cover Value]
-    RETURN
+    VAR __RawValue = [Top SKUs Weeks Cover Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
+    VAR __Text = FORMAT(__RawValue, "#,##0.0")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0.0")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 0 ──
+    IF(
+        __IsEmpty,
+        "0",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.15 Top SKUs SPU ID（AXC）
@@ -826,10 +968,10 @@ Top SKUs SPU ID =
 // 数据底表: s02_trade_sku_data_d
 // 取值规则（§1.3）: 最新日期（区间内最大 dt；无记录回退全历史最新 dt）当天
 //       spu_id distinct 值升序顿号拼接（行字段已限定单个 spu_id，退化为单值）；
-//       全历史无记录 / 当天全空白返回 BLANK
+//       全历史无记录 / 当天全空白返回 "-"
 // 行维度传递: 行字段（category + spu_id）筛选自动限定取值范围；
 //       framework / 渠道等外部切片器自动传导
-// 说明: 返回结果为文本，不做数值聚合
+// 说明: 返回结果为文本，不做数值聚合；空值返回 "-"（IF(LEN(__Result) = 0, "-", __Result)），直接进表格
 // ========================================
 
 // ── This Period 时间区间 ──
@@ -849,7 +991,7 @@ VAR __MaxDt =
         CALCULATE ( MAX ( 's02_trade_sku_data_d'[dt] ) )
     )
 
-RETURN
+VAR __Result =
     IF (
         ISBLANK ( __MaxDt ),
         BLANK (),
@@ -868,6 +1010,11 @@ RETURN
             ASC
         )
     )
+
+// 空值返回 "-"：文本类属性度量直接进表格；用 LEN 判断，空白和空字符串都会显示 "-"
+//       （CONCATENATEX 没有可拼接的值时返回空白，写 COALESCE(__Result, "-") 同样有效）
+RETURN
+    IF(LEN(__Result) = 0, "-", __Result)
 ```
 
 ---
@@ -876,20 +1023,21 @@ RETURN
 
 | #   | 度量值                               | 类型                                                | 用于视觉对象                              |
 | --- | ------------------------------------- | --------------------------------------------------- | ----------------------------------------- |
-| 1   | Top SKUs SLS Amt Value / Display      | currency（对数辅助）                               | 值区域                                    |
+| 1   | Top SKUs SLS Amt Value / Display      | currency（对数辅助；Value 空值返回 0）              | 值区域（绑定 Value，三段格式）             |
 | 2   | Top SKUs SKU Rank                     | RANKX（DENSE 并列，SLS Units 降序）                 | 视觉级筛选器「小于或等于 3」              |
 | 3   | Top SKUs Sort Key                     | 名次编码（category 名次 × 1e6 + 组内名次）         | 行排序依据（升序）+ 筛选器「不为空」      |
-| 4   | Top SKUs SPU ID                       | trade 属性（最新日期拼接）                          | 值区域（AXC 列，比对核对）                |
-| 5   | Top SKUs Product Photo                | trade 属性（最新日期拼接）                          | 值区域（数据类别 = 图像 URL）             |
-| 6   | Top SKUs Product Type                 | trade 属性（最新日期拼接）                          | 值区域                                    |
-| 7   | Top SKUs Price                        | trade 属性（最新日期值，currency）                  | 值区域                                    |
-| 8   | Top SKUs Predictive Buy              | trade 属性（最新日期值映射 Y/N）                    | 值区域                                    |
-| 9   | Top SKUs SLS Units Value / Display    | integer                                             | 值区域                                    |
-| 10  | Top SKUs EOH Value / Display          | integer（inv_spu，TREATAS 桥接）                     | 值区域                                    |
-| 11  | Top SKUs Weeks Cover Value / Display  | decimal_1dp（weeks_cover 字段直读）                 | 值区域                                    |
+| 4   | Top SKUs SPU ID                       | trade 属性（最新日期拼接，空值 "-"）                | 值区域（AXC 列，比对核对）                |
+| 5   | Top SKUs Product Photo                | trade 属性（最新日期拼接，空值 "-"）                | 值区域（数据类别 = 图像 URL）             |
+| 6   | Top SKUs Product Type                 | trade 属性（最新日期拼接，空值 "-"）                | 值区域                                    |
+| 7   | Top SKUs Price                        | trade 属性（最新日期值，带币种符号，空值 币种符号 & 0） | 值区域                                    |
+| 8   | Top SKUs Predictive Buy              | trade 属性（最新日期值映射 Y/N，空值 "-"）          | 值区域                                    |
+| 9   | Top SKUs SLS Units Value / Display    | integer（Value 空值返回 0）                          | 值区域（绑定 Value，三段格式）             |
+| 10  | Top SKUs EOH Value / Display          | integer（inv_spu，TREATAS 桥接；Value 空值返回 0）  | 值区域（绑定 Value，三段格式）             |
+| 11  | Top SKUs Weeks Cover Value / Display  | decimal_1dp（weeks_cover 字段直读；Value 空值返回 0） | 值区域（绑定 Value，三段格式）           |
 
 - 全部度量值存放于 `_Measures` 隐藏表；Display Folder：`Top & OPP SKUs Analysis\Top\Rank`、`Top & OPP SKUs Analysis\Top\Base Metrics`、`Top & OPP SKUs Analysis\Top\Attributes`、`Top & OPP SKUs Analysis\Top\Formatting`
-- 三个口径指标各 Value / Display 成对输出（6 个）；Rank / Sort Key 2 个；属性度量 5 个；SLS Amt Value / Display 2 个——合计 15 个度量值
+- 四个数值指标各 Value / Display 成对输出（8 个）；Rank / Sort Key 2 个；属性度量 5 个——合计 15 个度量值
+- 页面绑定 Value（数值类空值返回 0 + 三段数字格式）；Display 度量值页面未使用，保留作扩展
 - trade 侧指标与属性零分支（行字段筛选自动传导）；inv 侧指标 TREATAS spu_id 单列桥接
 
 ---
@@ -916,19 +1064,22 @@ RETURN
 | ---- | ------------------- | ----------------------------------------------------------- |
 | 1    | Sort Key（排序依据）| Top SKUs Sort Key（收窄列宽）                               |
 | 2    | Top Rank（可选）    | Top SKUs SKU Rank（筛选器引用即可；拖入可核对组内名次）     |
-| 3    | SLS Amt             | Top SKUs SLS Amt Display                                    |
-| 4    | AXC                 | Top SKUs SPU ID（与行字段 spu_id 比对核对）                 |
-| 5    | 图片                | Top SKUs Product Photo（数据类别 = 图像 URL）               |
-| 6    | 类型 / 价格 / 标签  | Top SKUs Product Type、Top SKUs Price、Top SKUs Predictive Buy |
-| 7    | Weeks Cover         | Top SKUs Weeks Cover Display                                |
-| 8    | SLS Units           | Top SKUs SLS Units Display                                  |
-| 9    | EOH                 | Top SKUs EOH Display                                        |
+| 3    | SLS Amt             | Top SKUs SLS Amt Value（三段格式 #,##0;-#,##0;0）          |
+| 4    | AXC                 | Top SKUs SPU ID（与行字段 spu_id 比对核对；文本，空值 "-"） |
+| 5    | 图片                | Top SKUs Product Photo（数据类别 = 图像 URL；空值 "-"）    |
+| 6    | 类型 / 价格 / 标签  | Top SKUs Product Type、Top SKUs Predictive Buy（文本，空值 "-"）；Top SKUs Price（带币种符号，空值 币种符号 & 0） |
+| 7    | Weeks Cover         | Top SKUs Weeks Cover Value（三段格式 #,##0.0;-#,##0.0;0.0） |
+| 8    | SLS Units           | Top SKUs SLS Units Value（三段格式 #,##0;-#,##0;0）        |
+| 9    | EOH                 | Top SKUs EOH Value（三段格式 #,##0;-#,##0;0）             |
 
 配置要点：
 
 - **行字段双列**：category / spu_id 进字段井，其余字段全部经值区域度量输出——属性列不进字段井
+- **数值列绑定 Value + 三段数字格式**：数值类 Value 空值返回 0，列格式用三段格式（正数;负数;零）——负数段的负号是固定字符，负数四舍五入后为 0 时仍显示负号（如 -0）；SLS Amt 列显示纯数字，不带币种符号
+- **不挂「空值变 0」计算组**：表格同时含数值列与文本列，计算组对文本列同样生效，会把属性列的 "-" 也变成 0；空值显示全部由各度量值自己处理
+- **文本列空值 "-"**：属性度量（SPU ID / Product Photo / Product Type / Predictive Buy）空值返回 "-"，直接进表格，不做 Display；Price 空值显示 币种符号 & 0（如 ¥0 / $0）
 - **行排序绑定 Sort Key 列升序**：category 块按 SLS Units 降序、块内 SPU 按数量降序；同 category 内数量并列行排序键相同、行序不定
-- **总计行不做特判**：交由表格视觉对象默认生成（总计行 category / spu_id 为 BLANK，Rank / Sort Key / 属性度量返回 BLANK，数值指标为全量聚合）；需总计 = 展示行之和时关闭总计行
+- **总计行不做特判**：交由表格视觉对象默认生成（总计行 category / spu_id 为 BLANK，Rank / Sort Key 返回 BLANK，属性度量返回 "-"，数值指标为全量聚合）；需总计 = 展示行之和时关闭总计行
 
 ### 6.2 切片器
 
@@ -953,9 +1104,10 @@ RETURN
 | category 名次           | DENSE_RANK() OVER (ORDER BY category 粒度 SUM(product_qty) DESC)                                                                           |
 | Sort Key               | sort_key = category_rank × 1000000 + spu_rank，ORDER BY sort_key ASC；数量并列行键相同（行序不定）                                        |
 | Top3 行筛选            | 外层 WHERE spu_rank <= 3 且 sls_unit 非空（「Sort Key 不为空」对应排除无销售行）                                                          |
-| 属性五列               | (category, spu_id) 分组 MAX(dt) → 当天 distinct 值拼接；Predictive Buy CASE 1 → 'Y' / 0 → 'N' / 其余 NULL；Price 输出原始 CNY 值（换算与符号在 Display 层，不在 SQL 范围）；区间无记录的组合改在全历史 MAX(dt) 取值 |
-| EOH                    | inv_spu WHERE dt = 快照日 直接取该 spu 单行 stock_inv_qty（framework 条件视与 inv_spu 的模型关系对齐）                                  |
-| Weeks Cover            | inv_spu 快照日该 spu 的 weeks_cover 直读（无记录 / NULL → NULL）                                                                          |
+| 属性五列               | (category, spu_id) 分组 MAX(dt) → 当天 distinct 值拼接；Predictive Buy CASE 1 → 'Y' / 0 → 'N' / 其余 NULL；Price 输出原始 CNY 值（换算与符号在度量值内，不在 SQL 范围）；区间无记录的组合改在全历史 MAX(dt) 取值；空值行 SQL 输出 NULL，对应 PBI 文本属性显示 "-"、Price 显示 币种符号 & 0 |
+| 数值指标空值            | SLS Amt / SLS Units / EOH / Weeks Cover 无记录时 SQL 输出 NULL，对应 PBI Value 显示 0（空值按 0 返回） |
+| EOH                    | inv_spu WHERE dt = 快照日 直接取该 spu 单行 inv_qty（framework 条件视与 inv_spu 的模型关系对齐）                                  |
+| Weeks Cover            | inv_spu 快照日该 spu 的 weeks_cover 直读（无记录 / NULL → NULL，对应 PBI 显示 0）                                                                          |
 
 - 参数区（对齐同看板惯例）：framework = 'Foundation'、Platform / Store 全选（等价不筛选）、This Period dt ∈ ['2026-03-29', '2026-07-25']、快照日 '2026-07-25'
 - 对数路径：PBI 表格行（category 块按数量降序 × 每块 3 行）vs SQL spu_rank <= 3 结果按 sort_key 升序逐列比对；AXC 列与行字段 spu_id 逐一核对一致
@@ -976,9 +1128,16 @@ RETURN
 10. **inv 桥接为 TREATAS spu_id 单列**：本模块行粒度单一（category + spu_id，桥接锚点 spu_id）；期末日期 = end period 最后一天，直接读 SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max]) 单日过滤；inv_spu 表需建立与原 inv 表同款的外部维度关系（Slicer_Framework 等），否则库存侧丢失切片器收窄
 11. **framework 前置筛选传导**：Slicer_Framework 与两张事实表一对多关联，framework = 'Foundation' 经关系自动传导双表，DAX 不显式处理
 12. **渠道口径不对称**：Platform / Store 切片器仅作用于 trade 侧（SLS 系列指标 + Top3 候选数量）；inv_spu 表无渠道字段，库存侧指标（EOH / Weeks Cover）全量口径——模型物理限制，业务需知悉
-13. **Weeks Cover 字段直读**：数仓预计算 weeks_cover 字段，取 end period 最后一天（快照日）该 spu 的值，防御性 MAX（快照日每 spu 单行时退化为行值）；快照日无对应表行 / 字段 NULL → BLANK（显示 "-"）；与 Item Stockout 模块同款调整
+13. **Weeks Cover 字段直读**：数仓预计算 weeks_cover 字段，取 end period 最后一天（快照日）该 spu 的值，防御性 MAX（快照日每 spu 单行时退化为行值）；快照日无对应表行 / 字段 NULL → Value 返回 0（页面绑定 Value）；OPP 条件 3 判定用的是 Rank / Qualify 内的 weeks_cover 直读，仍按 BLANK 处理；与 Item Stockout 模块同款调整
 14. **net_sales_amt 列来源**：模型内为 Power Query 行级计算列（ROUND(product_qty × sales_price, 6)），数据库无此列——测试 SQL 验证时按行级乘积还原
-15. **币种**：SLS Amt / Price 为 currency 类（Value 层 ÷ 汇率换算，Display 层拼符号）；Top3 排名与 Sort Key 使用 SLS Units 数量聚合（不涉及币种）
-16. **总计行为**：总计行不做特判，交由表格视觉对象默认生成（总计行 category / spu_id 为 BLANK，Rank / Sort Key / 属性度量返回 BLANK，数值指标为全量聚合）；需总计 = 展示行之和时关闭总计行
+15. **币种**：SLS Amt / Price 为 currency 类（Value 层 ÷ 汇率换算；Price 在度量内拼币种符号，SLS Amt Display 层拼符号——页面当前绑定 SLS Amt Value，显示纯数字）；Top3 排名与 Sort Key 使用 SLS Units 数量聚合（不涉及币种）
+16. **总计行为**：总计行不做特判，交由表格视觉对象默认生成（总计行 category / spu_id 为 BLANK，Rank / Sort Key 返回 BLANK，属性度量返回 "-"，数值指标为全量聚合）；需总计 = 展示行之和时关闭总计行
 17. **口径与语法**：口径文档中定义的所有指标必须遵守其数据类型与数据格式，与解决方案存在争议时一切以口径文档为准；DAX 文本常量使用双引号，单引号仅用于表名，列名使用方括号
 18. **性能结构**：度量筛选器架构下 Rank 对全部 (category, spu_id) 行组求值为固有成本——本期无销售行组经 `__CurrentUnits` BLANK 短路（VAR 惰性求值），有销售行组 RANKX 候选集走 category 级 SE 缓存；SPU 粒度下行组数远小于 SKU；若仍卡顿：定位手段为性能分析器 → 复制 DAX 查询看 SE / FE 耗时占比，递进方案为建 (dt, category, spu_id) 粒度聚合表或源侧预计算 Top3
+19. **空值显示规则（v3.1）**：表格同时含数值列与文本列，不能挂「空值变 0」计算组（计算组对文本列同样生效，会把属性列的空值也变成 0），空值改在度量值内按类型处理（与 Item Stockout 模块同款）：
+    - **EOH 取数字段**：`s02_inventory_stock_sales_detail_d_spu[inv_qty]`（库存数量），不再是 `stock_inv_qty`；`Top SKUs EOH Value` / `Top SKUs EOH Display` 与 OPP 的 Qualify / Rank / Sort Key 内全部 SUM 同步改字段
+    - **数值类 Value 空值返回 0**（`COALESCE(__Result, 0)`）：SLS Amt / SLS Units / EOH / Weeks Cover，表格直接绑定 Value，列格式用三段数字格式（正数;负数;零）
+    - **文本类属性度量空值返回 "-"**（`IF(LEN(__Result) = 0, "-", __Result)`）：SPU ID / Product Photo / Product Type / Predictive Buy，文本类不做 Display；CONCATENATEX 没有可拼接的值时返回空白，写 `COALESCE(__Result, "-")` 同样有效，两种写法结果相同（`COALESCE("", "-")` 不会替换空字符串，但这里不会出现这种情况）
+    - **Price 空值显示 币种符号 & 0**（`IF(LEN(__Result) = 0, __CurrencySymbol & "0", __Result)`，如 ¥0 / $0）：价格为金额类属性，与 md_price 为 0 的行显示一致
+    - **四个 Display 度量值页面未使用，保留作扩展**：空值按 0 显示（金额 → 币种符号 & 0，数量 / 周数 → "0"），原 "-" 写法以注释保留（两套写法二选一），并处理极小负值（负数四舍五入后为 0 时补负号）；Value 已补 0，Display 的空值分支当前不会触发
+    - **Top3 筛选与排序不受补 0 影响**：`Top SKUs SKU Rank` / `Top SKUs Sort Key` 的数量与空行拦截用各自度量内的 SUM(product_qty)，不引用 `Top SKUs SLS Units Value`；这两个度量必须继续对无销售行返回 BLANK，禁止补 0

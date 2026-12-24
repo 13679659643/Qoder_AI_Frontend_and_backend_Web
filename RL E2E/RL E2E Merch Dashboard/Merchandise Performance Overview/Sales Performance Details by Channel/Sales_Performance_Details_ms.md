@@ -1,7 +1,7 @@
 # Sales Performance Details by Channel 矩阵解决方案
 
-> **版本**: v1.6
-> **功能说明**: 按渠道展开的销售明细矩阵：列 = ChannelGroup > Label > ColName 三层（86 列），行 = 商品维度六选一；SLS Unit / SLS Amt / vs LP / 占比（SLS Amt% / Vert. Amt% / Horiz. Amt%）/ LTD ST%（全渠道）/ EOH Unit / AUR / MD 十种指标由 ColType 路由；期末时点取 end period 最后一天；LY 商品维度按 product_type 上年同季映射；矩阵视觉对象级别筛选 [Sales Performance Details Row IsVisible] = 1 隐藏 TTL 本期 / 上期均无销售且期末无库存的行，保留行内的空值显示 "-"
+> **版本**: v1.7
+> **功能说明**: 按渠道展开的销售明细矩阵：列 = ChannelGroup > Label > ColName 三层（86 列），行 = 商品维度六选一；SLS Unit / SLS Amt / vs LP / 占比（SLS Amt% / Vert. Amt% / Horiz. Amt%）/ LTD ST%（全渠道）/ EOH Unit / AUR / MD 十种指标由 ColType 路由；期末时点取 end period 最后一天；LY 商品维度按 product_type 上年同季映射；矩阵视觉对象级别筛选 [Sales Performance Details Row IsVisible] = 1 隐藏 TTL 本期 / 上期均无销售且期末无库存的行，保留行内的空值由 Cell Display 按列格式显示 0 文本（金额 币种符号 & 0 / 整数 0 / 百分比 0%，不带小数位与正号），极小负值补负号
 > **模块**: RL E2E Merch Dashboard - Merchandise Performance Overview Tab - Sales Performance Details by Channel
 > **关联口径**: 口径文档/口径Markdown格式/Merchandise Performance Overview.md - 子模块六：Sales Performance Details by Channel（§33-§41）
 > **数据底表（销售类）**: a02_e2e_product_performance_sales_summary_d
@@ -101,6 +101,8 @@ Cell Value
     ↓
 Cell Display
     ←  按 Metric_Format 格式化（integer / currency / delta_pct_0dp / percent_0dp）
+    ←  空值按格式显示固定文本：金额 → 币种符号 & 0；整数 → 0；百分比 → 0%（不带小数位 / 正号）
+    ←  极小负值：负数四舍五入后不带负号时在文本前补负号；Cell Value 保持返回空
     ↓
 Cell Font Color / Cell Background Color
     ←  按 Metric_ColorRule 调度颜色 / ColName 层与上层背景区分
@@ -586,18 +588,24 @@ Sales Performance Details Cell Display =
 //   currency      → __CurrencySymbol & FORMAT(__Value, "#,##0")（SLS Amt / AUR，符号由币种切片器决定）
 //   delta_pct_0dp → IF(__Value>0,"+","") & FORMAT(__Value,"#,##0%") 百分比整数变化，含正号（vs LP）
 //   percent_0dp   → FORMAT(__Value, "#,##0%") 百分比整数（SLS Amt% / Vert. Amt% / Horiz. Amt% / LTD ST% / MD）
-// 说明: BLANK 显示为 "-"; Cell Value 层已完成汇率换算，Display 层只负责符号拼接
+// 说明: Cell Value 层已完成汇率换算，Display 层只负责符号拼接
+// 空值规则（两套写法二选一，见 RETURN；数值层 Cell Value 保持返回 BLANK，不补 0）:
+//   方案一（当前启用）: 空值按列格式显示固定文本——金额 → 币种符号 & "0"，
+//            整数 → "0"，百分比（含 vs LP 变化率）→ "0%"（不带小数位、不带正号）；
+//            计算得到的 0 按原格式显示
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号（显示 -0% / -0）
+// 全空行由 [Sales Performance Details Row IsVisible] 视觉筛选隐藏
 // ========================================
     VAR __Value = [Sales Performance Details Cell Value]
     VAR __Format = SELECTEDVALUE('Dim_ColMetric_Sales_Performance_Details'[Metric_Format])
     VAR __CurrencySymbol = SELECTEDVALUE(Slicer_Currency_Selection[Currency_Symbol], "¥")
+    VAR __IsEmpty = ISBLANK(__Value)
 
-    RETURN
-        IF(
-            ISBLANK(__Value),
-            "-", // 保留行内的空值显示 "-"；全空行由 [Sales Performance Details Row IsVisible] 视觉筛选隐藏,拓展：过滤前端整行数据为空的，pbi为自动过滤，'-'不会。
-            SWITCH(
-                __Format,
+    // ── 有值时的格式化文本 ──
+    VAR __Text =
+        SWITCH(
+            __Format,
                 // ─── 金额类（货币符号 + 千分位整数）───
                 "currency",
                     __CurrencySymbol & FORMAT(__Value, "#,##0"),                                    // ¥640,299
@@ -639,8 +647,40 @@ Sales Performance Details Cell Display =
                     FORMAT(__Value, "#,##0.0"),                                                     // 203.5
                 // ─── 默认 ─────────────────────────────────
                 FORMAT(__Value, "#,##0.00")
-            )
         )
+
+    // ── 空值时的固定文本（按格式，不带小数位 / 正号）──
+    VAR __EmptyText =
+        SWITCH(
+            __Format,
+            "currency", __CurrencySymbol & "0",
+            "currency_M_K_Int_0db", __CurrencySymbol & "0",
+            "integer", "0",
+            "integer_M_K_Int_0db", "0",
+            "decimal_1dp", "0",
+            "0%"
+        )
+
+    VAR __SignedText =
+        IF(
+            ISNUMBER(__Value) && __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
+        )
+
+    RETURN
+        // ── 方案一（启用）：空值按格式显示 0 ──
+        IF(
+            __IsEmpty,
+            __EmptyText,
+            __SignedText
+        )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     __IsEmpty,
+        //     "-",
+        //     __SignedText
+        // )
 ```
 
 ### 4.6 Sales Performance Details Cell Font Color（字体颜色）
@@ -869,7 +909,7 @@ RETURN
 │  条件格式: 字体颜色 → Cell Font Color；背景色 → Cell Background     │
 │  视觉对象级别筛选: [Sales Performance Details Row IsVisible] = 1    │
 │      （TTL 有销售或有库存的行保留，其余整行不显示）                  │
-│  空值显示: Cell Display 返回 "-"                                    │
+│  空值显示: Cell Display 按格式返回 0 文本（¥0 / 0 / 0%）        │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -913,12 +953,13 @@ RETURN
     - **行维度为 product_type**：行字段为 `Slicer_Product_Type[product_type]`，行上下文中的 `VALUES` 即当前行值，每行 LY 自动取该行季度的上一季（行 FA26 → 去年 FA25）；行 / 列汇总单元格回退切片器选中值。
     - **未选 / 全选切片器**：LY 只统计 product_type_prev 落在切片器表值域内的行，product_type 为空的行、最新一季在 Last Period 已有销售的行（prev = 下一季名称，不在切片器表内）不计入 LY；差异与备选方案见 `待业务确认事项_product_type上年同季口径.md`。
     - **不受影响的指标**：Act / 占比 / LTD ST% / EOH Unit / AUR / MD 仍按 product_type 经关系自动筛选；LTD ST% 为 TY 口径，无 LY，不涉及本次映射。度量名称不变。
-20. **矩阵行过滤与空值显示（业务指令）**：新增 `Sales Performance Details Row IsVisible`（§4.8），用于矩阵的视觉对象级别筛选 `= 1`，同时把 Cell Display 的空值分支由 BLANK 改为 "-"（§4.5）。要点：
+20. **矩阵行过滤与空值显示（业务指令）**：新增 `Sales Performance Details Row IsVisible`（§4.8），用于矩阵的视觉对象级别筛选 `= 1`，同时 Cell Display 的空值分支不再返回 BLANK（§4.5，v1.7 起按格式显示 0 文本，见注意事项 21）。要点：
     - **两者必须配套**：Cell Display 返回 "-" 后，全空的行不再被矩阵自动隐藏，而是显示为整行 "-"，所以全空行要靠行过滤度量隐藏；条件为 TTL 列的 `[SLS Amt TY] <> 0 OR [EOH Unit TY] > 0 OR [SLS Amt LY] <> 0`（任一成立即保留该行）。本模块没有 EOH Unit LY 指标，行过滤不涉及库存的上期值。
-    - **整列为空时照常显示整列 "-"**（业务确认做法 A）：整列为空时不再被矩阵自动隐藏，显示为整列 "-"。
-    - **保留行内的空值显示 "-"**：某行在 TTL 列满足条件即整行保留，该行在其他渠道列没有数据的单元格显示 "-"。
+    - **整列为空时照常显示整列 0 文本**（业务确认做法 A）：整列为空时不再被矩阵自动隐藏，按该列格式显示 0 文本（如 ¥0 / 0 / 0%）。
+    - **保留行内的空值显示 0 文本**：某行在 TTL 列满足条件即整行保留，该行在其他渠道列没有数据的单元格按该列格式显示 0 文本。
     - **固定到 Platform / TTL 列判断**：度量值内先 `REMOVEFILTERS` 整张列维度表，再以 ChannelGroup + Label_Value + ColType 三条件重建（同 vs LP 分子重路由模式）。Platform TTL 与 Store TTL 的渠道上下文相同，两者结果一致。
     - **三个值的口径**：SLS Amt TY = This Period TTL 销售额；EOH Unit TY = 期末最后一天 TTL 库存数量；SLS Amt LY = Last Period TTL 销售额（复用 LY Base Value，商品按 product_type_prev 上年同季取数，与 vs LP 分母口径一致）。
     - **比较前先判断是否为数字**：与 Sales & Inventory 表格的行过滤度量同理，矩阵若挂了「空值变横杠」计算组，度量值内部引用的度量在空值时会返回文本 "-"，而文本与数字比较恒为「不相等」且文本恒大于数字，空值行会被错误保留；`ISNUMBER` 判断在有无计算组时均正确。Cell Display 已自行返回 "-"，本矩阵不需要再挂计算组。
     - **总计行需实测**：视觉对象级别筛选按「行 × 列」单元格逐个判断，总计行是另一次查询，是否只统计保留下来的行尚未在模型中验证。上线后核对 EOH Unit、MD、LTD ST% 三列的总计与明细是否一致（这三类的合计或分母可能包含被隐藏的行，如已售罄的商品行）；若总计包含被隐藏的行且业务要求只统计保留的行，可在度量值中为总计层级补同样的筛选条件。
     - **性能**：行过滤度量在每个单元格上多计算三个基础值，矩阵共 86 列，打开速度可能变慢，上线后观察。
+21. **空值按数据格式显示 0（v1.7）**：`Sales Performance Details Cell Display`（§4.5）的空值分支按 `Metric_Format` 返回固定文本——金额类（currency / currency_M_K_Int_0db）返回 币种符号 & "0"，整数类（integer / integer_M_K_Int_0db / decimal_1dp）返回 "0"，百分比类（percent_0dp / percent_1dp / delta_pct_0dp / delta_pct_1dp 及默认）返回 "0%"（不带小数位、不带正号）；计算得到的 0 仍按原格式显示。负数四舍五入后不带负号时在文本前补负号（如 -0.3% 显示 "-0%"）。`Cell Value` 与 Base Value 层保持返回空，不补 0；`Row IsVisible` 逻辑不变，仍按 `[SLS Amt TY] <> 0 OR [EOH Unit TY] > 0 OR [SLS Amt LY] <> 0` 过滤整行。原「空值显示 "-"」写法保留为 RETURN 内注释，仅启用一套。

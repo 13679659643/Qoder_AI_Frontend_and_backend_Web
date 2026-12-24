@@ -29,10 +29,10 @@ Skill 目录路径为 `~/.qoder/skills/pbi/`（即 `C:/Users/jm043195/.qoder/ski
 
 | 子命令 | 额外加载文件 |
 |--------|------------|
-| dax | `assets/knowledge/dax-patterns.md` |
+| dax | `assets/knowledge/dax-patterns.md`, `assets/knowledge/display-format-tips.md` |
 | pq | `assets/knowledge/power-query-patterns.md` |
 | model | `assets/rules/modeling-standards.md` |
-| visual | `assets/rules/visualization-standards.md`, `assets/knowledge/slicer-tips.md` |
+| visual | `assets/rules/visualization-standards.md`, `assets/knowledge/slicer-tips.md`, `assets/knowledge/display-format-tips.md` |
 | optimize | `assets/knowledge/performance-tips.md` |
 | propose | `assets/templates/spec.md`, `assets/templates/tasks.md` |
 | apply | `assets/templates/tasks.md`, `assets/templates/validation-spec.md` |
@@ -146,7 +146,8 @@ pbi-copilot 已就绪
 执行流程：
 1. 理解计算需求 → 确认筛选器上下文
 2. 编写 DAX 代码（带注释，遵循 dax-style.md 规范）
-3. 提供验证方法（预期结果对比）
+3. 按 dax-style.md 第 7 节核对空值与边界处理：比率类、差值类对比的空值规则每次都核对；页面要求空值显示 0 时再核对显示度量值的空值文本和极小负值补负号（用户未提出时不主动把空值改成 0）；不达标先改再输出
+4. 提供验证方法（预期结果对比）
 4. 性能评估与优化建议
 5. **触发版本追踪**
 

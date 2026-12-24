@@ -1,7 +1,8 @@
 # Series Sales Performance 表格解决方案
 
-> **版本**: v1.2
-> **功能说明**: Series Sales Performance 表格：行为 special_series > spu_id > spu_img_url 三层（开启 series 行小计，图片列显示商品图）；15 个指标（SLS Amt / SLS Amt% / SLS Unit / SLS Unit% / EOH Amt / EOH Amt% / EOH Unit / EOH Unit% / AUR / MD / YTD SLS Unit / YTD ST% (Unit) / YTD ST% (Amt) / LTD SLS Unit / LTD ST% (Unit)），每个指标输出 Value + Display 度量值，空值显示 "-"；占比分母为全量有效 series；库存类指标按行层级 TREATAS 桥接行维度值；YTD / LTD ST% 销售侧为全渠道口径；行排序依据为 Sort Key 度量（按当期销售金额排名）；special_series 切片器挂 [Series Sales Slicer IsVisible] = 1；表格视觉对象级别筛选 [Series Sales Row IsVisible] = 1 隐藏当期无销售金额且期末库存数量不大于 0 的行
+> **版本**: v1.4
+> **功能说明**: Series Sales Performance 表格：行为 special_series > spu_id > spu_img_url 三层（开启 series 行小计，图片列显示商品图）；15 个指标（SLS Amt / SLS Amt% / SLS Unit / SLS Unit% / EOH Amt / EOH Amt% / EOH Unit / EOH Unit% / AUR / MD / YTD SLS Unit / YTD ST% (Unit) / YTD ST% (Amt) / LTD SLS Unit / LTD ST% (Unit)）；金额类三列（SLS Amt / EOH Amt / AUR）绑定 Display 度量（空值显示 币种符号 & 0，极小负值补负号），其余 12 列绑定数值 Value（空值返回 0，列格式用三段格式 `#,##0%;-#,##0%;0%` / `#,##0;-#,##0;0`）；占比分母为全量有效 series；库存类指标按行层级 TREATAS 桥接行维度值（明细行按 special_series + spu_id 双维度匹配，汇总行按 special_series，总计行按 trade 侧 series 名称全集），库存数量字段为 inv_qty；YTD / LTD ST% 销售侧为全渠道口径；行排序依据为 Sort Key 度量（按当期销售金额排名）；special_series 切片器挂 [Series Sales Slicer IsVisible] = 1；表格视觉对象级别筛选 [Series Sales Row IsVisible] = 1 隐藏当期无销售金额且期末库存数量不大于 0 的行
+> **上一版本**: v1.3
 > **模块**: RL E2E Merch Dashboard - SKU Sales Tracking Tab - Series Sales Performance
 > **关联口径**: 口径文档/口径Markdown格式/SKU Sales Tracking.md - 子模块七 Series Sales Performance（§13~§27）
 > **数据底表（销售类）**: s02_trade_sku_data_d
@@ -48,8 +49,8 @@ Series Sales Performance 是 SKU Sales Tracking Tab 的特别系列子模块，�
 | §16 | SLS Unit%      | 分子：该 spu_id 下`sum(product_qty)`；分母：`sum(product_qty)`（移除表格中所有维度字段，但 special_series 不为空）     | This Period（区间）                               | percent_0dp →`#,##0%`        |
 | §17 | EOH Amt        | 该 spu_id 下`sum(msrp_inv_amt)`                                                                                          | This Period 最后一天（期末时点）                  | currency → 币种符号 +`#,##0` |
 | §18 | EOH Amt%       | 分子：该 spu_id 下`sum(msrp_inv_amt)`；分母：`sum(msrp_inv_amt)`（移除表格中所有维度字段，但 special_series 不为空）   | This Period 最后一天（期末时点）                  | percent_0dp →`#,##0%`        |
-| §19 | EOH Unit       | 该 spu_id 下`sum(stock_inv_qty)`                                                                                         | This Period 最后一天（期末时点）                  | integer →`#,##0`             |
-| §20 | EOH Unit%      | 分子：该 spu_id 下`sum(stock_inv_qty)`；分母：`sum(stock_inv_qty)`（移除表格中所有维度字段，但 special_series 不为空） | This Period 最后一天（期末时点）                  | percent_0dp →`#,##0%`        |
+| §19 | EOH Unit       | 该 spu_id 下`sum(inv_qty)`                                                                                         | This Period 最后一天（期末时点）                  | integer →`#,##0`             |
+| §20 | EOH Unit%      | 分子：该 spu_id 下`sum(inv_qty)`；分母：`sum(inv_qty)`（移除表格中所有维度字段，但 special_series 不为空） | This Period 最后一天（期末时点）                  | percent_0dp →`#,##0%`        |
 | §21 | AUR            | 该 spu_id 下`sum(net_sales_amt) / sum(product_qty)`                                                                      | This Period（区间）                               | currency → 币种符号 +`#,##0` |
 | §22 | MD             | 该 spu_id 下`1 - sum(product_qty*md_price) / sum(product_qty*msrp)`                                                      | This Period（区间）                               | percent_0dp →`#,##0%`        |
 | §23 | YTD SLS Unit   | 该 spu_id 下`sum(product_qty)`                                                                                           | this period 所在财年第一天至 this period 最后一天 | integer →`#,##0`             |
@@ -61,7 +62,8 @@ Series Sales Performance 是 SKU Sales Tracking Tab 的特别系列子模块，�
 说明：
 
 - **AUR / MD / ST% 的行小计口径**（口径文档未定义小计行为，按汇总语义实现）：AUR 小计 = series 层加权件单价（总金额 ÷ 总数量，非 AXC 均值的算术平均）；MD 小计 = series 层 1 − 总折扣金额 ÷ 总吊牌金额；ST% 小计 = series 层分子分母同步上卷后相除
-- **ST% 库存字段**：§24 / §25 / §27 的库存分母字段为 `inv_qty`（库存数量），与 §19 EOH Unit 的 `stock_inv_qty`（在库库存数量）是两个不同字段，按口径文档字段名分别使用，不可混用
+- **库存数量字段**：§19 / §20 EOH Unit / EOH Unit% 与 §24 / §27 ST% (Unit) 的库存数量字段统一为 `inv_qty`（库存数量）；库存金额（§17 / §18 / §25）取 `msrp_inv_amt`
+- **空值显示 0**：金额类三列（SLS Amt / EOH Amt / AUR）绑定 Display 度量，空值显示 币种符号 & 0，负数四舍五入后不带负号时在文本前补负号；其余 12 列绑定数值 Value，空值返回 0（`COALESCE(__Result, 0)`），列格式用三段数字格式（百分比 `#,##0%;-#,##0%;0%`，整数 `#,##0;-#,##0;0`）——第三段把 0 显示为 0，第二段对负数按绝对值取整后保留负号，极小负值显示 -0% / -0；各列绑定度量与三段格式见 §7.1
 
 ### 1.4 时间口径
 
@@ -93,7 +95,7 @@ Series Sales Performance 是 SKU Sales Tracking Tab 的特别系列子模块，�
 | 销售类占比分母（§14 / §16）                         | 分母`REMOVEFILTERS(special_series, spu_id, spu_img_url)` 上卷时会把视觉级「不为空」筛选与 url 行筛选一并移除（均为相应列的列筛选），若不重新限定 series 非空，分母会混入空白 series 商品的金额 / 数量，占比偏小；若不移除 url 列（行区域含 spu_img_url 时），分母被当前行 url 筛选收窄为分子自身，占比恒 100%                                           | 符合，度量值内部分母显式移除三列并重加`NOT ISBLANK && LEN(TRIM()) > 0` 条件（口径原文同样要求 series 非空）                                                           |
 | 库存类分子（§17 / §19 / ST% 库存分母）              | inv 表与 trade 表无模型关系，视觉级 series 筛选不影响 inv 表；行维度值经 TREATAS 桥接传递——明细行传 spu_id（该 spu 来自有效 series 行）、series 汇总行传 special_series（值为当前行的有效 series）                            | 符合，传递值本身来自有效 series 行；inv 表中 special_series 为空白但 spu_id 与传递值匹配的记录按 spu_id 精确匹配语义计入（spu_id 为商品唯一标识） |
 | ST% 销售侧渠道口径（§24 / §25 / §27）               | 全局 Platform / Store Name 切片器与 s02_trade_sku_data_d 一对多关联，筛选经关系传导到销售侧聚合；ST% 库存分母 inv 表无渠道字段 → 两侧渠道口径不一致                                                                        | 符合，分子整表 `REMOVEFILTERS('Slicer_Platform_Selection')` / `('Slicer_Store_Name')` = 全渠道，与库存侧对齐 |
-| 库存类分母（§18 / §20）                             | inv 表不受行维度与视觉级筛选影响，若不加条件会包含空白 series 商品的库存，占比偏小                                                                                                                                              | 符合，度量值内部分母显式加 inv 表`NOT ISBLANK && LEN(TRIM()) > 0` 条件                                                                          |
+| 库存类分母（§18 / §20）                             | inv 表不受行维度与视觉级筛选影响，分母须与分子同口径，否则占比失真                                                                                                                                              | 符合，度量值内部分母为 inv 表中 series 名称落在 trade 侧 series 全集内的记录（`ALLSELECTED(三列)` 取 series 全集 + TREATAS 名称匹配）                    |
 | Sort Key 排名                                         | L1 relation 为`ALL(special_series)` 且 FILTER 内排除空白 / 空字符 series（视觉级筛选被 ALL 移除，空白排除在度量值内部实现，双保险）；L1 / L2 候选金额均按排名粒度上卷——L1 清除 spu_id + spu_img_url 子级行筛选（series 粒度金额）、L2 清除 spu_img_url 子级行筛选（spu 粒度金额），当前行 series 筛选在 L2 保留，候选自动限定在当前有效 series 内 | 符合                                                                                                                                              |
 
 ### 1.7 special_series 多选切片器（仅展示当期有值的 series）
@@ -118,7 +120,7 @@ Series Sales Performance 是 SKU Sales Tracking Tab 的特别系列子模块，�
 ## 2. 现状分析
 
 - 数据底表 `s02_trade_sku_data_d`（SKU 粒度交易表，dt 日粒度）：net_sales_amt 为 Power Query 取数时新增列（`ROUND(product_qty * sales_price, 6) AS net_sales_amt`）；数量口径字段为 product_qty（net_sales_amt 由 product_qty × sales_price 行级计算而来，二者同源）；MD 分子字段 md_price、分母字段 msrp 均为行级字段（行级乘积后求和）；维度含 dt、platform、shop_name、division 及 special_series、spu_id、spu_img_url 等全部商品维度字段
-- 数据底表 `s02_inventory_stock_sales_detail_d`（库存+销售+补货 SKU 模型表，dt 日快照）：msrp_inv_amt（吊牌库存金额）为期末库存金额口径字段；stock_inv_qty（在库库存数量）为 §19 EOH Unit 口径字段；inv_qty（库存数量）为 §24 / §25 / §27 ST% 库存分母口径字段；维度含 dt、division、special_series、spu_id 等商品维度字段；**无 platform / shop_name 字段**（渠道筛选不影响库存侧指标；ST% 销售侧为全渠道，见注意事项 1、20）
+- 数据底表 `s02_inventory_stock_sales_detail_d`（库存+销售+补货 SKU 模型表，dt 日快照）：msrp_inv_amt（吊牌库存金额）为期末库存金额口径字段；inv_qty（库存数量）为 EOH Unit / EOH Unit% 与 ST% (Unit) 库存侧的口径字段；维度含 dt、division、special_series、spu_id 等商品维度字段；**无 platform / shop_name 字段**（渠道筛选不影响库存侧指标；ST% 销售侧为全渠道，见注意事项 1、20）
 - 模型关系：两张事实表之间**无模型关系**，行维度值（special_series / spu_id）向库存类指标传递不依赖模型关系，全部经 DAX TREATAS 显式桥接；日期筛选器（Slicer_Time_Frame_Min_This / Max_This）为断开维度，时间范围在 DAX 中显式筛选；渠道切片器（Platform / Store Name）与 trade 表一对多关联自动传递；商品维度切片器与两张事实表已建关系的筛选自动传递（Division 确认与两表关联）；Slicer_Currency_Selection 为断开维度，币种符号与汇率经 SELECTEDVALUE 读取
 - **新增 special_series 多选切片器**：直接绑定 `s02_trade_sku_data_d[special_series]`（事实表列，多选），不新建维度表、不加模型关系；因日期筛选器为断开维度，切片器项不会随日期自动收敛，需要以度量做的视觉对象级筛选显式实现「仅展示当期有值项」（见 §1.7 / §4.33）
 - Slicer_Time_Frame_Max_This 已含 Fiscal_Year_First_Day 字段（取数 SQL 按 TimeFrame_Min 落入的财年区间自关联 dim_t00_bi_fiscal_calendar 生成），YTD 区间起点直接读取该字段，无需在 DAX 内推导财年
@@ -139,16 +141,19 @@ Sort Key（视觉对象行排序依据）
 ↓
 Value（口径计算，保留小数原值）
 ←  分子 / 分母时间范围显式筛选；占比分母 REMOVEFILTERS(三列：series / spu_id / spu_img_url) 上卷至全量并重加 series 非空条件
-←  库存类分子 ISINSCOPE 分层 TREATAS 桥接行维度值（明细传 spu_id / 汇总传 special_series / 总计不传）
+←  库存类分子 ISINSCOPE 分层 TREATAS 桥接行维度值（明细传 special_series + spu_id 双维度 / 汇总传 special_series / 总计传 trade 侧 series 名称全集）
 ←  金额类 Value 层完成币种汇率换算（原始 RMB ÷ Currency_ExchangeRate）
 ↓
-Display（格式化显示）
+Display（格式化显示；页面仅金额类三列绑定本层）
 ←  currency: 币种符号 & FORMAT(#,##0)；integer: FORMAT(#,##0)；percent_0dp: FORMAT(#,##0%)
-←  BLANK 统一显示 "-"
+←  原「BLANK 显示 "-"」写法保留为 RETURN 内注释（停用）
+←  空值按列格式显示固定文本：金额 → 币种符号 & 0；百分比 → 0%；整数 → 0；极小负值补负号
+←  数值列绑定的 12 个 Value（占比 / 数量 / MD / YTD·LTD）空值返回 0（COALESCE(__Result, 0)），
+   列格式用三段数字格式；金额类 3 个 Value（SLS Amt / EOH Amt / AUR）保持返回空
 ↓
 Visual Filters（视觉对象筛选，0/1）
 ←  Slicer IsVisible: special_series 切片器逐项判定 This Period 是否有销售记录（仅切片器使用）
-←  IsEmpty: 表格行非空判定（只判断是否为空，保留不与本表行过滤度量同时使用）
+←  IsEmpty: 表格行非空判定（六个核心 Value 全部 <> 0 时返回 0，保留不与本表行过滤度量同时使用）
 ←  Row IsVisible: 表格行可见性判定（SLS Amt TY <> 0，EOH Unit TY > 0，任一成立返回 1；
    表格视觉级筛选 = 1，隐藏当期无销售金额且期末库存数量不大于 0 的行）
 ```
@@ -159,14 +164,14 @@ Visual Filters（视觉对象筛选，0/1）
 
 | 行层级                  | 判定条件                                               | 传递方式                                                        | 库存侧聚合范围                                                                        |
 | ----------------------- | ------------------------------------------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| AXC 明细行（含 Image url 行与 spu 层小计行） | `ISINSCOPE(s02_trade_sku_data_d[spu_id])`            | `TREATAS(VALUES(trade[spu_id]), inv[spu_id])`                 | inv 表中该 spu_id 的全部记录（该 spu 的期末库存，不随 url 行筛选拆分）                |
+| AXC 明细行（含 Image url 行与 spu 层小计行） | `ISINSCOPE(s02_trade_sku_data_d[spu_id])`            | `TREATAS(VALUES(trade[special_series]), inv[special_series])` + `TREATAS(VALUES(trade[spu_id]), inv[spu_id])` | inv 表中该 special_series 且该 spu_id 的记录（双维度匹配，不传 url） |
 | Series 汇总行（行小计） | `NOT ISINSCOPE(spu_id) && ISINSCOPE(special_series)` | `TREATAS(VALUES(trade[special_series]), inv[special_series])` | inv 表中该 special_series 的全部记录（含 trade 侧无销售记录的 spu，不受渠道筛选影响） |
-| 总计行（若开启）        | 两层均不在 scope                                       | 不传递行维度值，仅保留`inv[special_series]` 非空条件          | inv 表中 special_series 有效值的全部记录                                              |
+| 总计行（若开启）        | 两层均不在 scope                                       | `TREATAS(VALUES(trade[special_series]), inv[special_series])`（trade 侧全部 series 名称） | inv 表中 series 名称落在 trade 侧 series 全集内的全部记录（= 各 series 行小计之和） |
 
 实现要点：
 
 - 分层在**标量结果层**用 IF 嵌套分支实现（每个分支内部 CALCULATE + 对应 TREATAS 后返回标量）。IF 直接返回表表达式会被降级为标量，表形态的分支选择不可用 IF；本方案各分支均在 CALCULATE 聚合后返回标量，IF 分支安全
-- **明细行传递 spu_id 而非 series 值，且不传递 url**：单 spu 的库存值与渠道筛选无关（inv 表无渠道字段，spu_id 为精确值匹配），渠道筛选只影响哪些 AXC 行出现在表格中，不影响单 AXC 的库存值；行区域含 spu_img_url 时，url 明细行与 spu 层小计行均满足 ISINSCOPE(spu_id)（url 是 spu 的子级属性，不参与库存传递粒度）——一对多异常时同一 spu 的多个 url 行显示相同的 spu 级库存值，为可接受的降级行为（inv 表 url 与 trade 表 url 不保证同步，按 (spu, url) 双列传递存在库存漏计风险）
+- **明细行传递 special_series + spu_id 双维度，且不传递 url**：以销售表（trade）的 series / spu 组合为准向 inv 表取值，与 series 汇总行按 special_series 匹配的口径一致，保证明细之和 = 行小计；inv 侧 `special_series` 与 trade 侧名称不一致（或为空）的 spu，其库存不计入该明细行（显示 0）；渠道筛选只影响哪些 AXC 行出现在表格中
 - **汇总行传递 special_series 而非 spu_id 集合**：`VALUES(trade[spu_id])` 在汇总行受渠道 / 商品维度筛选约束（trade 侧可见 spu 集合），若传递 spu 集合会使库存汇总随渠道筛选收窄，与「库存侧指标不受渠道筛选影响」口径矛盾；传递 series 单值时 inv 侧聚合该 series 全部库存，仅受与 inv 表已建关系的商品维度切片器（Division）影响
 - **期末快照日先经 REMOVEFILTERS(整表) 确定性取值**：`__EndPeriodDate` 在 TREATAS 分支之外计算，快照日不随行上下文或切片器漂移
 - ST% 类（§24 / §25 / §27）为跨表双分母结构：销售侧分子沿用 trade 表行筛选自动传递（整表 `REMOVEFILTERS` 两张渠道维度表 = 全渠道，不再受全局 Platform / Store Name 切片器影响），库存侧加项按同一分层 TREATAS 桥接，分子与库存加项在同一行粒度（明细 = spu、汇总 = series）上配对相除
@@ -176,7 +181,7 @@ Visual Filters（视觉对象筛选，0/1）
 口径「移除表格中所有维度字段，但 special_series 不为空」的实现：
 
 - **销售类分母（§14 / §16）**：`REMOVEFILTERS(s02_trade_sku_data_d[special_series], s02_trade_sku_data_d[spu_id], s02_trade_sku_data_d[spu_img_url])` 移除三列的全部筛选（含行维度筛选、spu_img_url 行筛选与视觉级「不为空」筛选落地的列筛选），保留外部切片器筛选；随后以布尔筛选参数显式重加 `NOT ISBLANK(special_series) && LEN(TRIM(special_series)) > 0`（布尔筛选中列引用经引擎转换为对该列全量值的 FILTER，空白 / 空字符 / 纯空格一并排除），分母覆盖当前外部筛选下全部有效 series 商品（含表格未显示行）的金额 / 数量
-- **库存类分母（§18 / §20）**：inv 表不受行维度与视觉级筛选影响，分母直接显式加 inv 表 `NOT ISBLANK(special_series) && LEN(TRIM(special_series)) > 0` 条件 + 期末快照日 + 外部筛选（Division 等已建关系切片器）
+- **库存类分母（§18 / §20）**：inv 表中 series 名称落在 trade 侧 series 全集内的记录（`CALCULATETABLE(VALUES(trade[special_series]), ALLSELECTED(三列))` 取 series 全集，再 `TREATAS` 到 `inv[special_series]` 名称匹配）+ 期末快照日 + 外部筛选；与分子同口径，名称不在 trade 侧的 inv 记录不计入分母
 - 占比不受币种选择影响：分子分母均为原始 RMB 聚合（不经汇率换算）
 - **与 special_series 切片器的关系**：切片器筛选落在同名列上，同样被 `REMOVEFILTERS(special_series, ...)` 移除——占比分母保持全量有效 series，不随切片器收缩（如需「所选内占比」的替代写法见 §8 注意事项 18）
 
@@ -421,8 +426,11 @@ VAR __Denominator =
         's02_trade_sku_data_d'[dt] <= __PeriodMax
     )
 
+// ── 占比结果：分母为空 / 0 时 DIVIDE 返回空 ──
+VAR __Result = DIVIDE(__Numerator, __Denominator)
+
 RETURN
-    DIVIDE(__Numerator, __Denominator)
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0%;-#,##0%;0%
 ```
 
 ### 4.4 Series Sales SLS Unit Value（当期净销售数量）
@@ -445,12 +453,16 @@ Series Sales SLS Unit Value =
 VAR __PeriodMin = SELECTEDVALUE(Slicer_Time_Frame_Min_This[TimeFrame_Min])
 VAR __PeriodMax = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 
-RETURN
+// ── 该行粒度 This Period 净销售数量（无记录时 SUM 返回空）──
+VAR __Result =
     CALCULATE(
         SUM('s02_trade_sku_data_d'[product_qty]),
         's02_trade_sku_data_d'[dt] >= __PeriodMin,
         's02_trade_sku_data_d'[dt] <= __PeriodMax
     )
+
+RETURN
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0;-#,##0;0
 ```
 
 ### 4.5 Series Sales SLS Unit% Value（当期净销售数量占比）
@@ -497,8 +509,11 @@ VAR __Denominator =
         's02_trade_sku_data_d'[dt] <= __PeriodMax
     )
 
+// ── 占比结果：分母为空 / 0 时 DIVIDE 返回空 ──
+VAR __Result = DIVIDE(__Numerator, __Denominator)
+
 RETURN
-    DIVIDE(__Numerator, __Denominator)
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0%;-#,##0%;0%
 ```
 
 ### 4.6 Series Sales EOH Amt Value（当期期末库存金额）
@@ -517,9 +532,9 @@ Series Sales EOH Amt Value =
 //       有数据的快照日）；该 spu_id 下 sum(msrp_inv_amt)
 // 数据底表: s02_inventory_stock_sales_detail_d
 // 行维度传递: 两表无模型关系，行维度值经 TREATAS 显式桥接（IF 标量分支）——
-//       明细行（ISINSCOPE(spu_id)）传 spu_id；
+//       明细行（ISINSCOPE(spu_id)）传 special_series + spu_id 双维度；
 //       series 汇总行传 special_series（该 series 全部库存，不受渠道筛选影响）；
-//       总计行（若开启）不传行维度值，仅 series 非空全量
+//       总计行（若开启）按 trade 侧全部 series 名称匹配（= 各 series 行小计之和）
 // 币种: 数据底表仅存 RMB，Value 层换算为当前币种金额（原始值 ÷ 汇率）
 // 说明: inv 表无 platform / shop_name 字段，不受渠道筛选影响（口径限制见注意事项 1）
 // ========================================
@@ -538,9 +553,13 @@ VAR __ExchangeRate = SELECTEDVALUE(Slicer_Currency_Selection[Currency_ExchangeRa
 VAR __BaseValue =
     IF(
         ISINSCOPE('s02_trade_sku_data_d'[spu_id]),
-        // 明细行：传递当前行 spu_id（单 spu 精确匹配）
+        // 明细行：传递当前行 special_series + spu_id（双维度精确匹配）
         CALCULATE(
             SUM('s02_inventory_stock_sales_detail_d'[msrp_inv_amt]),
+            TREATAS(
+                VALUES('s02_trade_sku_data_d'[special_series]),
+                's02_inventory_stock_sales_detail_d'[special_series]
+            ),
             TREATAS(
                 VALUES('s02_trade_sku_data_d'[spu_id]),
                 's02_inventory_stock_sales_detail_d'[spu_id]
@@ -558,11 +577,13 @@ VAR __BaseValue =
                 ),
                 's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate
             ),
-            // 总计行（若开启）：不传行维度值，全量（special_series 非空）
+            // 总计行（若开启）：按 trade 侧全部 series 名称匹配（= 各 series 行小计之和）
             CALCULATE(
                 SUM('s02_inventory_stock_sales_detail_d'[msrp_inv_amt]),
-                NOT ISBLANK('s02_inventory_stock_sales_detail_d'[special_series])
-                    && LEN(TRIM('s02_inventory_stock_sales_detail_d'[special_series])) > 0,
+                TREATAS(
+                    VALUES('s02_trade_sku_data_d'[special_series]),
+                    's02_inventory_stock_sales_detail_d'[special_series]
+                ),
                 's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate
             )
         )
@@ -586,10 +607,10 @@ Series Sales EOH Amt% Value =
 //       （移除表格中所有维度字段，但 special_series 不为空）；
 //       时间范围看 this period 最后一天（end period 范围内最后一个快照日）
 // 数据底表: s02_inventory_stock_sales_detail_d
-// 说明: 分子 TREATAS 行维度传递（同 EOH Amt Value）；分母为 inv 表全量
-//       有效 series 汇总（不受行维度与视觉级筛选影响，显式 series 非空）；
-//       分子分母均为原始 RMB 聚合，占比不受币种选择影响；
-//       inv 表无渠道字段，指标不受渠道筛选影响（见注意事项 1）
+// 说明: 分子 TREATAS 行维度传递（同 EOH Amt Value）；分母为 inv 表中 series
+//       名称落在 trade 侧 series 全集内的记录（ALLSELECTED 取全集 + TREATAS
+//       名称匹配），与分子同口径；
+//       分子分母均为原始 RMB 聚合，占比不受币种选择影响
 // ========================================
 
 // ── End Period 时间范围（期末时点类）──
@@ -606,6 +627,10 @@ VAR __Numerator =
         CALCULATE(
             SUM('s02_inventory_stock_sales_detail_d'[msrp_inv_amt]),
             TREATAS(
+                VALUES('s02_trade_sku_data_d'[special_series]),
+                's02_inventory_stock_sales_detail_d'[special_series]
+            ),
+            TREATAS(
                 VALUES('s02_trade_sku_data_d'[spu_id]),
                 's02_inventory_stock_sales_detail_d'[spu_id]
             ),
@@ -623,24 +648,39 @@ VAR __Numerator =
             ),
             CALCULATE(
                 SUM('s02_inventory_stock_sales_detail_d'[msrp_inv_amt]),
-                NOT ISBLANK('s02_inventory_stock_sales_detail_d'[special_series])
-                    && LEN(TRIM('s02_inventory_stock_sales_detail_d'[special_series])) > 0,
+                TREATAS(
+                    VALUES('s02_trade_sku_data_d'[special_series]),
+                    's02_inventory_stock_sales_detail_d'[special_series]
+                ),
                 's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate
             )
         )
     )
 
-// ── 分母：inv 表全量有效 series 的期末库存金额（series 非空，保留 Division 等外部筛选）──
+// ── 分母：inv 表中 series 名称落在 trade 侧 series 全集内的期末库存金额 ──
+// ALLSELECTED 移除行维度（series / spu_id / spu_img_url）筛选，保留外部切片器筛选；
+// 名称不在 trade 侧 series 全集内的 inv 记录不计入分母（与分子同口径）
+VAR __SeriesList =
+    CALCULATETABLE(
+        VALUES('s02_trade_sku_data_d'[special_series]),
+        ALLSELECTED(
+            's02_trade_sku_data_d'[special_series],
+            's02_trade_sku_data_d'[spu_id],
+            's02_trade_sku_data_d'[spu_img_url]
+        )
+    )
 VAR __Denominator =
     CALCULATE(
         SUM('s02_inventory_stock_sales_detail_d'[msrp_inv_amt]),
-        NOT ISBLANK('s02_inventory_stock_sales_detail_d'[special_series])
-            && LEN(TRIM('s02_inventory_stock_sales_detail_d'[special_series])) > 0,
+        TREATAS(__SeriesList, 's02_inventory_stock_sales_detail_d'[special_series]),
         's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate
     )
 
+// ── 占比结果：分母为空 / 0 时 DIVIDE 返回空 ──
+VAR __Result = DIVIDE(__Numerator, __Denominator)
+
 RETURN
-    DIVIDE(__Numerator, __Denominator)
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0%;-#,##0%;0%
 ```
 
 ### 4.8 Series Sales EOH Unit Value（当期期末库存数量）
@@ -653,11 +693,10 @@ Series Sales EOH Unit Value =
 // Display Folder: Series Sales Performance\Base Metrics
 // 用途: 该行粒度 This Period 最后一天期末库存数量（时点数）
 // 依赖: Slicer_Time_Frame_Max_This[TimeFrame_Min] / [TimeFrame_Max]
-// 口径: 时间范围看 this period 最后一天；该 spu_id 下 sum(stock_inv_qty)
+// 口径: 时间范围看 this period 最后一天；该 spu_id 下 sum(inv_qty)
 // 数据底表: s02_inventory_stock_sales_detail_d
-// 说明: stock_inv_qty 为在库库存数量口径字段（与 ST% 库存分母的 inv_qty
-//       为不同字段，按口径文档分别使用）；数量类不涉及币种换算；
-//       TREATAS 行维度传递同 EOH Amt Value
+// 说明: inv_qty 为库存数量口径字段（与 ST% 库存加项同字段）；数量类不涉及币种换算；
+//       TREATAS 行维度传递同 EOH Amt Value；页面绑定本数值度量，空值返回 0
 // ========================================
 
 // ── End Period 时间范围（期末时点类）──
@@ -667,12 +706,17 @@ VAR __EndPeriodMax = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 // ── 期末日期：end period 最后一天 = Max_This 表 TimeFrame_Max（直接单日过滤）──
 VAR __EndPeriodDate = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 
-RETURN
+// ── 该行粒度期末库存数量（快照日无库存记录时 SUM 返回空）──
+VAR __Result =
     IF(
         ISINSCOPE('s02_trade_sku_data_d'[spu_id]),
-        // 明细行：传递当前行 spu_id
+        // 明细行：传递当前行 special_series + spu_id（双维度精确匹配）
         CALCULATE(
-            SUM('s02_inventory_stock_sales_detail_d'[stock_inv_qty]),
+            SUM('s02_inventory_stock_sales_detail_d'[inv_qty]),
+            TREATAS(
+                VALUES('s02_trade_sku_data_d'[special_series]),
+                's02_inventory_stock_sales_detail_d'[special_series]
+            ),
             TREATAS(
                 VALUES('s02_trade_sku_data_d'[spu_id]),
                 's02_inventory_stock_sales_detail_d'[spu_id]
@@ -683,22 +727,27 @@ RETURN
             ISINSCOPE('s02_trade_sku_data_d'[special_series]),
             // series 汇总行：传递当前行 special_series
             CALCULATE(
-                SUM('s02_inventory_stock_sales_detail_d'[stock_inv_qty]),
+                SUM('s02_inventory_stock_sales_detail_d'[inv_qty]),
                 TREATAS(
                     VALUES('s02_trade_sku_data_d'[special_series]),
                     's02_inventory_stock_sales_detail_d'[special_series]
                 ),
                 's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate
             ),
-            // 总计行（若开启）：不传行维度值，全量（special_series 非空）
+            // 总计行（若开启）：按 trade 侧全部 series 名称匹配（= 各 series 行小计之和）
             CALCULATE(
-                SUM('s02_inventory_stock_sales_detail_d'[stock_inv_qty]),
-                NOT ISBLANK('s02_inventory_stock_sales_detail_d'[special_series])
-                    && LEN(TRIM('s02_inventory_stock_sales_detail_d'[special_series])) > 0,
+                SUM('s02_inventory_stock_sales_detail_d'[inv_qty]),
+                TREATAS(
+                    VALUES('s02_trade_sku_data_d'[special_series]),
+                    's02_inventory_stock_sales_detail_d'[special_series]
+                ),
                 's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate
             )
         )
     )
+
+RETURN
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0;-#,##0;0
 ```
 
 ### 4.9 Series Sales EOH Unit% Value（当期期末库存数量占比）
@@ -711,7 +760,7 @@ Series Sales EOH Unit% Value =
 // Display Folder: Series Sales Performance\Base Metrics
 // 用途: 该 AXC（或 series 汇总行）占 total 的期末库存数量比例（时点数）
 // 依赖: Slicer_Time_Frame_Max_This[TimeFrame_Min] / [TimeFrame_Max]
-// 口径: 分子：该 spu_id 下 sum(stock_inv_qty)；分母：sum(stock_inv_qty)
+// 口径: 分子：该 spu_id 下 sum(inv_qty)；分母：sum(inv_qty)
 //       （移除表格中所有维度字段，但 special_series 不为空）
 // 数据底表: s02_inventory_stock_sales_detail_d
 // 说明: 分子 TREATAS 行维度传递（同 EOH Unit Value）；分母机制同 EOH Amt% Value
@@ -729,7 +778,11 @@ VAR __Numerator =
     IF(
         ISINSCOPE('s02_trade_sku_data_d'[spu_id]),
         CALCULATE(
-            SUM('s02_inventory_stock_sales_detail_d'[stock_inv_qty]),
+            SUM('s02_inventory_stock_sales_detail_d'[inv_qty]),
+            TREATAS(
+                VALUES('s02_trade_sku_data_d'[special_series]),
+                's02_inventory_stock_sales_detail_d'[special_series]
+            ),
             TREATAS(
                 VALUES('s02_trade_sku_data_d'[spu_id]),
                 's02_inventory_stock_sales_detail_d'[spu_id]
@@ -739,7 +792,7 @@ VAR __Numerator =
         IF(
             ISINSCOPE('s02_trade_sku_data_d'[special_series]),
             CALCULATE(
-                SUM('s02_inventory_stock_sales_detail_d'[stock_inv_qty]),
+                SUM('s02_inventory_stock_sales_detail_d'[inv_qty]),
                 TREATAS(
                     VALUES('s02_trade_sku_data_d'[special_series]),
                     's02_inventory_stock_sales_detail_d'[special_series]
@@ -747,25 +800,40 @@ VAR __Numerator =
                 's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate
             ),
             CALCULATE(
-                SUM('s02_inventory_stock_sales_detail_d'[stock_inv_qty]),
-                NOT ISBLANK('s02_inventory_stock_sales_detail_d'[special_series])
-                    && LEN(TRIM('s02_inventory_stock_sales_detail_d'[special_series])) > 0,
+                SUM('s02_inventory_stock_sales_detail_d'[inv_qty]),
+                TREATAS(
+                    VALUES('s02_trade_sku_data_d'[special_series]),
+                    's02_inventory_stock_sales_detail_d'[special_series]
+                ),
                 's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate
             )
         )
     )
 
-// ── 分母：inv 表全量有效 series 的期末库存数量 ──
+// ── 分母：inv 表中 series 名称落在 trade 侧 series 全集内的期末库存数量 ──
+// ALLSELECTED 移除行维度（series / spu_id / spu_img_url）筛选，保留外部切片器筛选；
+// 名称不在 trade 侧 series 全集内的 inv 记录不计入分母（与分子同口径）
+VAR __SeriesList =
+    CALCULATETABLE(
+        VALUES('s02_trade_sku_data_d'[special_series]),
+        ALLSELECTED(
+            's02_trade_sku_data_d'[special_series],
+            's02_trade_sku_data_d'[spu_id],
+            's02_trade_sku_data_d'[spu_img_url]
+        )
+    )
 VAR __Denominator =
     CALCULATE(
-        SUM('s02_inventory_stock_sales_detail_d'[stock_inv_qty]),
-        NOT ISBLANK('s02_inventory_stock_sales_detail_d'[special_series])
-            && LEN(TRIM('s02_inventory_stock_sales_detail_d'[special_series])) > 0,
+        SUM('s02_inventory_stock_sales_detail_d'[inv_qty]),
+        TREATAS(__SeriesList, 's02_inventory_stock_sales_detail_d'[special_series]),
         's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate
     )
 
+// ── 占比结果：分母为空 / 0 时 DIVIDE 返回空 ──
+VAR __Result = DIVIDE(__Numerator, __Denominator)
+
 RETURN
-    DIVIDE(__Numerator, __Denominator)
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0%;-#,##0%;0%
 ```
 
 ### 4.10 Series Sales AUR Value（当期件单价）
@@ -832,7 +900,7 @@ Series Sales MD Value =
 // 说明: md_price / msrp 为行级字段，行级乘积后求和（SUMX 行迭代）；
 //       md_price 或 msrp 为空的行该乘积为空、不计入对应汇总（与 SQL SUM
 //       忽略 NULL 行为一致）；series 汇总行为 1 - 总折扣金额 ÷ 总吊牌金额；
-//       分母为空 / 0 时折扣比例 BLANK，MD 返回 BLANK；占比类不涉及币种换算
+//       分母为空 / 0 时折扣比例为空，MD 计算结果为空，RETURN 处空值返回 0；占比类不涉及币种换算
 // ========================================
 
 // ── This Period 时间区间 ──
@@ -864,12 +932,16 @@ VAR __MsrpAmt =
 // ── 折扣价 ÷ 吊牌价 ──
 VAR __MdRatio = DIVIDE(__MdPriceAmt, __MsrpAmt)
 
-RETURN
+// ── 折扣比例为空时 MD 为空 ──
+VAR __Result =
     IF(
         ISBLANK(__MdRatio),
         BLANK(),
         1 - __MdRatio
     )
+
+RETURN
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0%;-#,##0%;0%
 ```
 
 ### 4.12 Series Sales YTD SLS Unit Value（YTD净销售数量）
@@ -895,12 +967,16 @@ Series Sales YTD SLS Unit Value =
 VAR __FyFirstDay = SELECTEDVALUE(Slicer_Time_Frame_Max_This[Fiscal_Year_First_Day])
 VAR __PeriodMax = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 
-RETURN
+// ── 该行粒度 YTD 净销售数量（无记录时 SUM 返回空）──
+VAR __Result =
     CALCULATE(
         SUM('s02_trade_sku_data_d'[product_qty]),
         's02_trade_sku_data_d'[dt] >= __FyFirstDay,
         's02_trade_sku_data_d'[dt] <= __PeriodMax
     )
+
+RETURN
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0;-#,##0;0
 ```
 
 ### 4.13 Series Sales YTD ST% (Unit) Value（YTD售罄率%（数量））
@@ -918,10 +994,9 @@ Series Sales YTD ST% (Unit) Value =
 //       sales.product_qty / (sales.product_qty + inv.inv_qty)
 // 数据底表: s02_trade_sku_data_d（sales）；s02_inventory_stock_sales_detail_d（inv）
 // 行维度传递: 销售侧分子沿用本表行筛选；库存侧加项 TREATAS 桥接
-//       （明细传 spu_id / series 汇总传 special_series / 总计不传），
+//       （明细传 special_series + spu_id 双维度 / series 汇总传 special_series / 总计传 trade 侧 series 名称全集），
 //       分子与库存加项在同一行粒度上配对
-// 说明: ST% 库存字段为 inv_qty（库存数量），与 EOH Unit 的 stock_inv_qty
-//       为不同字段，按口径文档分别使用；分子分母同步上卷后相除；
+// 说明: ST% 库存加项与 EOH Unit 同为 inv_qty（库存数量）；分子分母同步上卷后相除；
 //       数量口径不涉及币种换算
 // 渠道: 销售侧分子全渠道）——整表 REMOVEFILTERS('Slicer_Platform_Selection') /
 //       ('Slicer_Store_Name')，切断全局渠道切片器经 1:N 关系的传导；
@@ -956,6 +1031,10 @@ VAR __EndInvQty =
         CALCULATE(
             SUM('s02_inventory_stock_sales_detail_d'[inv_qty]),
             TREATAS(
+                VALUES('s02_trade_sku_data_d'[special_series]),
+                's02_inventory_stock_sales_detail_d'[special_series]
+            ),
+            TREATAS(
                 VALUES('s02_trade_sku_data_d'[spu_id]),
                 's02_inventory_stock_sales_detail_d'[spu_id]
             ),
@@ -973,18 +1052,24 @@ VAR __EndInvQty =
             ),
             CALCULATE(
                 SUM('s02_inventory_stock_sales_detail_d'[inv_qty]),
-                NOT ISBLANK('s02_inventory_stock_sales_detail_d'[special_series])
-                    && LEN(TRIM('s02_inventory_stock_sales_detail_d'[special_series])) > 0,
+                TREATAS(
+                    VALUES('s02_trade_sku_data_d'[special_series]),
+                    's02_inventory_stock_sales_detail_d'[special_series]
+                ),
                 's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate
             )
         )
     )
 
-RETURN
+// ── 售罄率：销售数量与库存数量均为空 / 0 时 DIVIDE 返回空 ──
+VAR __Result =
     DIVIDE(
         __YtdSalesQty,
         __YtdSalesQty + __EndInvQty
     )
+
+RETURN
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0%;-#,##0%;0%
 ```
 
 ### 4.14 Series Sales YTD ST% (Amt) Value（YTD售罄率%（金额））
@@ -1001,7 +1086,7 @@ Series Sales YTD ST% (Amt) Value =
 //       期末库存金额：看所选时间范围 end period 最后一天（快照日单日）；
 //       sales.net_sales_amt / (sales.net_sales_amt + inv.msrp_inv_amt)
 // 数据底表: s02_trade_sku_data_d（sales）；s02_inventory_stock_sales_detail_d（inv）
-// 行维度传递: 同 YTD ST% (Unit) Value（明细传 spu_id / 汇总传 special_series / 总计不传）
+// 行维度传递: 同 YTD ST% (Unit) Value（明细传 special_series + spu_id 双维度 / 汇总传 special_series / 总计传 trade 侧 series 名称全集）
 // 说明: 分子分母均为原始 RMB 聚合（不经汇率换算），占比不受币种选择影响
 // 渠道: 销售侧分子全渠道）——整表 REMOVEFILTERS('Slicer_Platform_Selection') /
 //       ('Slicer_Store_Name')，切断全局渠道切片器经 1:N 关系的传导；
@@ -1036,6 +1121,10 @@ VAR __EndInvAmt =
         CALCULATE(
             SUM('s02_inventory_stock_sales_detail_d'[msrp_inv_amt]),
             TREATAS(
+                VALUES('s02_trade_sku_data_d'[special_series]),
+                's02_inventory_stock_sales_detail_d'[special_series]
+            ),
+            TREATAS(
                 VALUES('s02_trade_sku_data_d'[spu_id]),
                 's02_inventory_stock_sales_detail_d'[spu_id]
             ),
@@ -1053,18 +1142,24 @@ VAR __EndInvAmt =
             ),
             CALCULATE(
                 SUM('s02_inventory_stock_sales_detail_d'[msrp_inv_amt]),
-                NOT ISBLANK('s02_inventory_stock_sales_detail_d'[special_series])
-                    && LEN(TRIM('s02_inventory_stock_sales_detail_d'[special_series])) > 0,
+                TREATAS(
+                    VALUES('s02_trade_sku_data_d'[special_series]),
+                    's02_inventory_stock_sales_detail_d'[special_series]
+                ),
                 's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate
             )
         )
     )
 
-RETURN
+// ── 售罄率：销售金额与库存金额均为空 / 0 时 DIVIDE 返回空 ──
+VAR __Result =
     DIVIDE(
         __YtdSalesAmt,
         __YtdSalesAmt + __EndInvAmt
     )
+
+RETURN
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0%;-#,##0%;0%
 ```
 
 ### 4.15 Series Sales LTD SLS Unit Value（LTD净销售数量）
@@ -1088,11 +1183,15 @@ Series Sales LTD SLS Unit Value =
 // ── LTD 时间上限（this period 最后一天）──
 VAR __PeriodMax = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 
-RETURN
+// ── 该行粒度 LTD 净销售数量（无记录时 SUM 返回空）──
+VAR __Result =
     CALCULATE(
         SUM('s02_trade_sku_data_d'[product_qty]),
         's02_trade_sku_data_d'[dt] <= __PeriodMax
     )
+
+RETURN
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0;-#,##0;0
 ```
 
 ### 4.16 Series Sales LTD ST% (Unit) Value（LTD售罄率%（数量））
@@ -1109,7 +1208,7 @@ Series Sales LTD ST% (Unit) Value =
 //       期末库存数量：看所选时间范围 end period 最后一天（快照日单日）；
 //       sales.product_qty / (sales.product_qty + inv.inv_qty)
 // 数据底表: s02_trade_sku_data_d（sales）；s02_inventory_stock_sales_detail_d（inv）
-// 行维度传递: 同 YTD ST% (Unit) Value（明细传 spu_id / 汇总传 special_series / 总计不传）
+// 行维度传递: 同 YTD ST% (Unit) Value（明细传 special_series + spu_id 双维度 / 汇总传 special_series / 总计传 trade 侧 series 名称全集）
 // 说明: ST% 库存字段为 inv_qty；LTD 销售侧受模型加载窗口限制（见注意事项 7）；
 //       数量口径不涉及币种换算
 // 渠道: 销售侧分子全渠道）——整表 REMOVEFILTERS('Slicer_Platform_Selection') /
@@ -1143,6 +1242,10 @@ VAR __EndInvQty =
         CALCULATE(
             SUM('s02_inventory_stock_sales_detail_d'[inv_qty]),
             TREATAS(
+                VALUES('s02_trade_sku_data_d'[special_series]),
+                's02_inventory_stock_sales_detail_d'[special_series]
+            ),
+            TREATAS(
                 VALUES('s02_trade_sku_data_d'[spu_id]),
                 's02_inventory_stock_sales_detail_d'[spu_id]
             ),
@@ -1160,18 +1263,24 @@ VAR __EndInvQty =
             ),
             CALCULATE(
                 SUM('s02_inventory_stock_sales_detail_d'[inv_qty]),
-                NOT ISBLANK('s02_inventory_stock_sales_detail_d'[special_series])
-                    && LEN(TRIM('s02_inventory_stock_sales_detail_d'[special_series])) > 0,
+                TREATAS(
+                    VALUES('s02_trade_sku_data_d'[special_series]),
+                    's02_inventory_stock_sales_detail_d'[special_series]
+                ),
                 's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate
             )
         )
     )
 
-RETURN
+// ── 售罄率：销售数量与库存数量均为空 / 0 时 DIVIDE 返回空 ──
+VAR __Result =
     DIVIDE(
         __LtdSalesQty,
         __LtdSalesQty + __EndInvQty
     )
+
+RETURN
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0%;-#,##0%;0%
 ```
 
 ### 4.17 Series Sales SLS Amt Display（当期净销售金额显示）
@@ -1182,21 +1291,37 @@ Series Sales SLS Amt Display =
 // 度量值: Series Sales SLS Amt Display
 // 中文名: 当期净销售金额显示
 // Display Folder: Series Sales Performance\Formatting
-// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；BLANK 显示 "-"
+// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；页面 SLS Amt 列绑定本度量
 // 依赖: [Series Sales SLS Amt Value], Slicer_Currency_Selection[Currency_Symbol]
 // 数据格式: 币种符号 & #,##0（如 ¥1,000 / $1,000）
-// 说明: 本表格无 TopN 类视觉级金额筛选，当期无销售数据的行正常显示（各指标为 "-"），
-//       BLANK 统一显示 "-"（不返回 BLANK()，行显示与隐藏由维度值决定）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 保持返回 BLANK，不补 0）:
+//   方案一（当前启用）: 空值直接显示 币种符号 & 0，计算得到的 0 同样显示 币种符号 & 0
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [Series Sales SLS Amt Value]
+    VAR __RawValue = [Series Sales SLS Amt Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
     VAR __CurrencySymbol = SELECTEDVALUE(Slicer_Currency_Selection[Currency_Symbol], "¥")
-    RETURN
+    VAR __Text = __CurrencySymbol & FORMAT(__RawValue, "#,##0")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-    // 该行所有度量均为 BLANK() 时，通常会自动隐藏该行（包括层级行），需要所有指标都为 BLANK() 才会自动隐藏该行。
-            BLANK(),
-            __CurrencySymbol & FORMAT(__Value, "#,##0")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 币种符号 & 0 ──
+    IF(
+        __IsEmpty,
+        __CurrencySymbol & "0",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.18 Series Sales SLS Amt% Display（当期销售金额占比显示）
@@ -1207,17 +1332,36 @@ Series Sales SLS Amt% Display =
 // 度量值: Series Sales SLS Amt% Display
 // 中文名: 当期销售金额占比显示
 // Display Folder: Series Sales Performance\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，不含正号）；页面当前绑定数值 Value，本度量值作扩展
 // 依赖: [Series Sales SLS Amt% Value]
 // 数据格式: #,##0%（如 26%）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 空值当前按 0 返回，本分支在 Value 改回返回空时生效）:
+//   方案一（当前启用）: 空值直接显示 "0%"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [Series Sales SLS Amt% Value]
-    RETURN
+    VAR __RawValue = [Series Sales SLS Amt% Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
+    VAR __Text = FORMAT(__RawValue, "#,##0%")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0%")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 "0%" ──
+    IF(
+        __IsEmpty,
+        "0%",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.19 Series Sales SLS Unit Display（当期净销售数量显示）
@@ -1228,17 +1372,36 @@ Series Sales SLS Unit Display =
 // 度量值: Series Sales SLS Unit Display
 // 中文名: 当期净销售数量显示
 // Display Folder: Series Sales Performance\Formatting
-// 用途: integer 格式化（整数千分位）；BLANK 显示 "-"
+// 用途: integer 格式化（整数千分位）；页面当前绑定数值 Value，本度量值作扩展
 // 依赖: [Series Sales SLS Unit Value]
 // 数据格式: #,##0（如 1,234）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 空值当前按 0 返回，本分支在 Value 改回返回空时生效）:
+//   方案一（当前启用）: 空值直接显示 "0"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [Series Sales SLS Unit Value]
-    RETURN
+    VAR __RawValue = [Series Sales SLS Unit Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
+    VAR __Text = FORMAT(__RawValue, "#,##0")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 "0" ──
+    IF(
+        __IsEmpty,
+        "0",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.20 Series Sales SLS Unit% Display（当期净销售数量占比显示）
@@ -1249,17 +1412,36 @@ Series Sales SLS Unit% Display =
 // 度量值: Series Sales SLS Unit% Display
 // 中文名: 当期净销售数量占比显示
 // Display Folder: Series Sales Performance\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，不含正号）；页面当前绑定数值 Value，本度量值作扩展
 // 依赖: [Series Sales SLS Unit% Value]
 // 数据格式: #,##0%（如 26%）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 空值当前按 0 返回，本分支在 Value 改回返回空时生效）:
+//   方案一（当前启用）: 空值直接显示 "0%"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [Series Sales SLS Unit% Value]
-    RETURN
+    VAR __RawValue = [Series Sales SLS Unit% Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
+    VAR __Text = FORMAT(__RawValue, "#,##0%")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0%")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 "0%" ──
+    IF(
+        __IsEmpty,
+        "0%",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.21 Series Sales EOH Amt Display（当期期末库存金额显示）
@@ -1270,19 +1452,37 @@ Series Sales EOH Amt Display =
 // 度量值: Series Sales EOH Amt Display
 // 中文名: 当期期末库存金额显示
 // Display Folder: Series Sales Performance\Formatting
-// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；BLANK 显示 "-"
+// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；页面 EOH Amt 列绑定本度量
 // 依赖: [Series Sales EOH Amt Value], Slicer_Currency_Selection[Currency_Symbol]
 // 数据格式: 币种符号 & #,##0（如 ¥3,160 / $3,160）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 保持返回 BLANK，不补 0）:
+//   方案一（当前启用）: 空值直接显示 币种符号 & 0，计算得到的 0 同样显示 币种符号 & 0
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [Series Sales EOH Amt Value]
+    VAR __RawValue = [Series Sales EOH Amt Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
     VAR __CurrencySymbol = SELECTEDVALUE(Slicer_Currency_Selection[Currency_Symbol], "¥")
-    RETURN
+    VAR __Text = __CurrencySymbol & FORMAT(__RawValue, "#,##0")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-    // 该行所有度量均为 BLANK() 时，通常会自动隐藏该行（包括层级行），需要所有指标都为 BLANK() 才会自动隐藏该行。
-            BLANK(),
-            __CurrencySymbol & FORMAT(__Value, "#,##0")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 币种符号 & 0 ──
+    IF(
+        __IsEmpty,
+        __CurrencySymbol & "0",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.22 Series Sales EOH Amt% Display（当期期末库存金额占比显示）
@@ -1293,17 +1493,36 @@ Series Sales EOH Amt% Display =
 // 度量值: Series Sales EOH Amt% Display
 // 中文名: 当期期末库存金额占比显示
 // Display Folder: Series Sales Performance\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，不含正号）；页面当前绑定数值 Value，本度量值作扩展
 // 依赖: [Series Sales EOH Amt% Value]
 // 数据格式: #,##0%（如 26%）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 空值当前按 0 返回，本分支在 Value 改回返回空时生效）:
+//   方案一（当前启用）: 空值直接显示 "0%"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [Series Sales EOH Amt% Value]
-    RETURN
+    VAR __RawValue = [Series Sales EOH Amt% Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
+    VAR __Text = FORMAT(__RawValue, "#,##0%")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0%")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 "0%" ──
+    IF(
+        __IsEmpty,
+        "0%",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.23 Series Sales EOH Unit Display（当期期末库存数量显示）
@@ -1314,17 +1533,36 @@ Series Sales EOH Unit Display =
 // 度量值: Series Sales EOH Unit Display
 // 中文名: 当期期末库存数量显示
 // Display Folder: Series Sales Performance\Formatting
-// 用途: integer 格式化（整数千分位）；BLANK 显示 "-"
+// 用途: integer 格式化（整数千分位）；页面当前绑定数值 Value，本度量值作扩展
 // 依赖: [Series Sales EOH Unit Value]
 // 数据格式: #,##0（如 3,160）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 空值当前按 0 返回，本分支在 Value 改回返回空时生效）:
+//   方案一（当前启用）: 空值直接显示 "0"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [Series Sales EOH Unit Value]
-    RETURN
+    VAR __RawValue = [Series Sales EOH Unit Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
+    VAR __Text = FORMAT(__RawValue, "#,##0")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 "0" ──
+    IF(
+        __IsEmpty,
+        "0",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.24 Series Sales EOH Unit% Display（当期期末库存数量占比显示）
@@ -1335,17 +1573,36 @@ Series Sales EOH Unit% Display =
 // 度量值: Series Sales EOH Unit% Display
 // 中文名: 当期期末库存数量占比显示
 // Display Folder: Series Sales Performance\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，不含正号）；页面当前绑定数值 Value，本度量值作扩展
 // 依赖: [Series Sales EOH Unit% Value]
 // 数据格式: #,##0%（如 26%）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 空值当前按 0 返回，本分支在 Value 改回返回空时生效）:
+//   方案一（当前启用）: 空值直接显示 "0%"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [Series Sales EOH Unit% Value]
-    RETURN
+    VAR __RawValue = [Series Sales EOH Unit% Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
+    VAR __Text = FORMAT(__RawValue, "#,##0%")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0%")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 "0%" ──
+    IF(
+        __IsEmpty,
+        "0%",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.25 Series Sales AUR Display（当期件单价显示）
@@ -1356,19 +1613,37 @@ Series Sales AUR Display =
 // 度量值: Series Sales AUR Display
 // 中文名: 当期件单价显示
 // Display Folder: Series Sales Performance\Formatting
-// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；BLANK 显示 "-"
+// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；页面 AUR 列绑定本度量
 // 依赖: [Series Sales AUR Value], Slicer_Currency_Selection[Currency_Symbol]
 // 数据格式: 币种符号 & #,##0（如 ¥369 / $369）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 保持返回 BLANK，不补 0）:
+//   方案一（当前启用）: 空值直接显示 币种符号 & 0，计算得到的 0 同样显示 币种符号 & 0
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [Series Sales AUR Value]
+    VAR __RawValue = [Series Sales AUR Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
     VAR __CurrencySymbol = SELECTEDVALUE(Slicer_Currency_Selection[Currency_Symbol], "¥")
-    RETURN
+    VAR __Text = __CurrencySymbol & FORMAT(__RawValue, "#,##0")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-    // 该行所有度量均为 BLANK() 时，通常会自动隐藏该行（包括层级行），需要所有指标都为 BLANK() 才会自动隐藏该行。
-            BLANK(),
-            __CurrencySymbol & FORMAT(__Value, "#,##0")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 币种符号 & 0 ──
+    IF(
+        __IsEmpty,
+        __CurrencySymbol & "0",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.26 Series Sales MD Display（当期平均折扣显示）
@@ -1379,17 +1654,36 @@ Series Sales MD Display =
 // 度量值: Series Sales MD Display
 // 中文名: 当期平均折扣显示
 // Display Folder: Series Sales Performance\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，不含正号）；页面当前绑定数值 Value，本度量值作扩展
 // 依赖: [Series Sales MD Value]
 // 数据格式: #,##0%（如 32%）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 空值当前按 0 返回，本分支在 Value 改回返回空时生效）:
+//   方案一（当前启用）: 空值直接显示 "0%"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [Series Sales MD Value]
-    RETURN
+    VAR __RawValue = [Series Sales MD Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
+    VAR __Text = FORMAT(__RawValue, "#,##0%")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0%")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 "0%" ──
+    IF(
+        __IsEmpty,
+        "0%",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.27 Series Sales YTD SLS Unit Display（YTD净销售数量显示）
@@ -1400,17 +1694,36 @@ Series Sales YTD SLS Unit Display =
 // 度量值: Series Sales YTD SLS Unit Display
 // 中文名: YTD DCom净销售数量显示
 // Display Folder: Series Sales Performance\Formatting
-// 用途: integer 格式化（整数千分位）；BLANK 显示 "-"
+// 用途: integer 格式化（整数千分位）；页面当前绑定数值 Value，本度量值作扩展
 // 依赖: [Series Sales YTD SLS Unit Value]
 // 数据格式: #,##0（如 12,345）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 空值当前按 0 返回，本分支在 Value 改回返回空时生效）:
+//   方案一（当前启用）: 空值直接显示 "0"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [Series Sales YTD SLS Unit Value]
-    RETURN
+    VAR __RawValue = [Series Sales YTD SLS Unit Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
+    VAR __Text = FORMAT(__RawValue, "#,##0")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 "0" ──
+    IF(
+        __IsEmpty,
+        "0",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.28 Series Sales YTD ST% (Unit) Display（YTD售罄率%（数量）显示）
@@ -1421,17 +1734,36 @@ Series Sales YTD ST% (Unit) Display =
 // 度量值: Series Sales YTD ST% (Unit) Display
 // 中文名: YTD售罄率%（数量）显示
 // Display Folder: Series Sales Performance\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，不含正号）；页面当前绑定数值 Value，本度量值作扩展
 // 依赖: [Series Sales YTD ST% (Unit) Value]
 // 数据格式: #,##0%（如 58%）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 空值当前按 0 返回，本分支在 Value 改回返回空时生效）:
+//   方案一（当前启用）: 空值直接显示 "0%"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [Series Sales YTD ST% (Unit) Value]
-    RETURN
+    VAR __RawValue = [Series Sales YTD ST% (Unit) Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
+    VAR __Text = FORMAT(__RawValue, "#,##0%")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0%")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 "0%" ──
+    IF(
+        __IsEmpty,
+        "0%",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.29 Series Sales YTD ST% (Amt) Display（YTD售罄率%（金额）显示）
@@ -1442,17 +1774,36 @@ Series Sales YTD ST% (Amt) Display =
 // 度量值: Series Sales YTD ST% (Amt) Display
 // 中文名: YTD售罄率%（金额）显示
 // Display Folder: Series Sales Performance\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，不含正号）；页面当前绑定数值 Value，本度量值作扩展
 // 依赖: [Series Sales YTD ST% (Amt) Value]
 // 数据格式: #,##0%（如 61%）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 空值当前按 0 返回，本分支在 Value 改回返回空时生效）:
+//   方案一（当前启用）: 空值直接显示 "0%"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [Series Sales YTD ST% (Amt) Value]
-    RETURN
+    VAR __RawValue = [Series Sales YTD ST% (Amt) Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
+    VAR __Text = FORMAT(__RawValue, "#,##0%")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0%")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 "0%" ──
+    IF(
+        __IsEmpty,
+        "0%",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.30 Series Sales LTD SLS Unit Display（LTD净销售数量显示）
@@ -1463,17 +1814,36 @@ Series Sales LTD SLS Unit Display =
 // 度量值: Series Sales LTD SLS Unit Display
 // 中文名: LTD DCom净销售数量显示
 // Display Folder: Series Sales Performance\Formatting
-// 用途: integer 格式化（整数千分位）；BLANK 显示 "-"
+// 用途: integer 格式化（整数千分位）；页面当前绑定数值 Value，本度量值作扩展
 // 依赖: [Series Sales LTD SLS Unit Value]
 // 数据格式: #,##0（如 45,678）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 空值当前按 0 返回，本分支在 Value 改回返回空时生效）:
+//   方案一（当前启用）: 空值直接显示 "0"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [Series Sales LTD SLS Unit Value]
-    RETURN
+    VAR __RawValue = [Series Sales LTD SLS Unit Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
+    VAR __Text = FORMAT(__RawValue, "#,##0")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 "0" ──
+    IF(
+        __IsEmpty,
+        "0",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.31 Series Sales LTD ST% (Unit) Display（LTD售罄率%（数量）显示）
@@ -1484,17 +1854,36 @@ Series Sales LTD ST% (Unit) Display =
 // 度量值: Series Sales LTD ST% (Unit) Display
 // 中文名: LTD售罄率%（数量）显示
 // Display Folder: Series Sales Performance\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，不含正号）；页面当前绑定数值 Value，本度量值作扩展
 // 依赖: [Series Sales LTD ST% (Unit) Value]
 // 数据格式: #,##0%（如 72%）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 空值当前按 0 返回，本分支在 Value 改回返回空时生效）:
+//   方案一（当前启用）: 空值直接显示 "0%"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [Series Sales LTD ST% (Unit) Value]
-    RETURN
+    VAR __RawValue = [Series Sales LTD ST% (Unit) Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
+    VAR __Text = FORMAT(__RawValue, "#,##0%")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0%")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 "0%" ──
+    IF(
+        __IsEmpty,
+        "0%",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.32 Series Sales IsEmpty（行非空判定）
@@ -1509,23 +1898,23 @@ Series Sales IsEmpty =
 //       用于表格视觉级筛选器（IsEmpty = 1 仅显示有数据的行，
 //       排除当期 / YTD / LTD / 期末库存全空的行）
 // 依赖: SLS Amt / SLS Unit / EOH Amt / EOH Unit / YTD SLS Unit /
-//       LTD SLS Unit Value
-// 组合简化: SLS Amt 为空则 SLS Amt% 必为空（分子同源），占比类不单独判断，
-//       同理 SLS Unit% / EOH Amt% / EOH Unit% 依赖对应值指标；
-//       AUR（= Amt ÷ Unit）、MD（记录集同窗口）、ST%（= YTD / LTD 销售
-//       + 期末库存的组合）的空值均由上述原子指标的组合决定，不单独判断
+//       LTD SLS Unit Value（六个度量全部保留，判定范围不变）
+// 判定方式: 数量类 Value 空值已返回 0（COALESCE），ISBLANK 不再成立，
+//       改为 <> 0——空值与 0 等价（BLANK 与 0 比较按 0 处理），
+//       与原「为空」判定同义；六个指标全部为 0（含空值）时返回 0
+// 组合简化: 占比类（分子同源）与 AUR / MD / ST% 不单独判断，同原口径
 // 行粒度: (special_series, spu_id, spu_img_url) 三元组——判断在各行粒度
 //       评估，一对多异常时按 (spu, url) 记录集合判定
 // ========================================
     IF(
-        ISBLANK([Series Sales SLS Amt Value]) &&
-        ISBLANK([Series Sales SLS Unit Value]) &&
-        ISBLANK([Series Sales EOH Amt Value]) &&
-        ISBLANK([Series Sales EOH Unit Value]) &&
-        ISBLANK([Series Sales YTD SLS Unit Value]) &&
-        ISBLANK([Series Sales LTD SLS Unit Value]),
-        0,
-        1
+        [Series Sales SLS Amt Value] <> 0
+            || [Series Sales SLS Unit Value] <> 0
+            || [Series Sales EOH Amt Value] <> 0
+            || [Series Sales EOH Unit Value] <> 0
+            || [Series Sales YTD SLS Unit Value] <> 0
+            || [Series Sales LTD SLS Unit Value] <> 0,
+        1,
+        0
     )
 ```
 
@@ -1612,7 +2001,8 @@ Series Sales Row IsVisible =
 // 说明: 表格为 series > spu_id > spu_img_url 三层行并开启行小计；两个 Value 度量在
 //       明细行 / series 汇总行各自按当前行上下文取值（库存类已含 ISINSCOPE 分层桥接），
 //       行过滤在每一步层级上独立判断——某 series 当期无销售且无库存时，其汇总行与明细行一并隐藏；
-//       空值参与 <> 0 / > 0 比较时均不成立，按无数据处理，无需额外空值判断；
+//       EOH Unit Value 页面绑定数值列，空值返回 0（> 0 不成立），判定结果与返回空时一致；
+//       SLS Amt Value 保持返回空（<> 0 不成立），无需额外空值判断；
 //       ISNUMBER 判断用于兼容视觉对象挂载「空值变横杠」计算组的情况——
 //       计算项会把空值改写为文本 "-"，文本与数字比较恒为不相等且恒大于数字，
 //       不加判断时空值行会被错误保留；本表格不挂计算组，判断同样成立
@@ -1682,7 +2072,7 @@ RETURN
 | 33   | Series Sales Slicer IsVisible           | Visual Filters | 整数（0/1）   | 切片器项可见性（special_series 切片器视觉级筛选 = 1，仅展示当期有值项） |
 | 34 | Series Sales Row IsVisible             | Visual Filters | 整数（0/1）   | 表格行可见性（SLS Amt TY <> 0，EOH Unit TY > 0；表格视觉级筛选 = 1） |
 
-> 表格视觉对象值区域的绑定选择见 §7：15 列指标绑定 Display（文本格式化统一，金额列含动态币种符号），排序依据 Sort Key 置于最后一列并收窄列宽；如需为占比列配置数据条，可整体改绑对应 Value 度量并设置列格式（数值格式支持数据条，文本格式不支持）。切片器框定度量（序号 33）不进值区域，仅用于切片器视觉对象级别筛选。
+> 表格视觉对象值区域的绑定选择见 §7：金额类三列（SLS Amt / EOH Amt / AUR）绑定 Display（序号 17 / 21 / 25，文本含动态币种符号，空值显示 币种符号 & 0），其余 12 列绑定数值 Value（序号 3 / 4 / 5 / 7 / 8 / 9 / 11 ~ 16，空值返回 0，列格式用三段格式），排序依据 Sort Key 置于最后一列并收窄列宽；其余 Display 度量页面未使用，作扩展保留。切片器框定度量（序号 33）不进值区域，仅用于切片器视觉对象级别筛选。
 
 ---
 
@@ -1698,7 +2088,7 @@ RETURN
 │        sales_price, 6)）                                              │
 │  s02_inventory_stock_sales_detail_d（库存类，dt 日快照）              │
 │  字段: dt, division, special_series, spu_id, msrp_inv_amt,            │
-│        stock_inv_qty, inv_qty（无 platform / shop_name）              │
+│        msrp_inv_amt, inv_qty（无 platform / shop_name）              │
 └─────────────────────────────────────────────────────────────────────┘
 │ 两事实表间无模型关系（行维度值 TREATAS 显式桥接）
 │ Platform / Store Name / Division 等已建关系切片器自动传递
@@ -1725,8 +2115,9 @@ RETURN
 │  └─────────────┬────────────────────────────────────────────┘       │
 │                ▼                                                     │
 │  ┌──────────────────────────────────────────────────────────┐       │
-│  │ 15 列 Display（currency / integer / percent_0dp 格式化，  │       │
-│  │ BLANK 显示 "-"）                                         │       │
+│  │ 金额类 3 列 Display（currency 格式化，空值显示 币种符号 & 0）；│       │
+│  │ 数值类 12 列 Value（空值返回 0，三段数字格式）             │       │
+│  │ 其余 Display 作扩展保留                                   │       │
 │  └──────────────────────────────────────────────────────────┘       │
 │  ┌──────────────────────────────────────────────────────────┐       │
 │  │ Visual Filters（0/1）                                     │       │
@@ -1746,7 +2137,7 @@ RETURN
 │      [spu_img_url]（三层，图片列数据类别 = 图像 URL；                │
 │      行小计开启：series 汇总行；视觉级筛选器:                         │
 │      special_series 不为空 + IsEmpty = 1）                            │
-│  值: 15 列指标 Display                                                │
+│  值: 金额类 3 列 Display + 数值类 12 列 Value                  │
 │      + Sort Key（排序依据，最后一列收窄列宽，升序）                   │
 │  切片器: s02_trade_sku_data_d[special_series]（多选，                │
 │      视觉级筛选器 Slicer IsVisible = 1，仅展示当期有值项）            │
@@ -1761,8 +2152,8 @@ RETURN
 | ------------ | ------------------------------------------------------------------------------------------------ |
 | 行字段       | s02_trade_sku_data_d[special_series] > [spu_id] > [spu_img_url]（三层；spu_img_url 数据类别 = 图像 URL，行区域第三层图片列） |
 | 行小计       | 开启（series 汇总行，显示位置按表格格式面板小计位置设置；spu 层小计行同样被 ISINSCOPE(spu_id) 分支正确处理） |
-| 总计         | 按需（DAX 已兼容总计行：行维度值不传递，仅 series 非空全量汇总）                                 |
-| 值 1~15      | 15 列指标 Display 度量（§5 序号 17~31，文本格式化统一）                                         |
+| 总计         | 按需（DAX 已兼容总计行：按 trade 侧全部 series 名称匹配，= 各 series 行小计之和）               |
+| 值 1~15      | 金额类 3 列绑定 Display（§5 序号 17 / 21 / 25，文本含币种符号，空值显示 币种符号 & 0）；其余 12 列绑定数值 Value（序号 3 / 4 / 5 / 7 / 8 / 9 / 11 ~ 16，空值返回 0，列格式用三段格式，见 §7.1） |
 | 值 16        | [Series Sales Sort Key]（排序依据列，置于最后一列并收窄列宽）                                    |
 | 排序         | 点击 Sort Key 列标题按升序排序（行序 = series 金额降序 → series 内 AXC 金额降序 + 维度值决胜）  |
 | 视觉级筛选器 | s02_trade_sku_data_d[special_series] 不为空（排除空白 series 行）                                |
@@ -1771,11 +2162,33 @@ RETURN
 
 ### 7.1 绑定与排序说明
 
-- 15 列指标绑定 Display 度量（文本）：金额列含动态币种符号（列静态格式无法实现运行时符号切换，必须在 Display 层拼接）；BLANK 统一显示 "-"
+- 金额类三列（SLS Amt / EOH Amt / AUR）绑定 Display 度量（文本）：含动态币种符号（列静态格式无法实现运行时符号切换，必须在 Display 层拼接），空值显示 币种符号 & 0，极小负值补负号；原「BLANK 显示 "-"」写法保留为 RETURN 内注释
+- **各列绑定的度量与列格式**：
+
+| 页面列 | 绑定度量 | 列格式 | 空值显示 |
+| --- | --- | --- | --- |
+| SLS Amt | [Series Sales SLS Amt Display] | 文本度量，无需列格式 | 币种符号 & 0 |
+| SLS Amt% | [Series Sales SLS Amt% Value] | `#,##0%;-#,##0%;0%` | 0% |
+| SLS Unit | [Series Sales SLS Unit Value] | `#,##0;-#,##0;0` | 0 |
+| SLS Unit% | [Series Sales SLS Unit% Value] | `#,##0%;-#,##0%;0%` | 0% |
+| EOH Amt | [Series Sales EOH Amt Display] | 文本度量，无需列格式 | 币种符号 & 0 |
+| EOH Amt% | [Series Sales EOH Amt% Value] | `#,##0%;-#,##0%;0%` | 0% |
+| EOH Unit | [Series Sales EOH Unit Value] | `#,##0;-#,##0;0` | 0 |
+| EOH Unit% | [Series Sales EOH Unit% Value] | `#,##0%;-#,##0%;0%` | 0% |
+| AUR | [Series Sales AUR Display] | 文本度量，无需列格式 | 币种符号 & 0 |
+| MD | [Series Sales MD Value] | `#,##0%;-#,##0%;0%` | 0% |
+| YTD SLS Unit | [Series Sales YTD SLS Unit Value] | `#,##0;-#,##0;0` | 0 |
+| YTD ST% (Unit) | [Series Sales YTD ST% (Unit) Value] | `#,##0%;-#,##0%;0%` | 0% |
+| YTD ST% (Amt) | [Series Sales YTD ST% (Amt) Value] | `#,##0%;-#,##0%;0%` | 0% |
+| LTD SLS Unit | [Series Sales LTD SLS Unit Value] | `#,##0;-#,##0;0` | 0 |
+| LTD ST% (Unit) | [Series Sales LTD ST% (Unit) Value] | `#,##0%;-#,##0%;0%` | 0% |
+
+- **三段格式的作用**：第一段正数、第二段负数、第三段零值。数值 Value 空值已由 `COALESCE(__Result, 0)` 返回 0，落入第三段显示 0；负数按第二段格式化时取绝对值，极小负值（如 -0.3%）四舍五入后为 0 仍保留负号显示 "-0%"，不会显示成 "0%"；计算得到的 0 同样落入第三段
+- **不挂「空值变 0」计算组的原因**：表格值区域含数值列（Sort Key 排序依据、12 个数值 Value）与文本列（3 个 Display）混合，计算组会把数值列空值改写为文本，影响 Sort Key 排序与数值列格式；各度量已在内部处理空值，无需计算组
 - Image 列位于行区域第三层（spu_img_url 列的数据类别需设置为「图像 URL」）：正常一对一时行粒度即 spu、图片正常显示；series 汇总行跨多个 spu 无法确定唯一图片，显示为空；一对多异常时同一 spu 按 url 拆为多行（销售类指标按 (spu, url) 记录归属拆分，库存类指标为 spu 级值，见 §3.2）；spu_img_url 进入行轴后，占比分母的 REMOVEFILTERS(三列) 与 Sort Key 候选金额上卷均已覆盖该列（见 §3.3 / §3.4），占比与排名在三元组行粒度下正确计算
 - 排序依据 Sort Key 列必须位于值区域才能作为排序依据（无法隐藏，置于最后一列并收窄列宽）；Sort Key 名次严格唯一（金额降序 + 维度值升序决胜），升序行序与两级金额降序完全一致且金额并列行序确定；当期无金额行键值垫底排在全部有效行之后
 - series 汇总行 Sort Key = SeriesRank × 1,000,000 + 999,999（组内最后），与小计显示在组底部的形态一致；如后续将小计位置调整为组顶部，需同步将该编码改为 0（组内最前）
-- 如需为 SLS Amt% / SLS Unit% / EOH Amt% / EOH Unit% / MD / ST% 列配置条件格式数据条，需改绑对应 Value 度量并设置列格式（数据条仅支持数值绑定）
+- 占比 / MD / ST% 列已绑定数值 Value，可直接配置条件格式数据条（数据条仅支持数值绑定）；金额类三列为 Display 文本，不支持数据条，如需数据条需改绑对应 Value 并设置三段数字格式
 
 ### 7.2 special_series 多选切片器配置
 
@@ -1793,28 +2206,35 @@ RETURN
 
 ## 8. 注意事项
 
-1. **inv 表无渠道字段与 ST% 全渠道）**：s02_inventory_stock_sales_detail_d 无 platform / shop_name 字段，库存类全部指标（EOH 系列、ST% 库存加项）与库存占比分母不受 Platform / Store Name 筛选影响，仅受 date + 与 inv 表已建关系的商品维度切片器（Division）影响；销售类指标受 date + 渠道 + 商品维度筛选影响，**例外：ST% 销售侧（§24 / §25 / §27）为全渠道**——分子整表 `REMOVEFILTERS('Slicer_Platform_Selection')` / `REMOVEFILTERS('Slicer_Store_Name')`，与库存侧对齐（见注意事项 20）。series 汇总行的 EOH / ST% 覆盖 inv 表中该 series 全部库存（含 trade 侧无销售记录的 spu），可能大于表格内可见 AXC 行库存之和——行为符合口径（库存为时点全量，与渠道筛选无关）
+1. **inv 表无渠道字段与 ST% 全渠道）**：s02_inventory_stock_sales_detail_d 无 platform / shop_name 字段，库存类全部指标（EOH 系列、ST% 库存加项）与库存占比分母不受 Platform / Store Name 筛选影响，仅受 date + 与 inv 表已建关系的商品维度切片器（Division）影响；销售类指标受 date + 渠道 + 商品维度筛选影响，**例外：ST% 销售侧（§24 / §25 / §27）为全渠道**——分子整表 `REMOVEFILTERS('Slicer_Platform_Selection')` / `REMOVEFILTERS('Slicer_Store_Name')`，与库存侧对齐（见注意事项 20）。series 汇总行的 EOH / ST% 覆盖 inv 表中该 series 全部库存（含 trade 侧无销售记录的 spu），可能大于表格内可见 AXC 行库存之和——行为符合口径（库存为时点全量，与渠道筛选无关；v1.4 起库存侧按 trade 侧 series 名称匹配取数，会随 trade 侧筛选收窄，见注意事项 23）
 2. **行维度传递的层级判定**：库存类指标的 TREATAS 桥接依赖 ISINSCOPE(spu_id) / ISINSCOPE(special_series) 判定行层级（明细 / 汇总 / 总计三分支）。若后续在行区域增删字段或调整层级，需同步复核各库存类度量的分支判定
 3. **期末时点只取单日**：EOH 系列与 ST% 库存加项取 end period 范围内最后一个快照日的单日值；快照表按日存储，对整段区间求和会把库存重复计数。快照缺数时在 end period 窗口内自动回退到最近一天（口径定义为 this period 最后一天）
 4. **快照日 REMOVEFILTERS 机制**：`__EndPeriodDate` 用 // ── 期末日期：end period 最后一天 = Max_This 表 TimeFrame_Max（直接单日过滤）──
 VAR __EndPeriodDate = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
-5. **占比分母为全量有效 series**：SLS Amt% / SLS Unit% 分母经 REMOVEFILTERS(三列：series / spu_id / spu_img_url) 上卷至全部有效 series 商品（含表格未显示行），同时显式重加 series 非空条件（视觉级「不为空」筛选被 REMOVEFILTERS 移除后必须还原，否则空白 series 金额混入分母、占比偏小；spu_img_url 行筛选必须一并移除，否则分母被当前行 url 筛选收窄为分子自身、占比恒 100%）；EOH Amt% / EOH Unit% 分母为 inv 表全量有效 series（显式非空）。全部 AXC 行占比加总小于 100%
+5. **占比分母为全量有效 series**：SLS Amt% / SLS Unit% 分母经 REMOVEFILTERS(三列：series / spu_id / spu_img_url) 上卷至全部有效 series 商品（含表格未显示行），同时显式重加 series 非空条件（视觉级「不为空」筛选被 REMOVEFILTERS 移除后必须还原，否则空白 series 金额混入分母、占比偏小；spu_img_url 行筛选必须一并移除，否则分母被当前行 url 筛选收窄为分子自身、占比恒 100%）；EOH Amt% / EOH Unit% 分母为 inv 表中 series 名称落在 trade 侧 series 全集内的记录（ALLSELECTED(三列) 取 series 全集 + TREATAS 名称匹配，与分子同口径）。全部 AXC 行占比加总小于 100%
 6. **Sort Key 排名语义与粒度上卷**：两级 RANK 的 ORDERBY 均为金额降序 + 维度值升序决胜——金额相同的行因维度值不同而名次相邻不并列（金额 [100, 95, 95, 90] → 排名 [1, 2, 3, 4]），名次严格连续唯一；金额展示值经四舍五入，肉眼相同不代表底层并列。L2 的 series 内排名依赖 relation `ALL(spu_id)` 仅移除 spu_id 列筛选、保留当前行 series 筛选（行区域字段顺序变化不影响该机制，series 筛选始终存在于明细行上下文）；行区域含 spu_img_url 时，候选金额必须按排名粒度上卷——L1 候选 CALCULATE 内 REMOVEFILTERS(spu_id, spu_img_url)（series 粒度）、L2 候选 CALCULATE 内 REMOVEFILTERS(spu_img_url)（spu 粒度），否则候选集被当前行子级筛选收窄为自身、名次恒 1；一对多异常时同一 spu 的多个 url 行共享同一 L2 名次，行序由表格呈现确定
 7. **YTD / LTD 的模型加载窗口限制**：Power Query 取数窗口为 trade `(2026-03-29 ~ 2026-09-26) ∪ (2025-03-30 ~ 2025-09-27)`、inv `(2026-03-29 ~ 2026-07-25) ∪ (2025-03-30 ~ 2025-07-26)`。LTD「开店以来」与 YTD「财年第一天起」在模型中实际统计范围为窗口 ∩ 口径区间：财年第一天早于窗口起点时 YTD ≈ This Period；LTD 仅含窗口内两段日期。窗口外历史数据不在模型中，如需全量 LTD / YTD 口径需扩窗重新取数。测试 SQL 默认附加相同窗口条件与 Power BI 模型值对齐，去窗口即为全量口径
 8. **日期筛选器依赖**：SELECTEDVALUE(Slicer_Time_Frame_Min_This[TimeFrame_Min]) 等依赖日期切片器保持单选且必选；切片器未选或多选时时间边界为 BLANK，指标不可用（与看板既有日期筛选器使用方式一致）；YTD 区间起点依赖 Slicer_Time_Frame_Max_This[Fiscal_Year_First_Day]（取数时按 TimeFrame_Min 落入的财年区间生成，切片器单选时随行返回对应财年第一天）
 9. **币种换算层次**：SLS Amt / EOH Amt / AUR 的 Value 层输出当前币种金额（原始 RMB ÷ Currency_ExchangeRate），Display 层仅拼接币种符号；占比类（Amt% / Unit% / MD / ST%）分子分母均为原始 RMB 聚合（不经换算），占比不受币种选择影响。数据源仅存储 RMB，USD 汇率动态取自数仓 dim_t00_currency 表（随数据刷新自动更新）
-10. **DIVIDE 空值保护**：占比分母（全量汇总）为空或 0 时 DIVIDE 返回 BLANK，显示 "-"；金额 / 数量类 Value 在对应期间（或快照日）无记录时 SUM 返回 BLANK，显示 "-"；AUR 分母（数量）为空 / 0 时返回 BLANK；MD 吊牌金额为空 / 0 时返回 BLANK；ST% 分子与库存加项均为 BLANK 时 DIVIDE 返回 BLANK
-11. **ST% 库存字段区分**：§24 / §25 / §27 ST% 的库存分母字段为 inv_qty（库存数量），§19 EOH Unit 的字段为 stock_inv_qty（在库库存数量），二者语义不同，按口径文档字段名分别使用，调整时不可混用
+10. **DIVIDE 空值保护**：占比分母（全量汇总）为空或 0 时 DIVIDE 返回空；数量类 Value 在对应期间（或快照日）无记录时 SUM 返回空；AUR 分母（数量）为空 / 0 时 DIVIDE 返回空；MD 吊牌金额为空 / 0 时计算结果为空；ST% 分子与库存加项均为空时 DIVIDE 返回空。页面绑定数值列的 12 个 Value 在 RETURN 处用 `COALESCE(__Result, 0)` 把空值转为 0，列格式三段式显示 0；金额类 Value（SLS Amt / EOH Amt / AUR）保持返回空，由 Display 层显示 币种符号 & 0（见注意事项 22）
+11. **库存数量字段**：EOH Unit / EOH Unit% 与 ST% (Unit) 的库存加项统一取 `s02_inventory_stock_sales_detail_d[inv_qty]`（库存数量），库存金额仍取 `msrp_inv_amt`；度量名称不变
 12. **DAX 语法规范**：文本常量使用双引号，单引号仅用于表名，列名使用方括号；与口径文档存在争议时一切以口径文档为准
 13. **RANK 窗口函数版本要求与无金额候选排除**：RANK / ORDERBY 为 Power BI Desktop 2022 年 9 月引入的窗口函数，旧版本不可用；RANK 无 value 参数，当前行经 ORDERBY 中的 relation 列与 relation 行匹配确定名次。两级 relation 均排除当期无金额候选——无金额候选不占名次，避免其排序位置（BLANK 在 ORDERBY 中的默认排序方向随引擎实现）使有效行名次整体偏移；当前行当期无金额时 Sort Key 键值垫底（外层 IF 显式拦截）
 14. **行小计口径**：series 汇总行 = 该 series 下全部 AXC 的上卷汇总——销售类指标（SLS / AUR / MD / YTD / LTD）为 series 粒度汇总或加权值（AUR = 总金额 ÷ 总数量、MD = 1 − 总折扣 ÷ 总吊牌）；库存类指标为 inv 表中该 series 全部库存的 TREATAS 汇总（含 trade 侧无销售记录的 spu）；占比分母不随行层级变化（始终全量有效 series）。汇总行的显示位置由表格格式面板控制，Sort Key 编码与之匹配（组内最后）
 15. **spu_img_url 行维度与一对多异常**：行粒度为 (special_series, spu_id, spu_img_url) 三元组，spu_id 与 spu_img_url 正常一对一（行粒度即 spu）；一对多异常时同一 spu 按 url 拆为多行——销售类指标按 (spu, url) 记录集合拆分（历史换图的记录按各自 url 归属）、库存类指标为 spu 级值（url 行显示该 spu 全部库存，inv 表 url 与 trade 表 url 不保证同步，按 (spu, url) 双列传递存在库存漏计风险，故不拆分）；Sort Key 中同一 spu 的多个 url 行共享 (SeriesRank, SpuRank)（L2 候选金额为 spu 粒度），键值相同行序由表格呈现确定
-16. **IsEmpty 行可见性筛选**：[Series Sales IsEmpty] 为 1 的视觉级筛选器仅显示有数据的行（当期 / YTD / LTD / 期末库存任一非空）；判断组合按分子依赖简化——SLS Amt 为空则 SLS Amt% 必为空（占比类不单独判断），同理 SLS Unit% / EOH Amt% / EOH Unit%，AUR / MD / ST% 的空值由原子指标组合决定；全部核心指标为空的行返回 0 被筛选器排除。行过滤改用 `[Series Sales Row IsVisible]`（§4.34）后，不要再同时挂 IsEmpty。
-17. **special_series 切片器的影响范围**：切片器绑定 trade 表列，选择后销售类指标（SLS / AUR / MD / YTD / LTD 销售侧）与行轴自动收紧；库存类指标不受影响——inv 表无模型关系，明细行经 TREATAS(spu_id) 取值、汇总行经 TREATAS(special_series) 取值，值本身与切片器无关；库存占比分母（§18 / §20）与表格总计行的库存汇总不受切片器影响（分母口径为 inv 表全量有效 series）。如需库存侧也跟随切片器，须在对应分支 / 分母加 `KEEPFILTERS(TREATAS(VALUES('s02_trade_sku_data_d'[special_series]), 's02_inventory_stock_sales_detail_d'[special_series]))`，属口径变更需先与业务确认
+16. **IsEmpty 行可见性筛选**：[Series Sales IsEmpty] 为 1 的视觉级筛选器仅显示有数据的行（当期 / YTD / LTD / 期末库存任一有值）。判定范围不变，仍为 SLS Amt / SLS Unit / EOH Amt / EOH Unit / YTD SLS Unit / LTD SLS Unit 六个 Value；数量类 Value 空值已返回 0，`ISBLANK` 不再成立，改为 `<> 0`（空值按 0 处理，与原「为空」判定同义），六个指标全部为 0（含空值）时返回 0。占比类（分子同源）与 AUR / MD / ST% 不单独判断，同原口径。行过滤改用 `[Series Sales Row IsVisible]`（§4.34）后，不要再同时挂 IsEmpty。
+17. **special_series 切片器的影响范围**：切片器绑定 trade 表列，选择后销售类指标（SLS / AUR / MD / YTD / LTD 销售侧）与行轴自动收紧；库存类指标自 v1.4 起按 trade 侧 series 名称匹配取数（明细行 series + spu_id、汇总行与总计行按 series 名称），因此会随切片器收窄——切片器外的 series，其库存不再出现在表格、总计行与库存占比分母中（inv 侧 series 名称不在 trade 侧 series 全集内的记录一律不计入）。
 18. **占比分母与切片器的关系**：SLS Amt% / SLS Unit% 分母 `REMOVEFILTERS(special_series, spu_id, spu_img_url)` 会一并移除切片器在 special_series 上的筛选，占比仍以**全量有效 series** 为分母（符合「移除表格中所有维度字段」口径，选中部分 series 后占比合计 < 100%）。如需改为「所选 series 内占比」，将分母的 `REMOVEFILTERS(三列)` 改为 `REMOVEFILTERS(spu_id, spu_img_url) + ALLSELECTED('s02_trade_sku_data_d'[special_series])`（ALLSELECTED 还原切片器选择、仅移除当前行 series 筛选），并同步更新口径文档
 19. **切片器项显示的实现方式与兼容性**：「仅展示当期有值项」依赖度量做的**视觉对象级别筛选**（切片器 →「此视觉对象上的筛选器」→ [Series Sales Slicer IsVisible] = 1）。该方式要求度量在切片器项上下文逐项求值（Power BI Desktop 2022 年及以后版本可用）；若个别旧版本不生效，可退化为对切片器项不做限制、由表格 IsEmpty 筛选保证空白行不显示，或改用 Power Query 生成的 series 维度表（静态标记，无法随日期动态收敛，不推荐）。另：已选 series 在日期区间切换后若无数据，其项虽被隐藏但选择可能保留在筛选器状态中，需用户重新选择或点「清除筛选」
 20. **ST% 全渠道口径**：§24 / §25 / §27 销售侧分子在原有时间条件前追加整表 `REMOVEFILTERS('Slicer_Platform_Selection')`、`REMOVEFILTERS('Slicer_Store_Name')`——两张渠道维度表与 `s02_trade_sku_data_d` 为一对多关系，全局 Platform / Store Name 切片器的筛选会经关系传导到 sales 侧聚合，仅库存侧天然全渠道会造成分子分母口径不一致（分数随渠道失真）。REMOVEFILTERS 必须作用于渠道维度表**整表**（维度表含 sort_order 按列排序字段，列级写法剥离不净），**不可写 `REMOVEFILTERS(事实表)`**（会把行维度 series / spu_id / spu_img_url 及商品维度经关系传播的筛选一并清掉）。改动仅影响三个 ST% 度量，其余销售类指标（SLS Amt / Unit / 占比 / AUR / MD / YTD·LTD SLS Unit）渠道行为不变；ST% 结果不再随渠道切片器变化
 21. **表格行过滤**：表格视觉对象级别筛选 `[Series Sales Row IsVisible] = 1`（§4.34），判断条件为 `[SLS Amt TY] <> 0 OR [EOH Unit TY] > 0`；本模块不涉及同期 / 上期的行过滤。
-    - **隐藏范围**：整行为空、整行为 0、有 0 有空的行都被隐藏；保留行内的空值由各 Display 度量值显示 "-"，0 显示 0。
+    - **隐藏范围**：整行为空、整行为 0、有 0 有空的行都被隐藏；保留行内的空值由各列按绑定方式显示 0（数值 Value 列显示 0 / 0%，金额 Display 列显示 币种符号 & 0）。
     - **三层行的表现**：表格为 series > spu_id > spu_img_url 三层行并开启行小计，行过滤在明细行和 series 汇总行上各自判断。某个 series 当期无销售金额且期末库存数量不大于 0 时，它的汇总行和明细行会一并隐藏。
-    - **排序**：排序依据仍是 Sort Key 度量，展示列使用 Display 度量值，不需要使用计算组。
+    - **排序**：排序依据仍是 Sort Key 度量，不需要使用计算组。
+    - **与 EOH Unit Value 补 0 的关系**：[Series Sales EOH Unit Value] 空值返回 0 后，`> 0` 不成立，行过滤结果与返回空时一致，Row IsVisible 无需改动。
+22. **空值显示 0 的实现方式**：页面绑定数值列的 12 个 Value（SLS Amt% / SLS Unit / SLS Unit% / EOH Amt% / EOH Unit / EOH Unit% / MD / YTD SLS Unit / YTD ST% (Unit) / YTD ST% (Amt) / LTD SLS Unit / LTD ST% (Unit)）在 RETURN 处 `COALESCE(__Result, 0)`，列格式用三段数字格式；金额类三列绑定 Display，空值显示 币种符号 & 0 并对极小负值补负号；金额类 Value、Sort Key、Slicer IsVisible、Row IsVisible 保持不补 0。页面未使用的 12 个 Display 度量同步改为空值显示固定文本（百分比 0% / 整数 0），原「BLANK 显示 "-"」写法保留为 RETURN 内注释。
+23. **明细行库存双维度匹配（v1.4）**：明细行的库存类取值（EOH Amt / EOH Amt% 分子 / EOH Unit / EOH Unit% 分子 / 三个 ST% 的库存加项）由单按 `spu_id` 改为 `TREATAS(trade[special_series] → inv[special_series])` + `TREATAS(trade[spu_id] → inv[spu_id])` 双维度匹配，以销售表的 series / spu 组合为准；series 汇总行仍按 `special_series` 名称匹配，总计行仍取 inv 侧 series 非空全量。
+    - **原因**：两表 `special_series` 存在名称不一致（如 trade `...FY26-618 linen`、inv `...FY26-618 linen capsule`；`FY26-MLB` / `FY26-SS MLB` 等），单按 spu_id 时明细有值而 series 小计按名称匹配不到，行小计与明细对不上。
+    - **影响**：inv 侧 series 名称与 trade 不一致或为空的 spu，其库存不再计入明细行（显示 0），明细之和 = series 行小计；总计行同样按 trade 侧 series 名称匹配，Total = 各 series 行小计之和。
+    - **总计行的连带影响**：总计行由「inv 侧 series 非空全量」改为「series 名称落在 trade 侧 series 全集内」，因此 Total 会随 trade 侧筛选（渠道、商品维度、special_series 切片器）收窄——原口径下库存侧不受渠道影响；inv 侧 series 名称不在 trade 侧的库存不再计入 Total。
+    - **库存占比分母同口径**：EOH Amt% / EOH Unit% 分母同步改为「series 名称落在 trade 侧 series 全集内」（`ALLSELECTED(三列)` 取 series 全集后 TREATAS 名称匹配；分母必须移除行维度筛选，否则明细行分母被收窄为自身 series、占比恒 100%）。至此库存侧全部（明细 / 汇总 / 总计 / 占比分母）统一为 trade 侧 series 名称匹配口径，Total 行占比回到 100%，库存侧随 trade 侧筛选收窄。

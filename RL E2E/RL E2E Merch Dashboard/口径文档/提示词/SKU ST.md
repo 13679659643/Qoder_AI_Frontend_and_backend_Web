@@ -127,3 +127,12 @@ VAR __EndPeriodDate_LY = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max_
 
 // ── Last period筛选 期末日期（LP）：end period LP 最后一天 = Max_Last 表 TimeFrame_Max（直接单日过滤）──
 VAR __EndPeriodDate_LP = SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Max])
+
+
+# SKU Sales Tracking 2 Top Color Sales Performance 第七轮提示词:
+D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Merch Dashboard\SKU Sales Tracking\2 Top Color Sales Performance\Top_Color_Sales_Performance_table.md
+这个也改一下，有点区别是这个已经有计算SLS Amt vs LP了，所以这一类要求就不用改动就，只改动EOH等其他需求，由于页面上都是用的Display，这里不存在度量排序情况，因为已经有Rank列，并且隐藏了列宽作为固定排序了，所以Value是不是不需要改动，只在Display改动就行。
+
+# SKU Sales Tracking 4 Series Sales Performance 第八轮提示词:
+D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Merch Dashboard\SKU Sales Tracking\4 Series Sales Performance\Series_Sales_Table.md
+这个也改，没有lp、ly，还是只改涉及到的部分就行，除了金额拼接的我是用的Display，应该是有三个，其余我都用的Value，所以是可以直接表格，页面绑定数值类 Value：数值类 Value 空值返回 0（COALESCE(__Result, 0)），表格列格式用三段数字格式，如 #,##0;-#,##0;0、#,##0.0;-#,##0.0;0.0、#,##0%;-#,##0%;0%。这个方案，可以解决极小值符号和空值显示0的问题对不，那么Series Sales IsEmpty应该也需要改动，有些指标空值变0后，就不存在为空的情况了。

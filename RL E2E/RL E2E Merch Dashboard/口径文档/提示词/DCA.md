@@ -280,3 +280,37 @@ Weeks Cover > 均值，单个sku的weeks_cover值和上述逻辑一致，主要�
 8、此外OPP中OPP SKUs Qualify度量我应该是没用的，我直接在视觉对象筛选框OPP SKUs SKU Rank度量小于等于3和大于0去过滤的TOP3，这是你之前的方案，你看是不是正确的。
 9、OPP的判断，比如售罄率(ST%) < 均值，其中均值之前是该分组下所有的SKU，现在就是所有的SPU了，记得写上必要注释，我有点看不懂你怎么比较的dax。
 综合上述信息，修改调整D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Merch Dashboard\Dimension Cross Analysis\6 Top & OPP SKUs Analysis\Top_SKUs_Analysis_Table.md和D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Merch Dashboard\Dimension Cross Analysis\6 Top & OPP SKUs Analysis\OPP_SKUs_Analysis_Table.md；并写入日志信息对应模块，不懂就问，目前整体就是改为AXC颗粒度。
+
+
+# DCA UAT  Platform Merchandising Performance 提示词2026-12-22:
+D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Merch Dashboard\Dimension Cross Analysis\5 Platform Merchandising Performance
+现在修改下一个模块，这个文件中有三个文件，一个是维度表用于矩阵，一个是矩阵的解决方案，一个是卡片图的五个指标。
+和上述处理类似但有差异，上述是表格，这里是矩阵和卡片，直接在原始dax中修改，不要修改度量名称，因为我已经在页面上配置了，针对极小值的情况解决，amt%改为对应的amt的lp/ly，也就是金额的lp/ly，格式为百分比一位小数，而不是占比的lp/ly，空值根据数据格式返回对应的0格式，比如$0、0、0%，百分比直接返回0%就行，空值变的0就不用小数位了。逻辑还是和上述处理相似，其余度量逻辑别改，该写入日志的写入日志。
+
+# DCA UAT  Handbags & Outwear Sales Performance 提示词2026-12-23:
+D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Merch Dashboard\Dimension Cross Analysis\7 Handbags Sales Performance\Handbags_&_Outwear_ms.md
+D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Merch Dashboard\Dimension Cross Analysis\7 Handbags Sales Performance\Dim_ColMetric_Handbags&Outwear_Sales_ms.md
+这个也是矩阵和上述处理逻辑一致，EOH为时间范围看this period最后一天inv_qty，包括LP也要改为inv_qty；
+存在Amt vs LP是TTL的，其他的Amt%是各平台店铺，所以Amt% vs LP改为Amt vs LP，数据类型percent_0dp；
+其余逻辑和上述一致。
+不懂就问。
+
+# DCA UAT  Handbags Sales Analysis by Dimension 提示词2026-12-23:
+D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Merch Dashboard\Dimension Cross Analysis\8 Handbags Sales Analysis by Dimension\Handbags_Sales_ms.md
+这个文件也是一样的修改，不过这里是表格，不是矩阵的方案格式，由于我页面上都是用的Display作为表字段，所以极小值以及空值为0应该只需要处理Display就行了，如果格式是百分比整数，度量为空就直接为0%，不为空再进行格式化，这样是不是如果后续计算值要求为一位小数，就可以和空值的0区别开了。
+除此，Value中EOH 取数字段`stock_inv_qty` 改为`inv_qty` ，仍取 This Period 最后一天Amt% vs LP相关改为Amt vs LP还是和上述一样，但是不要改度量名称，表格和矩阵不一样，我已经在页面配置了，改了名称需要重新拉取度量配置。
+
+# DCA UAT  Handbags Sales Analysis by Dimension 提示词2026-12-23:
+D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\模版复用\资源库\知识库\PBI页面展示格式指南（表格与矩阵的空值、零值处理）.md中的表格：每个指标一个显示度量值部分，FORMAT(COALESCE(__Value, 0), __Format)，空值是跟着本身格式走了，即需求为一位小数，空白变得0也是一位小数，这个没法和计算结果为0得区别开呀，是不是需要改一下，此外把这个点加入上述对应的全局技能、项目技能等，这个空白变0，不是每次必须的哦，是要有这个需求的时候，才要注意这些问题，看写在哪儿合适。
+
+
+# DCA UAT  Handbags Sales Analysis by Dimension 提示词2026-12-23:
+D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Merch Dashboard\Dimension Cross Analysis\6 Top & OPP SKUs Analysis\Top_SKUs_Analysis_Table.md
+D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Merch Dashboard\Dimension Cross Analysis\6 Top & OPP SKUs Analysis\OPP_SKUs_Analysis_Table.md
+这两个解决方案，不涉及lp/ly但是需要把涉及的EOH改掉，取数字段`stock_inv_qty` 改为`inv_qty`。
+页面我都用户的Value，所以这个是需要改的，
+Display没用到，也拓展性的一起改了吧。
+空值返回 0（COALESCE(__Result, 0)），表格列用三段数字格式
+表格同时含数值列与文本列，不挂「空值变 0」计算组（会把文本列也变成 0）
+文本类（属性度量）空值返回 "-"，直接进表格，比如Top SKUs Price，这个还带金额符合。
+和D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Merch Dashboard\Dimension Cross Analysis\4 Item Stockout & Slow Mover Alert\Item_Stockout_Table.md解决方案处理很像。

@@ -1,6 +1,6 @@
 # Platform Merchandising Performance 卡片图 KPI 解决方案
 
-> **版本**: v1.2（vs LP 基线的商品维度改为上年同季：`Platform Merchandising Card SLS Amt% vs LP Value` 的 LP 分子 / LP 分母两处聚合解除 Slicer_Product_Type 对事实表的筛选，改按事实表 product_type_prev 过滤；无行维度，分子分母共用同一 prev 过滤器；度量名称不变）。v1.1（品牌筛选器断开维度改造：Slicer_Label → Slicer_Label_Default_Value，VALUES + IN 显式过滤 sales / a05，默认值 "M Polo" 由报表保存时切片器初始选中状态实现）
+> **版本**: v1.3（vs LP 改为 SLS Amt 金额同比：`Platform Merchandising Card SLS Amt% vs LP Value` = 本期金额 / 同期金额 − 1，Display 输出百分比一位小数；五个 Display 空值显示 0% 并处理极小负值；度量名称不变）。v1.2（vs LP 基线的商品维度改为上年同季：`Platform Merchandising Card SLS Amt% vs LP Value` 的 LP 分子 / LP 分母两处聚合解除 Slicer_Product_Type 对事实表的筛选，改按事实表 product_type_prev 过滤；无行维度，分子分母共用同一 prev 过滤器；度量名称不变）。v1.1（品牌筛选器断开维度改造：Slicer_Label → Slicer_Label_Default_Value，VALUES + IN 显式过滤 sales / a05，默认值 "M Polo" 由报表保存时切片器初始选中状态实现）
 > **模块**: RL E2E Merch Dashboard - Dimension Cross Analysis Tab - Platform Merchandising Performance（子模块八，卡片图衍生场景）
 > **关联口径**: 口径文档/口径Markdown格式/Dimension Cross Analysis.md - 子模块八：Platform Merchandising Performance（§34-§39）+ 口径文档/口径Markdown格式/actual除target逻辑详情.md（TAR 类指标五粒度规则）
 > **数据底表（销售类）**: a02_e2e_product_performance_sales_summary_d
@@ -18,7 +18,7 @@ Platform Merchandising Performance 卡片图 KPI：五个指标以独立卡片�
 | 指标 | 计算逻辑 | 数据类型 |
 | ---- | -------- | -------- |
 | SLS Amt% | 单个 framework 销售金额 / 全部 framework 销售金额（This Period 区间） | percent_1dp |
-| SLS Amt% vs LP | SLS Amt% This - SLS Amt% Last（占比差值，×10000 转 bp 在 Display 层） | delta_bp |
+| SLS Amt% vs LP | SLS Amt This / SLS Amt Last − 1（金额同比，原始比率；Display 层格式化为百分比一位小数） | percent_1dp |
 | TAR ACH% | This actual / This target（date to date，全粒度） | percent_1dp |
 | MTD TAR Progress | This actual / 分母区间 target（随时间粒度分支） | percent_1dp |
 | YTD TAR Progress | This actual / 分母区间 target（随时间粒度分支） | percent_1dp |
@@ -39,7 +39,7 @@ Platform Merchandising Performance 卡片图 KPI：五个指标以独立卡片�
 - **分子**：视觉对象筛选固定单选 framework + 页面筛选器（关系自动传导），This Period 区间 `sum(net_sales_amt)`
 - **分母**：`ALLSELECTED(Slicer_Framework[framework], Slicer_Framework[sort_order])` 移除视觉对象内部的 framework 筛选、保留页面级外部切片器，This Period 区间全部 framework 合计——占比 = 单个 framework 占总 framework 的比值
 - **两列 ALLSELECTED 的原因**：framework 按 sort_order 按列排序（Sort by Column），视觉对象筛选器的 framework 筛选在引擎查询中以 framework + sort_order 组合筛选形式落地，单列 `ALLSELECTED(Slicer_Framework[framework])` 无法剥离组合筛选中的 sort_order 部分——筛选残留导致分母恒等于分子（占比恒 100%），必须同时 ALLSELECTED 两列
-- vs LP 双期同构：This 占比与 Last 占比均按此分子分母口径，差值 = This 占比 - Last 占比
+- vs LP 为金额同比：本期金额与同期金额均按单 framework 分子口径取数（本期 This Period 区间、同期 Last Period 区间 + 上年同季 product_type_prev），同比 = 本期金额 / 同期金额 − 1，不涉及 ALLSELECTED 分母
 
 ### 1.4 TAR 类指标口径（actual ÷ target）
 
@@ -83,7 +83,8 @@ TAR ACH% / MTD TAR Progress / YTD TAR Progress Value
     ↓
 各指标 Display
     ←  percent_1dp：FORMAT(__Value, "#,##0.0%")
-       delta_bp：FORMAT(__Value * 10000, "#,##0") & "bp"（×10000 在 Display 层，卡片无 Y 轴）
+       percent_1dp（vs LP）：IF(正数, "+", "") & FORMAT(__Value, "#,##0.0%")（金额同比，含正号）
+       空值显示 0%（不带小数位）；极小负值补负号
 ```
 
 ### 2.2 度量值清单
@@ -92,8 +93,8 @@ TAR ACH% / MTD TAR Progress / YTD TAR Progress Value
 | ---- | ---------- | -------------- | ---- |
 | 1 | Platform Merchandising Card SLS Amt% Value | Card KPIs\Values | percent_1dp |
 | 2 | Platform Merchandising Card SLS Amt% Display | Card KPIs\Display | percent_1dp |
-| 3 | Platform Merchandising Card SLS Amt% vs LP Value | Card KPIs\Values | delta_bp |
-| 4 | Platform Merchandising Card SLS Amt% vs LP Display | Card KPIs\Display | delta_bp |
+| 3 | Platform Merchandising Card SLS Amt% vs LP Value | Card KPIs\Values | percent_1dp |
+| 4 | Platform Merchandising Card SLS Amt% vs LP Display | Card KPIs\Display | percent_1dp |
 | 5 | Platform Merchandising Card TAR ACH% Value | Card KPIs\Values | percent_1dp |
 | 6 | Platform Merchandising Card TAR ACH% Display | Card KPIs\Display | percent_1dp |
 | 7 | Platform Merchandising Card MTD TAR Progress Value | Card KPIs\Values | percent_1dp |
@@ -172,16 +173,25 @@ Platform Merchandising Card SLS Amt% Display =
 // Display Folder: Platform Merchandising Performance\Card KPIs\Display
 // 用途: 卡片图 SLS Amt% 格式化显示，percent_1dp：百分比一位小数，不含正号
 // 依赖: [Platform Merchandising Card SLS Amt% Value]
-// 空值规则: BLANK 返回 BLANK()（卡片显示空白）
+// 空值规则: 两套写法二选一（见 RETURN）——当前启用「空值显示 0%」，原「返回 BLANK()」写法以注释保留
 // ========================================
     VAR __Value = [Platform Merchandising Card SLS Amt% Value]
+    VAR __Text = FORMAT(COALESCE(__Value, 0), "#,##0.0%")    // 26.5%
 
     RETURN
+        // ── 方案一（启用）：空值显示 0%（空值不带小数位）──
         IF(
             ISBLANK(__Value),
-            BLANK(),
-            FORMAT(__Value, "#,##0.0%")    // 26.5%
+            "0%",
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
         )
+        // ── 方案二（停用）：空值返回 BLANK()（卡片显示空白）──
+        // IF(
+        //     ISBLANK(__Value),
+        //     BLANK(),
+        //     IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
+        // )
 ```
 
 ### 3.3 Platform Merchandising Card SLS Amt% vs LP Value
@@ -190,19 +200,22 @@ Platform Merchandising Card SLS Amt% Display =
 Platform Merchandising Card SLS Amt% vs LP Value =
 // ========================================
 // 度量值: Platform Merchandising Card SLS Amt% vs LP Value
-// 中文名: 单Framework销售金额占比vs LP差值（卡片）
+// 中文名: 单Framework销售金额vs LP（卡片，金额同比）
 // Display Folder: Platform Merchandising Performance\Card KPIs\Values
-// 用途: 卡片图 vs LP——SLS Amt% This - SLS Amt% Last（占比差值原始小数）
-//       双期同构占比口径：分子 = 视觉 framework 筛选 + 页面筛选器，
-//       分母 = ALLSELECTED(Slicer_Framework[framework], sort_order) 全部 framework 合计
-// 依赖: [Platform Merchandising Card SLS Amt% Value]（This 占比，上下文一致直接复用）
+// 用途: 卡片图 vs LP——SLS Amt 金额同比 = 本期 SLS Amt / 同期（Last Period）SLS Amt − 1（原始比率）
+//       本期金额 = 视觉 framework 筛选 + 页面筛选器，This Period 区间（与 SLS Amt% Value 的分子同口径）
+//       同期金额 = 同上下文 + 上年同季 product_type_prev，Last Period 区间
+// 依赖: Slicer_Time_Frame_Min_This[TimeFrame_Min] / Slicer_Time_Frame_Max_This[TimeFrame_Max]
 //       Slicer_Time_Frame_Min_Last[TimeFrame_Min] / Slicer_Time_Frame_Max_Last[TimeFrame_Max]
 //       Slicer_Product_Type[product_type]（LP 基线商品维度 = product_type_prev 上年同季）
-//       Slicer_Label_Default_Value[label]（品牌，断开维度，VALUES + IN 显式过滤 LP 侧聚合）
-// 类型: delta_bp（Value 层保持原始差值小数，×10000 转 bp 在 Display 层——
-//       卡片图无 Y 轴绑定，刻度无需 bp 数值）
-// 空值规则: 任一侧占比为空时返回 BLANK
+//       Slicer_Label_Default_Value[label]（品牌，断开维度，VALUES + IN 显式过滤）
+// 类型: percent_1dp（金额同比，原始比率；Display 层格式化为百分比一位小数，不是占比差值）
+// 空值规则: 同期金额为 0 或空 → BLANK；本期金额为 0 或空且同期有值 → -1（Display 显示 -100.0%）
 // ========================================
+
+// ── This Period 时间区间 ──
+VAR __PeriodMin = SELECTEDVALUE(Slicer_Time_Frame_Min_This[TimeFrame_Min])
+VAR __PeriodMax = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 
 // ── Last Period 时间区间 ──
 VAR __PeriodMin_LY = SELECTEDVALUE(Slicer_Time_Frame_Min_Last[TimeFrame_Min])
@@ -219,7 +232,7 @@ VAR __PrevFilter_Sales =
         'a02_e2e_product_performance_sales_summary_d'[product_type_prev] IN __SelectedProductType
     )
 
-// ── LP 占比分子：视觉 framework 筛选 + 页面筛选器，LP 区间 ──
+// ── 同期金额：视觉 framework 筛选 + 页面筛选器，上年同季 product_type_prev，LP 区间 ──
 VAR __SLSAmt_Last =
     CALCULATE(
         SUM('a02_e2e_product_performance_sales_summary_d'[net_sales_amt]),
@@ -230,28 +243,24 @@ VAR __SLSAmt_Last =
         'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax_LY
     )
 
-// ── LP 占比分母：ALLSELECTED 两列全部 framework 合计，LP 区间（与 This 侧同构）──
-VAR __SLSAmt_Total_Last =
+// ── 本期金额：视觉 framework 筛选 + 页面筛选器，This Period 区间 ──
+VAR __SLSAmt_This =
     CALCULATE(
         SUM('a02_e2e_product_performance_sales_summary_d'[net_sales_amt]),
         'a02_e2e_product_performance_sales_summary_d'[brand] IN __Labels,
-        ALL(Slicer_Framework[framework], Slicer_Framework[sort_order]),
-        REMOVEFILTERS('Slicer_Product_Type'),
-        __PrevFilter_Sales,
-        'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin_LY,
-        'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax_LY,
-        NOT ISBLANK('Slicer_Framework'[framework])
+        'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin,
+        'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax
     )
-VAR __SLSAmtPct_Last = DIVIDE(__SLSAmt_Last, __SLSAmt_Total_Last)
-
-// ── This 占比：卡片上下文与 SLS Amt% Value 一致，直接复用 ──
-VAR __SLSAmtPct_This = [Platform Merchandising Card SLS Amt% Value]
 
 RETURN
     IF(
-        ISBLANK(__SLSAmtPct_This) || ISBLANK(__SLSAmtPct_Last),
+        ISBLANK(__SLSAmt_Last) || __SLSAmt_Last = 0,
         BLANK(),
-        ROUND(__SLSAmtPct_This - __SLSAmtPct_Last,6)    // 差值原始小数，×10000 在 Display 层
+        IF(
+            ISBLANK(__SLSAmt_This) || __SLSAmt_This = 0,
+            -1,
+            DIVIDE(__SLSAmt_This, __SLSAmt_Last) - 1    // 金额同比，原始比率
+        )
     )
 ```
 
@@ -261,21 +270,30 @@ RETURN
 Platform Merchandising Card SLS Amt% vs LP Display =
 // ========================================
 // 度量值: Platform Merchandising Card SLS Amt% vs LP Display
-// 中文名: 单Framework销售金额占比vs LP显示（卡片）
+// 中文名: 单Framework销售金额vs LP显示（卡片）
 // Display Folder: Platform Merchandising Performance\Card KPIs\Display
-// 用途: 卡片图 vs LP 格式化显示，delta_bp：差值 ×10000 转 bp
-//       负数自带负号、零值 0bp、含正号
+// 用途: 卡片图 vs LP 格式化显示，percent_1dp：金额同比，百分比一位小数
+//       负数自带负号、零值 0.0%、含正号；空值显示 0%（不带小数位）
 // 依赖: [Platform Merchandising Card SLS Amt% vs LP Value]
-// 空值规则: BLANK 返回 BLANK()（卡片显示空白）
+// 空值规则: 两套写法二选一（见 RETURN）——当前启用「空值显示 0%」
 // ========================================
     VAR __Value = [Platform Merchandising Card SLS Amt% vs LP Value]
+    VAR __Text = IF(__Value > 0, "+", "") & FORMAT(COALESCE(__Value, 0), "#,##0.0%")    // +26.5% / -3.0%
 
     RETURN
+        // ── 方案一（启用）：空值显示 0%（空值不带小数位）──
         IF(
             ISBLANK(__Value),
-            BLANK(),
-            IF(__Value * 10000 >0,"+","") & FORMAT(__Value * 10000, "#,##0") & "bp"    // -152bp / 0bp
+            "0%",
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
         )
+        // ── 方案二（停用）：空值返回 BLANK()（卡片显示空白）──
+        // IF(
+        //     ISBLANK(__Value),
+        //     BLANK(),
+        //     IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
+        // )
 ```
 
 ### 3.5 Platform Merchandising Card TAR ACH% Value
@@ -339,13 +357,22 @@ Platform Merchandising Card TAR ACH% Display =
 // 空值规则: BLANK 返回 BLANK()（卡片显示空白）
 // ========================================
     VAR __Value = [Platform Merchandising Card TAR ACH% Value]
+    VAR __Text = FORMAT(COALESCE(__Value, 0), "#,##0.0%")    // 96.5%
 
     RETURN
+        // ── 方案一（启用）：空值显示 0%（空值不带小数位）──
         IF(
             ISBLANK(__Value),
-            BLANK(),
-            FORMAT(__Value, "#,##0.0%")    // 96.5%
+            "0%",
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
         )
+        // ── 方案二（停用）：空值返回 BLANK()（卡片显示空白）──
+        // IF(
+        //     ISBLANK(__Value),
+        //     BLANK(),
+        //     IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
+        // )
 ```
 
 ### 3.7 Platform Merchandising Card MTD TAR Progress Value
@@ -438,13 +465,22 @@ Platform Merchandising Card MTD TAR Progress Display =
 // 空值规则: BLANK 返回 BLANK()（卡片显示空白；"不计算"场景由此消化）
 // ========================================
     VAR __Value = [Platform Merchandising Card MTD TAR Progress Value]
+    VAR __Text = FORMAT(COALESCE(__Value, 0), "#,##0.0%")    // 78.3%
 
     RETURN
+        // ── 方案一（启用）：空值显示 0%（空值不带小数位）──
         IF(
             ISBLANK(__Value),
-            BLANK(),
-            FORMAT(__Value, "#,##0.0%")    // 78.3%
+            "0%",
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
         )
+        // ── 方案二（停用）：空值返回 BLANK()（卡片显示空白）──
+        // IF(
+        //     ISBLANK(__Value),
+        //     BLANK(),
+        //     IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
+        // )
 ```
 
 ### 3.9 Platform Merchandising Card YTD TAR Progress Value
@@ -548,13 +584,22 @@ Platform Merchandising Card YTD TAR Progress Display =
 // 空值规则: BLANK 返回 BLANK()（卡片显示空白；"不计算"场景由此消化）
 // ========================================
     VAR __Value = [Platform Merchandising Card YTD TAR Progress Value]
+    VAR __Text = FORMAT(COALESCE(__Value, 0), "#,##0.0%")    // 64.9%
 
     RETURN
+        // ── 方案一（启用）：空值显示 0%（空值不带小数位）──
         IF(
             ISBLANK(__Value),
-            BLANK(),
-            FORMAT(__Value, "#,##0.0%")    // 64.9%
+            "0%",
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
         )
+        // ── 方案二（停用）：空值返回 BLANK()（卡片显示空白）──
+        // IF(
+        //     ISBLANK(__Value),
+        //     BLANK(),
+        //     IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
+        // )
 ```
 
 ---
@@ -576,8 +621,8 @@ Platform Merchandising Card YTD TAR Progress Display =
 
 1. **SLS Amt% 分母的两列 ALLSELECTED**：framework 按 sort_order 按列排序，视觉对象筛选器的 framework 筛选以 framework + sort_order 组合筛选落地，分母必须 `ALLSELECTED(Slicer_Framework[framework], Slicer_Framework[sort_order])` 两列同写——单列写法无法剥离组合筛选中的 sort_order 部分，筛选残留使分母恒等于分子（占比恒 100%）。
 2. **ALLSELECTED 的语义边界**：分母移除的是视觉对象内部 framework 筛选，页面级外部切片器保留——外部 Slicer_Framework 切片器选中多个 framework 时，分母为选中集合合计（占比 = 单 framework ÷ 选中集合合计）；外部不筛选时为全部 framework 合计。Slicer_Category / 渠道 / 品牌等页面筛选器不在 ALLSELECTED 范围，分母统一受其约束。
-3. **vs LP 双期同构**：This 占比与 Last 占比分子分母口径完全一致（分子单 framework、分母 ALLSELECTED 两列全部 framework 合计），差值在两个同构占比之间计算；Value 层为原始差值小数，任一侧占比为空返回 BLANK。
-4. **delta_bp 与 percent_1dp 的分层**：vs LP 的 ×10000 转 bp 在 Display 层（卡片图无 Y 轴绑定，Value 保持原始差值小数）；落地格式不含正号（-152bp / 0bp，负数自带负号）。若后续 vs LP 需绑定图表 Y 轴或数值排序，×10000 需移至 Value 层并同步调整 Display。其余四指标 percent_1dp：`#,##0.0%` 一位小数百分比，不含正号。
+3. **vs LP 为金额同比**：本期金额 / 同期金额 − 1，度量名称沿用 SLS Amt% vs LP（页面已配置），不再是占比差值（bp）；同期金额为 0 或空返回 BLANK，本期金额为 0 或空且同期有值返回 −1（显示 -100.0%）；两期金额同为 RMB 原始值相除，不受币种影响。
+4. **格式与空值显示**：vs LP Display 输出百分比一位小数并含正号（+26.5% / -3.0%）；其余四指标 percent_1dp：`#,##0.0%` 一位小数百分比，不含正号。五个 Display 的空值显示 0%（空值不带小数位），原「返回 BLANK()」写法以注释保留；负数四舍五入后为 0 时在文本前补负号。
 5. **TAR 类粒度分支**：actual 恒为 This Period 区间；TAR ACH% 全粒度 This / This；MTD 在 Day / Week 不跨财月取所在财月汇总 target、Month 为 This / This、Quarter / Year 不计算；YTD 在 Day / Week / Month / Quarter 不跨财年取所在财年汇总 target、Year 始终计算且 This / This。"不计算"返回 BLANK，卡片显示空白。
 6. **跨财月 / 跨财年判定**：不区分粒度，直接比较 Min_This 与 Max_This 两表的 Month_Value / Year_Value 字段（财月年均为文本类型，如 "2027-08" / "2027"）；时间粒度另行读取 `SELECTEDVALUE(Slicer_Time_Frame[TimeFrame_ID])`。
 7. **日期表断开维度**：Slicer_Time_Frame 系列与 sales / a05 均无关系，全部时间区间在度量值内以 data_date 比较显式过滤；其余维度表（Slicer_Framework / Slicer_Category / Slicer_Platform_Selection / Slicer_Store_Name）与事实表一对多关联，筛选自动传导，无需显式 DAX；Slicer_Label_Default_Value（品牌）同样断开维度，以 VALUES + IN 显式过滤（见第 12 条）。

@@ -194,6 +194,69 @@
 
 ---
 
+
+## [2026-12-24 11:23] DAX 修改 + 测试 SQL 修改 — Sales Performance Details 矩阵：Cell Display 空值按数据格式显示 0 + 极小负值补负号（v1.7）
+
+- **模块**: Merchandise Performance Overview - Sales Performance Details by Channel（86 列矩阵）
+- **任务**: 空值按数据格式返回对应的 0 文本（金额 币种符号 & 0 / 整数 0 / 百分比 0%，空值变的 0 不带小数位、不带正号），极小负值补负号；其余度量逻辑不改；vs LP 已是金额同比（SLS Amt This / Last − 1），EOH Unit 已取 inv_qty，均无需改动；库存字段无 stock_inv_qty，无字段替换；Row IsVisible 行过滤度量保持不变
+- **操作**: 修改
+- **变更内容**:
+  - `Sales Performance Details Cell Display`（§4.5）：空值分支由固定 "-" 改为按 `Metric_Format` 返回固定文本——`currency` / `currency_M_K_Int_0db` → 币种符号 & "0"；`integer` / `integer_M_K_Int_0db` / `decimal_1dp` → "0"；`percent_0dp` / `percent_1dp` / `delta_pct_0dp` / `delta_pct_1dp` 与默认 → "0%"；新增 `__SignedText`（负数四舍五入后不带负号时补 "-"）；原 "-" 写法以注释保留在 RETURN 中；有值时的 SWITCH 格式化逻辑未改动
+  - `Sales Performance Details Cell Value` / `Act Base Value` / `LY Base Value` / `Base Value` / `Row IsVisible`：未改动（Cell Value 保持返回空）
+  - 文档同步：版本头 v1.7 与功能说明、§3.1 度量值分层、§6 血缘、注意事项 20（空值显示描述）、新增注意事项 21
+  - 测试 SQL `test_Sales_Performance_Details_ms.sql`：文件头 NULL 语义说明同步（页面 Display 按格式显示 0 文本，SQL 仍输出 NULL）
+- **关联文件**: Merchandise Performance Overview/Sales Performance Details by Channel/Sales_Performance_Details_ms.md；Merchandise Performance Overview/Sales Performance Details by Channel/test_Sales_Performance_Details_ms.sql
+- **备注**: `Dim_ColMetric_Sales_Performance_Details.md`（列维度表定义，Metric_Format 枚举）无需改动；页面绑定不变，无需手动调整。修改后的 DAX 只写在文档中，尚未在 Power BI 模型中验证。
+---
+
+
+## [2026-12-24 11:40] DAX 修改 + 测试 SQL 新建 — Sales & Inventory 表格：页面绑定的 17 个数值 Value 空值返回 0 + 4 个金额 Display 空值显示 0 + 极小负值补负号（v2.0）
+
+- **模块**: Merchandise Performance Overview - Sales & Inventory Penetration Trend（Sales 表 12 列 + Inventory 表 11 列）
+- **任务**: 页面金额类 4 列绑定 Display、其余 17 列绑定数值 Value；按用户确认，只改页面用到的度量：数值类 Value 空值返回 0（`COALESCE(__Result, 0)`）+ 列格式三段数字格式，金额 Display 空值显示 币种符号 & 0 并补极小负值负号；未使用的度量不改；「空值变横杠」计算组无需取消（表内已无空值）；本模块无 vs LP / vs LY 同比列，库存字段已取 inv_qty，无字段替换；度量名称不变
+- **操作**: 修改 + 新建
+- **变更内容**:
+  - 17 个页面绑定的数值 Value 改为 `VAR __Result = ... RETURN COALESCE(__Result, 0)`（计算逻辑不变）：`S&I Sales SLS Amt% TY Value`（§4.1）/ `S&I Sales SLS Unit TY Value`（§4.2）/ `S&I ST% TY Value`（§4.5）/ `S&I Sales SLS Unit LY Value`（§4.6）/ `S&I ST% LY Value`（§4.9）/ `S&I Sales SLS Amt YOY Value`（§4.10）/ `S&I Sales SLS Unit YOY Value`（§4.11）/ `S&I Inventory EOH Amt% Value`（§4.12）/ `S&I Inventory EOH Unit TY Value`（§4.13）/ `S&I Inventory In-transit Unit TY Value`（§4.16）/ `S&I Inventory EOH Unit LY Value`（§4.17）/ `S&I Inventory In-transit Unit LY Value`（§4.20）/ `S&I Inventory EOH Amt YOY Value`（§4.21）/ `S&I Inventory EOH Unit YOY Value`（§4.22）/ `S&I Sales SLS Amt% LY Value`（§4.26）/ `S&I Sales MD TY Value`（§4.27）/ `S&I Sales MD LY Value`（§4.29）
+  - 4 个金额 Display（§4.4 SLS Amt TY / §4.8 SLS Amt LY / §4.15 EOH Amt TY / §4.19 EOH Amt LY）：空值由 "-" 改为 币种符号 & "0"，新增极小负值补负号；原 "-" 写法以注释保留在 RETURN 中
+  - 未改动：4 个金额 Value（§4.3 / §4.7 / §4.14 / §4.18，页面经 Display 展示且被 Row IsVisible 与 YOY 引用，保持返回空）、2 个 MD Display（§4.28 / §4.30，页面未使用）、`S&I TimeFrame Value TY / LY`、`S&I TimeFrame Slicer IsVisible`、`S&I Row IsVisible`（EOH Unit 补 0 后 `> 0` 不成立，判定不变）
+  - 文档同步：版本头 v2.0 与功能说明、§3.1 度量值分层、新增注意事项 26（各列三段格式、未改动度量清单、计算组无需取消、列格式需页面手动设置）
+  - 新建测试 SQL `test_Sales_&_Inventory_Table.sql`（ClickHouse，单条语句输出 21 列 + Row_IsVisible）：参数区（行维度 / 切片器 A·B / 所选行与全局 TY·LY 区间 / product_type 切片器）、销售侧 TY·LY 与全渠道 ST% 段、库存侧 TY·LY 期末段、YOY 与行过滤标记
+- **关联文件**: Merchandise Performance Overview/Sales & Inventory Penetration Trend/Sales_&_Inventory_Table.md；Merchandise Performance Overview/Sales & Inventory Penetration Trend/test_Sales_&_Inventory_Table.sql
+- **备注**: 页面需手动把 17 个数值列的列格式改为三段格式（百分比 `#,##0%;-#,##0%;0%`，整数 `#,##0;-#,##0;0`）；MD 两列按用户口径绑定 Value（文档 §5 原写「经 Display」，若实际绑定 MD Display 请告知）。修改后的 DAX 只写在文档中，尚未在 Power BI 模型中验证。
+
+---
+
+## [2026-12-24 11:55] DAX 新建 + 测试 SQL 修改 — Sales & Inventory 表格：两张表各新增整行非空过滤度量（v2.0）
+
+- **模块**: Merchandise Performance Overview - Sales & Inventory Penetration Trend
+- **任务**: 两表各新增一个「整行非空」行过滤度量作为**备用扩展，页面未使用**（页面只挂共享的 `S&I Row IsVisible`，两表保留 / 隐藏的行完全一致，该度量不受补 0 影响，无需改动）；数值 Value 已补 0、金额 Value 保持返回空但比较时按 0 处理，故统一用 `<> 0` 判定；保留 ISNUMBER 判断以兼容「空值变横杠」计算组
+- **操作**: 新建 + 修改
+- **变更内容**:
+  - 新增 `S&I Sales Row IsVisible`（§4.32）：Sales 表 12 列对应的 Value 任一 `<> 0` → 1，全部为空 / 0 → 0
+  - 新增 `S&I Inventory Row IsVisible`（§4.33）：Inventory 表 11 列对应的 Value 任一 `<> 0` → 1，全部为空 / 0 → 0
+  - 两者与共享的 `S&I Row IsVisible`（§4.31）为「并且」关系；两表按本表列判定，可见行可能不一致
+  - 文档同步：§5 度量值清单（序号 32 / 33）、§7.1 / §7.2 视觉对象级别筛选、新增注意事项 27
+  - 测试 SQL `test_Sales_&_Inventory_Table.sql`：外层新增 `Sales_Row_IsVisible` / `Inventory_Row_IsVisible` 两个标记列
+- **关联文件**: Merchandise Performance Overview/Sales & Inventory Penetration Trend/Sales_&_Inventory_Table.md；Merchandise Performance Overview/Sales & Inventory Penetration Trend/test_Sales_&_Inventory_Table.sql
+- **备注**: 两个新度量为新增，页面需在对应表格的「此视觉对象上的筛选器」里添加并设为 = 1。修改后的 DAX 只写在文档中，尚未在 Power BI 模型中验证。
+
+---
+
+## [2026-12-24 12:10] DAX 修改 — Sales & Inventory Trend 柱形图：库存侧 4 个度量期末日期与全局区间取交集（修复全局区间未结束时库存柱无数据）
+
+- **模块**: Merchandise Performance Overview - Sales & Inventory Penetration Trend（柱形图）
+- **任务**: 全局 This Period = 2027-01 ~ 2027-04、模块粒度 Year 时，库存侧柱形无数据而表格有数据。原因是柱形图库存侧期末日期直接取柱所在行 TimeFrame_Max（年末，超出全局区间且无快照），表格取 MIN(行 TimeFrame_Max, 全局 Max_This)。按用户确认，只改 Trend 文档库存侧 4 个度量，期末日期与全局区间取交集
+- **操作**: 修改
+- **变更内容**:
+  - `S&I Trend EOH Amt TY Value`（§4.5）/ `S&I Trend EOH Amt% TY Value`（§4.7）：`__EndPeriodDate` 改为 `IF(ISBLANK(__ThisMax), 柱 TimeFrame_Max, MIN(柱 TimeFrame_Max, __ThisMax))`（VAR 顺序调整到 `__ThisMax` 之后）
+  - `S&I Trend EOH Amt LY Value`（§4.6）/ `S&I Trend EOH Amt% LY Value`（§4.8）：`__EndPeriodDateLY` 改为 `IF(ISBLANK(__ThisMaxLY), 柱 TimeFrame_Max_LY, MIN(柱 TimeFrame_Max_LY, __ThisMaxLY))`
+  - 占比度量的分子分母共用同一期末日期，随之一起变化；`data_date >= 全局起点` 的防御性框定保留
+  - 未改动：销售侧 4 个度量（§4.1 ~ §4.4，区间类已是「柱区间 ∩ 全局区间」）、`S&I Trend TimeFrame IsVisible`（§4.9，当前为 = 1）
+  - 文档同步：四个度量的口径 / 期末机制注释改为当前逻辑
+- **关联文件**: Merchandise Performance Overview/Sales & Inventory Penetration Trend/Sales_&_Inventory_Trend.md
+- **备注**: 页面绑定不变。修改后的 DAX 只写在文档中，尚未在 Power BI 模型中验证。
+---
+
 ## [Dimension Cross Analysis] 模块
 
 ## [2026-10-19 15:31] DAX 新建 — Label & Product Type Inventory Structure 表格解决方案
@@ -914,6 +977,243 @@
 - **关联文件**: Dimension Cross Analysis/8 Handbags Sales Analysis by Dimension/Handbags_Sales_ms.md
 - **备注**: 原顶部版本历史摘要迁入本日志——v1.2（vs LP 基线商品维度改上年同季，详见 2026-12-09 条目）；v1.1（ST% 改全渠道口径）；v1.0 为首版。`Handbags Sales IsEmpty` 保留不删，只判断是否为空，隐藏范围与行过滤度量不同。
 
+## [2026-12-21 15:58] DAX 修改 — Label & Division Table 六个 Display 度量值空值按 0 显示（v1.6）
+
+- **模块**: Dimension Cross Analysis - Product Type Sales & Inventory Structure
+- **任务**: 分组表中展示指标的空值由显示 "-" 改为显示 0%
+- **操作**: 修改 + 文档调整
+- **变更内容**:
+  - 修改 6 个 Display 度量值（§4.2 / §4.6 / §4.8 / §4.10 / §4.14 / §4.16）：`SLS Amt%` / `SLS Amt% vs LP` / `SLS Amt% vs LY` / `EOH Amt%` / `EOH Amt% vs LP` / `EOH Amt% vs LY` 的 Display，取值改为 `COALESCE([… Value], 0)`，空值按 `#,##0%` 格式化后显示 0%；`SLS Amt% Display` 的极小负值补负号逻辑保留；度量名称不变，视觉对象无需调整
+  - Value 层不改动：六个展示指标的 Value 度量值继续对空值返回 BLANK；内部引用度量（SLS Amt / EOH Amt × TY / LP / LY、EOH Unit × TY / LP / LY）与 `Row IsVisible`、`Dimensions IsEmpty` 均未改动
+  - 同步更新顶部功能说明 / §1.2 说明 / §3.1 度量值分层 / §3.4 / 四个 vs Value 注释 / §7 NULL 语义 / 注意事项 4、6、10、12，新增注意事项 13
+- **关联文件**: Dimension Cross Analysis/2 Product Type Sales & Inventory Structure/Label_&_Division_table.md
+- **备注**: 选择改 Display 而非 Value 的原因：`Dimensions IsEmpty` 用 `ISBLANK` 判断展示指标的 Value，Value 补 0 后该度量值恒为 1；vs 指标的「同期无数据」与「本期为 0」需要在 Value 层保持区分。
+
+## [2026-12-21 16:05] DAX 修改（仅注释）— Label & Division Table 六个 Display 度量值以注释保留原 "-" 空值写法（v1.7）
+
+- **模块**: Dimension Cross Analysis - Product Type Sales & Inventory Structure
+- **任务**: Display 度量值内同时保留两套空值写法，便于后续按需求切换
+- **操作**: 修改（表达式输出不变，仅调整注释）
+- **变更内容**:
+  - 6 个 Display 度量值（§4.2 / §4.6 / §4.8 / §4.10 / §4.14 / §4.16）改为两套写法并存：方案一「空值显示 0%」为当前启用；方案二「空值显示 "-"」以 `//` 注释保留。切换时注释掉一套、放开另一套
+  - `SLS Amt% Display` 的 `__Value` 恢复为直接引用 Value 度量值，空值补 0 移到 `FORMAT(COALESCE(__Value, 0), __Format)` 中计算，两套写法共用同一个 `__Text`，极小负值补负号逻辑不变
+  - 度量名称与表格显示结果不变；同步更新顶部版本 / 注意事项 13
+- **关联文件**: Dimension Cross Analysis/2 Product Type Sales & Inventory Structure/Label_&_Division_table.md
+
+## [2026-12-21 16:39] DAX 修改 — Label & Division Table 六个 Display 度量值统一处理极小负值（v1.8）
+
+- **模块**: Dimension Cross Analysis - Product Type Sales & Inventory Structure
+- **任务**: 所有 Display 度量值对齐 `SLS Amt% Display` 的极小负值处理
+- **操作**: 修改 + 文档调整
+- **变更内容**:
+  - 修改 5 个 Display 度量值（§4.6 / §4.8 / §4.10 / §4.14 / §4.16）：`SLS Amt% vs LP` / `SLS Amt% vs LY` / `EOH Amt%` / `EOH Amt% vs LP` / `EOH Amt% vs LY` 的 Display，写法与 `SLS Amt% Display`（§4.2）统一：先算 `__Text = FORMAT(COALESCE(__Value, 0), "#,##0%")`，再判断 `__Value < 0 && NOT CONTAINSSTRING(__Text, "-")` 时在文本前补负号；注释保留的「空值显示 "-"」写法同步加入该判断
+  - 变化点：极小负数（四舍五入后为 0）原来显示 0%，现在显示 -0%；空值仍显示 0%，其余数值显示不变；度量名称不变
+  - 同步更新 5 个 Display 的头部注释 / 注意事项 13 / 顶部版本
+- **关联文件**: Dimension Cross Analysis/2 Product Type Sales & Inventory Structure/Label_&_Division_table.md
+
+## [2026-12-21 17:30] DAX 新建 + 修改 + 测试 SQL 修改 — Label & PT Table 新增金额同比指标 + 全部 Display 空值按 0 显示（v1.7）
+
+- **模块**: Dimension Cross Analysis - Label & Product Type Inventory Structure（子模块一~四）
+- **任务**: 在占比差值（SLS Amt% vs LP / EOH Amt% vs LP）之外新增占比分子的金额同比；页面展示的 Display 度量值空值由 "-" / BLANK 改为显示 0
+- **操作**: 新建 + 修改 + 文档调整 + 测试 SQL 修改
+- **变更内容**:
+  - 新增 `Label & PT Table SLS Amt LP Value`（§4.44，中间度量值）：Last Period 区间净销售金额，取数的时间范围与上年同季商品条件同 `LP SLS Amt% Value` 的分子（REMOVEFILTERS('Slicer_Product_Type') + product_type_prev IN 切片器选中值），行级聚合无占比分母，结果 ÷ Currency_ExchangeRate；不进视觉对象、不做 Display，需在 PBI 内新建
+  - 新增 `Label & PT Table EOH Amt LP Value`（§4.45，中间度量值）：LP 期末快照日（Max_Last 表 TimeFrame_Max）单日 sum(msrp_inv_amt)，商品条件同年同季，结果 ÷ Currency_ExchangeRate；不进视觉对象、不做 Display，需在 PBI 内新建
+  - 新增 `Label & PT Table SLS Amt vs LP Value / Display`（§4.46 / §4.48）与 `Label & PT Table EOH Amt vs LP Value / Display`（§4.47 / §4.49）：金额同比 = 本期金额 / 同期金额 − 1，本期金额直接复用 `Label & PT Table SLS Amt Value` / `EOH Amt Value`，同期金额引用上述两个新增中间度量值；同期为 0 或空返回 BLANK，本期为 0 或空且同期有值返回 −1；Display 为 percent_0dp（`#,##0%`）；两期金额均除以当前汇率，币种选择不影响比值
+  - 修改 18 个已有 Display 度量值（主视图 10 个 + 交叉视图 8 个）：取值改为 `COALESCE(__Value, 0)` 后格式化，空值显示 0（0% / 0bp / 0 / 币种符号 & 0）；原写法（主视图返回 "-"、交叉视图返回 BLANK()）整体以 `//` 注释保留，切换时注释一套、放开另一套；每个 Display 度量值均加入极小负值补负号判断，极小负数显示 -0% / -0bp / -0 / 币种符号 & -0；Value 度量值、IsEmpty 系列与 `Row IsVisible` 均未改动
+  - 主视图表格值列由 10 列增至 12 列，新列位置：EOH Amt% vs LP Display → SLS Amt vs LP Display → EOH Amt vs LP Display → SLS Amt Display
+  - 测试 SQL 1/3 主视图：新增 `SLS_Amt_vs_LP` / `EOH_Amt_vs_LP` 两列（CASE 实现同期空 / 0 → NULL、本期空 / 0 且同期有值 → −1），复用已有 `trade_agg_last` / `inv_agg_last` 的 LP 金额；头部说明同步列顺序与空值显示口径
+  - 测试 SQL 2/3、3/3 交叉视图：SQL 逻辑未改动，仅更新头部与 `cross_rollup` 处的空值显示说明（NULL 对应 PBI Display 显示 0%）
+  - 同步更新顶部功能说明 / §1.1 / §1.3 / §1.5 / §1.6 / §3.1 / §3.4 / §5 度量值清单（21 → 25 个）/ §6.1 / §7.5 / 注意事项 8、9、16，新增注意事项 17、18
+- **关联文件**: Dimension Cross Analysis/1 Label & Product Type Inventory Structure/Label_&_Product_Type_table.md；同目录 test_Label_&_Product_Type_table_1_主视图.sql、test_Label_&_Product_Type_table_2_交叉视图_Label基数.sql、test_Label_&_Product_Type_table_3_交叉视图_PT基数.sql
+- **备注**: LP 金额中间度量值在本模块原不存在（只有 LP 占比中间度量值），因此新增两个；金额同比在占比 vs LP 之后新增列，原占比差值（bp）逻辑未改动。交叉柱形图 Display 原对空值返回 BLANK()（不显示数据点），当前启用「空值显示 0」后无数据的交叉组合会以 0 显示，需要恢复时切换为注释保留的 BLANK() 写法。
+
+## [2026-12-22 10:25] DAX 新建 + 修改 + 测试 SQL 修改 — MD Sales Table 新增金额同比指标 + 全部 Display 空值按 0 显示（v1.2）
+
+- **模块**: Dimension Cross Analysis - MD Sales Structure
+- **任务**: 在占比差值（SLS Amt% vs LP / MSRP Amt% vs LP）之外新增占比分子的金额同比；页面展示的 Display 度量值空值由 "-" 改为显示 0
+- **操作**: 新建 + 修改 + 文档调整 + 测试 SQL 修改
+- **变更内容**:
+  - 新增 `MD Sales Table SLS Amt LP Value`（§4.16，中间度量值）：取数条件与 `LP SLS Amt% Value` 的分子完全一致（Last Period 区间 + REMOVEFILTERS('Slicer_Product_Type') + product_type_prev IN 切片器选中值），仅去掉占比分母，结果 ÷ Currency_ExchangeRate；不进视觉对象、不做 Display，需在 PBI 内新建
+  - 新增 `MD Sales Table MSRP Amt LP Value`（§4.17，中间度量值）：取数条件同 `LP MSRP Amt% Value` 的分子（msrp_net_sales_amt），结果 ÷ Currency_ExchangeRate；需在 PBI 内新建
+  - 新增 `MD Sales Table SLS Amt vs LP Value / Display`（§4.18 / §4.19）与 `MD Sales Table MSRP Amt vs LP Value / Display`（§4.20 / §4.21）：金额同比 = 本期金额 / 同期金额 − 1，本期金额直接复用 `MD Sales Table SLS Amt Value` / `MSRP Amt Value`，同期金额引用上述两个新增中间度量值；同期为 0 或空返回 BLANK，本期为 0 或空且同期有值返回 −1；Display 为 percent_0dp（`#,##0%`）；Value 为原始比率，不乘 10000；两期金额均除以当前汇率，币种选择不影响比值
+  - 修改 6 个已有 Display 度量值（§4.2 / §4.5 / §4.7 / §4.9 / §4.12 / §4.14）：取值改为 `COALESCE(__Value, 0)` 后格式化，空值显示 0（0% / 0bp / 币种符号 & 0）；原 "-" 写法整体以 `//` 注释保留，切换时注释一套、放开另一套；每个 Display 度量值均加入极小负值补负号判断（占比差值类 Value 已是 bp 数值，直接按 bp 值判断）；Value 度量值与 `MD Sales Table IsEmpty` 未改动
+  - 表格值列由 6 列增至 8 列，新列位置：SLS Amt% vs LP Display → SLS Amt vs LP Display；MSRP Amt% vs LP Display → MSRP Amt vs LP Display
+  - 行可见性：Display 空值显示 0 后表格不再自动隐藏空行，表格视觉对象级别筛选需加入 `[MD Sales Table IsEmpty] = 1`（度量已存在，逻辑未改动）
+  - 测试 SQL：新增 `SLS_Amt_vs_LP` / `MSRP_Amt_vs_LP` 两列（CASE 实现同期空 / 0 → NULL、本期空 / 0 且同期有值 → −1），`pct` CTE 透传 `sls_amt_lp` / `msrp_amt_lp`；头部说明同步空值显示口径与金额同比说明
+  - 同步更新顶部功能说明 / §1.1 / §1.2 / §1.3 / §1.4 / §3.1 / §3.3 / §5 度量值清单（8 → 13 行）/ §6.1 / §7 / 注意事项 1、5，新增注意事项 10、11
+- **关联文件**: Dimension Cross Analysis/3 MD Sales Structure/MD_Sales_table.md；同目录 test_MD_Sales_table.sql
+- **备注**: 本模块无期末库存（EOH）指标，金额同比按本模块的两个金额指标落地为 SLS Amt vs LP 与 MSRP Amt vs LP；LP 金额中间度量值在本模块原不存在，因此新增两个；原占比差值（bp，Value 层 ×10000）逻辑未改动。
+
+## [2026-12-22 11:34] DAX 修改 — Item Stockout Table 空值显示规则调整（数值 Value 返回 0 / 文本 Value 返回 "-" / SLS Amt 与 AUR Display 两套方案）（v2.9）
+
+- **模块**: Dimension Cross Analysis - Item Stockout & Slow Mover Alert
+- **任务**: 表格空值显示：数值列显示 0、文本列显示 "-"；仅 SLS Amt / AUR 的 Display 做极小负值处理并保留两套空值写法
+- **操作**: 修改 + 文档调整 + 测试 SQL 注释调整
+- **变更内容**:
+  - 修改 11 个数值类 Value（§4.5 / §4.7 / §4.9 / §4.11 / §4.13 / §4.15 / §4.17 / §4.21 / §4.27 / §4.36 / §4.38）：SLS Units / EOH Unit / In-transit Inventory / Weeks Cover / MTD SLS Unit / YTD SLS Unit / ST% / MD / Replenishment Count / Price / MD Price，结果改为 `COALESCE(__Result, 0)`，空值返回 0；表格直接绑定 Value，列格式用三段数字格式（金额类显示 币种符号 & 0）
+  - 修改 9 个文本类度量（§4.23 / §4.25 / §4.29~§4.35）：Alert Value / Available Sizes Value 与 7 个属性度量（US Style / AX Class / Product Type / Special Series / SPU Image / Special Supply / Product Tag），结果改为 `COALESCE(__Result, "-")`，空值返回 "-"；五个「最新日期拼接」属性度量去掉 `ISBLANK(__MaxDt)` 分支（区间无记录时拼接结果为空，同样落到 "-"）；文本类不做 Display，Alert Display / Available Sizes Display 不再使用（文档 §4.24 / §4.26 改为说明）
+  - 修改 2 个 Display（§4.4 / §4.20）：`Item Stockout SLS Amt Display` / `Item Stockout AUR Display` 取值改为 `COALESCE(__Value, 0)`，空值显示 币种符号 & 0；原 "-" 写法以 `//` 注释保留（两套写法二选一）；加入极小负值补负号判断
+  - 不改动：`Item Stockout SLS Amt Value` / `AUR Value` 保持空值返回 BLANK（SLS Amt Value 的「不为空」视觉级筛选器与「前 100 个」排序依赖该行为，补 0 会让无金额主键通过筛选）；其余数值指标的 Display 度量值定义保留，不再绑定到表格
+  - 不使用计算组：表格同时含数值列与文本列，「空值变 0」计算组对文本列同样生效（属性列 / 预警列空值会变成 0），空值改在度量值内按类型处理
+  - 测试 SQL：SQL 逻辑未改动，仅更新头部与 Weeks Cover 处的空值显示说明（NULL 对应 PBI 的 0 或 "-"）
+  - 同步更新顶部版本说明 / 版本记录 / §1.1 / §3.1 / §5 度量值清单说明 / §6.1 值区域列绑定（SLS Amt / AUR 用 Display，其余数值指标用 Value，Alert / Available Sizes 用 Value）/ §7 / 注意事项 13、16、19，新增注意事项 20
+- **关联文件**: Dimension Cross Analysis/4 Item Stockout & Slow Mover Alert/Item_Stockout_Table.md；同目录 test_Item_Stockout_Table.sql
+- **备注**: 三段数字格式对「负数四舍五入后为 0」的极小负值是否保留负号取决于所用格式字符串，未在 PBI 实测；如有极小负值显示为 0 的列，可参照 SLS Amt / AUR Display 的方式处理。
+
+## [2026-12-22 15:46] DAX 修改 — Item Stockout Table 吊牌价 / 折扣价改回 Display 方式（v2.9）
+
+- **模块**: Dimension Cross Analysis - Item Stockout & Slow Mover Alert
+- **任务**: Price / MD Price 为「币种符号 + 数值」的金额格式，与 SLS Amt / AUR 一致，改为在 Display 中处理空值，Value 保持原逻辑
+- **操作**: 修改 + 文档调整 + 测试 SQL 注释调整
+- **变更内容**:
+  - 还原 2 个 Value（§4.36 / §4.38）：`Item Stockout Price Value` / `Item Stockout MD Price Value` 恢复为上一条之前的写法，空值返回 BLANK（区间无记录时 `ISBLANK(__MaxDt)` 分支返回 BLANK），不再补 0
+  - 修改 2 个 Display（§4.37 / §4.39）：`Item Stockout Price Display` / `Item Stockout MD Price Display` 取值改为 `COALESCE(__Value, 0)`，空值显示 币种符号 & 0；原 "-" 写法以 `//` 注释保留（两套写法二选一）；加入极小负值补负号判断
+  - 表格绑定：Price / MD Price 两列绑定 Display（与 SLS Amt / AUR 相同）；数值类直接绑定 Value 的指标由 11 个减为 9 个（SLS Units / EOH Unit / In-transit Inventory / Weeks Cover / MTD SLS Unit / YTD SLS Unit / ST% / MD / Replenishment Count）
+  - 测试 SQL：查询逻辑未改动，仅更新头部空值显示说明
+  - 同步更新顶部版本说明 / 版本记录 / §1.1 / §3.1 / §5 度量值清单说明 / §6.1 / §7 / 注意事项 20
+- **关联文件**: Dimension Cross Analysis/4 Item Stockout & Slow Mover Alert/Item_Stockout_Table.md；同目录 test_Item_Stockout_Table.sql
+
+## [2026-12-22 17:05] DAX 修改 — Platform Merchandising Performance 矩阵与卡片：vs LP 列改为金额同比 + 空值按数据格式显示 0 + 极小负值补负号（矩阵 v1.5 / 卡片 v1.3）
+
+- **模块**: Dimension Cross Analysis - Platform Merchandising Performance（矩阵 + 卡片图 + 列维度表）
+- **任务**: vs LP 由 SLS Amt% 占比差值（bp）改为对应的 SLS Amt 金额同比（百分比一位小数，替换现有列）；空值按数据格式返回对应的 0（$0 / 0 / 0%）；极小负值补负号；度量名称全部不变
+- **操作**: 修改 + 文档调整（列维度表 Metric_Format 调整）
+- **变更内容**:
+  - `Platform Merchandising Act Base Value`（§4.1）：SWITCH 新增内部路由键 `"SLS Amt" → __SLSAmt_This`，仅供 Base Value 的 vs LP 分支重路由取本期金额，列维度表无对应行；其余分支不变
+  - `Platform Merchandising LY Base Value`（§4.2）：返回值由 LP SLS Amt%（LP 分子 / LP 分母）改为 LP SLS Amt 金额，删除不再使用的 LP 占比分母聚合 `__SLSAmt_Total_LP`；渠道上下文、上年同季 product_type_prev、Last Period 区间、品牌过滤均不变
+  - `Platform Merchandising Base Value`（§4.3）：vs LP 分支由 `SLS Amt% This ×10000 − SLS Amt% Last ×10000` 改为金额同比 = 本期金额 / 同期金额 − 1；本期金额重路由条件由 ColType = "SLS Amt%" 改为 ColType = "SLS Amt"；同期金额为 0 或空返回 BLANK，本期金额为 0 或空且同期有值返回 −1；原「空值返回 "-" 文本」写法取消，空值交由 Cell Display 按格式显示 0%
+  - `Platform Merchandising Cell Display`（§4.5）：空值由返回 "-" 改为按 Metric_Format 显示对应的 0（currency / currency_M_K_Int_0db → 币种符号 & 0，integer / integer_M_K_Int_0db → 0，integer_bp → 0bp，百分比类 → 0% 且不带小数位）；原 "-" 写法以注释保留（两套写法二选一）；格式化改用 `__Value = COALESCE(__RawValue, 0)`，新增 `__SignedText` 极小负值补负号判断（原值为负且文本不含 "-" 时在文本前补负号）；Act Base Value 返回文本 "-" 的 TAR 类单元格原样显示 "-"
+  - `Platform Merchandising Cell Value`、`Cell Font Color`、`Cell Background Color`、`Row IsVisible`：未改动
+  - 列维度表 `Dim_ColMetric_Platform_Merchandising_Performance`：12 行 vs LP 的 Metric_Format 由 `integer_bp` 改为 `percent_1dp`；ColName / ColType / 排序 / 颜色字段不变，矩阵列绑定无需调整；表头注释同步
+  - 卡片图（Platform_Merchandising_Card.md）：`Card SLS Amt% vs LP Value` 由占比差值改为金额同比（本期金额按单 framework + This Period 区间计算，同期金额复用原 LP 分子聚合，删除 LP 占比分母）；`Card SLS Amt% vs LP Display` 输出百分比一位小数并含正号（+26.5% / -3.0%），空值显示 0%；其余四个 Display（SLS Amt% / TAR ACH% / MTD TAR Progress / YTD TAR Progress）空值由返回 BLANK() 改为显示 0%，五个 Display 均加极小负值补负号，原「返回 BLANK()」写法以注释保留
+  - 同步更新矩阵文档顶部功能说明 / §1.1 / §1.3 / §1.5 / §3.1 / §3.3 / §3.4 / §5 度量值清单 / 注意事项 7、新增注意事项 13；卡片文档顶部版本说明 / §1.2 / §1.3 / §2.1 / §2.2 / 注意事项 3、4
+- **关联文件**: Dimension Cross Analysis/5 Platform Merchandising Performance/Platform_Merchandising_ms.md、Platform_Merchandising_Card.md、Dim_ColMetric_Platform_Merchandising_Performance.md
+- **备注**: 按用户确认采用「替换现有 vs LP 列」方案，矩阵不再展示 SLS Amt% 占比差值（bp）；本目录无测试 SQL 文件。vs LP 列的字体颜色仍按正 / 负 / 零三色规则，空值显示 0% 时使用默认色。
+
+## [2026-12-22 17:28] DAX 修改 — Platform Merchandising Performance 矩阵：TAR 类空值统一显示 0% + vs LP 列名改为 Amt vs LP + 空值 0 文本按格式逐项列举（v1.6）
+
+- **模块**: Dimension Cross Analysis - Platform Merchandising Performance（矩阵 + 列维度表）
+- **任务**: TAR 类「不计算」的 "-" 与空值显示统一为 0%；矩阵 vs LP 列名改为 Amt vs LP；Cell Display 空值对应的 0 文本覆盖全部 Metric_Format
+- **操作**: 修改 + 文档调整
+- **变更内容**:
+  - `Platform Merchandising Act Base Value`（§4.1）：TAR ACH% / MTD TAR Progress / YTD TAR Progress 三个分支去掉 `IF(ISBLANK(...) && NOT ISBLANK(__SLSAmtPct), "-", ...)`，「不计算」时直接返回 BLANK，由 Cell Display 按空值规则显示 0%
+  - `Platform Merchandising Cell Display`（§4.5）：空值 0 文本改为按 Metric_Format 逐项列举（currency / currency_M_K_Int_0db → 币种符号 & 0，percent_0dp / percent_1dp / delta_pct_0dp / delta_pct_1dp → 0%，integer / integer_M_K_Int_0db / decimal_1dp → 0，integer_bp → 0bp，未识别格式 → 0）；integer_bp 分支去掉对文本 "-" 的判断
+  - 列维度表 `Dim_ColMetric_Platform_Merchandising_Performance`：12 行 vs LP 的 ColName 由「Metric_ID-vs LP」改为「Metric_ID-Amt vs LP」；ColType 仍为 "vs LP"（度量值路由键）；表头注释同步
+  - 同步更新矩阵文档顶部功能说明对应描述 / §1.1 / §1.4 / §4.5 头部注释 / 注意事项 13（新增空值与计算得到的 0 的区别、列名说明）
+  - 卡片图与卡片度量名称未改动
+- **关联文件**: Dimension Cross Analysis/5 Platform Merchandising Performance/Platform_Merchandising_ms.md、Dim_ColMetric_Platform_Merchandising_Performance.md
+- **备注**: 上一条日志的标题时间已按系统时间校正为 17:05。
+
+## [2026-12-22 17:38] DAX 修改 — Platform Merchandising Performance 矩阵：vs LP 的 ColType 改为 Amt vs LP（度量同步）+ 金额同比改为整数百分比（v1.7）
+
+- **模块**: Dimension Cross Analysis - Platform Merchandising Performance（矩阵 + 列维度表）
+- **任务**: 矩阵列使用 ColType 作为二级列标题，vs LP 需在 ColType 层面改名；矩阵金额同比的数据格式改为 percent_0dp（整数百分比）
+- **操作**: 修改 + 文档调整
+- **变更内容**:
+  - 列维度表 `Dim_ColMetric_Platform_Merchandising_Performance`：12 行的 ColType 由 `vs LP` 改为 `Amt vs LP`，Metric_Format 由 `percent_1dp` 改为 `percent_0dp`；ColName / 排序 / 颜色字段不变
+  - `Platform Merchandising Base Value`（§4.3）与 `Platform Merchandising LY Base Value`（§4.2）：路由判断由 `__ColType = "vs LP"` 改为 `__ColType = "Amt vs LP"`；列维度表与度量值须同步更新，否则该列无数据
+  - `Platform Merchandising Cell Display`（§4.5）：DAX 未改动；金额同比列按 percent_0dp 显示为百分比整数（如 13% / -3%），空值显示 0%（不带正负号），金额格式空值显示 币种符号 & 0（如 $0）
+  - 同步更新矩阵文档顶部功能说明 / §1.2 / §1.5 / §3.3 / §3.4 / §4.2、§4.3、§4.5 头部注释 / 注意事项 7、13（空值与计算得到的 0 的区别按整数百分比重新说明）
+  - 卡片图未改动（仍为百分比一位小数，度量名称不变）
+- **关联文件**: Dimension Cross Analysis/5 Platform Merchandising Performance/Platform_Merchandising_ms.md、Dim_ColMetric_Platform_Merchandising_Performance.md
+- **备注**: 矩阵金额同比列改为整数百分比后，空值显示的 0% 与计算得到的 0 显示的 0% 仅靠显示无法区分，只能通过字体颜色区分（空值默认色、真实 0 零值色）。
+
+## [2026-12-22 18:18] DAX 修复 — Platform Merchandising Performance 矩阵：vs LP 本期金额改为在 Base Value 内直接计算（修复 Amt vs LP 全部显示 -100% / 100%）
+
+- **模块**: Dimension Cross Analysis - Platform Merchandising Performance（矩阵）
+- **任务**: 修复 Amt vs LP 列结果异常（有销售的行全部显示 100%，无销售的行显示 -100%，且与卡片图不一致）
+- **操作**: 修复
+- **问题原因**: vs LP 分支的本期金额用 `ColType = "SLS Amt"` 重路由 Act Base Value，但列维度表没有这个 ColType 的行。重路由后列维度表筛选结果为空集，Act Base Value 里的 `SELECTEDVALUE` 取不到值，本期金额返回空。用户临时核对结果与此一致：把 vs LP 分支改为输出本期金额时全部为 0，改为输出同期金额时正常
+- **变更内容**:
+  - `Platform Merchandising Base Value`（§4.3）：去掉重路由写法，本期金额改为在 vs LP 分支内直接计算，渠道上下文（`__IsTTL` / `__PlatformCtx` / `__ShopNameCtx`）、品牌过滤、This Period 时间区间与 Act Base Value 的 SLS Amt 保持一致
+  - `Platform Merchandising Act Base Value`（§4.1）：去掉上一版本新增的 `"SLS Amt"` 分支，恢复为原逻辑；头部注释同步
+  - 同步更新 §1.2 / §3.1 / §3.3 / §3.4 / 注意事项 7 中本期金额的取数说明
+- **关联文件**: Dimension Cross Analysis/5 Platform Merchandising Performance/Platform_Merchandising_ms.md
+- **备注**: 修复后的 DAX 只写在文档中，尚未在 Power BI 模型中验证。列维度表中不存在的 ColType 不能用于重路由，因为 Act Base Value 依赖 `SELECTEDVALUE(列维度表字段)` 取路由键。
+
+## [2026-12-23 10:17] DAX 修改 + 测试 SQL 修改 — Handbags Sales Performance 矩阵：店铺 vs LP 列改为金额同比 + EOH 改用 inv_qty + 空值按数据格式显示 0 + 极小负值补负号（v1.4）
+
+- **模块**: Dimension Cross Analysis - Handbags Sales Performance（矩阵，子模块十）
+- **任务**: 处理逻辑与 Platform Merchandising 矩阵保持一致：店铺列 Amt% vs LP 改为 Amt vs LP（金额同比，percent_0dp）；EOH 取 This Period 最后一天 inv_qty，LP 侧 EOH 同样取 Last Period 最后一天 inv_qty；空值显示 0、极小负值补负号
+- **操作**: 修改
+- **变更内容**:
+  - 列维度表 `Dim_ColMetric_Handbags&Outwear_Sales_ms`：6 个店铺的 vs LP 列（Metric_ID 11 / 15 / 19 / 23 / 27 / 31）ColName `N-Amt% vs LP` → `N-Amt vs LP`、ColType `Amt% vs LP` → `Amt vs LP`、Metric_Format `integer_bp` → `percent_0dp`；表头注释同步（ColType 由 8 种减为 7 种，integer_bp 保留为当前无列使用的扩展格式）。TTL 列 7 列不变
+  - `Handbags & Outwear Sales Act Base Value`（§4.1）：`__EOHUnit` 取数字段 `stock_inv_qty` → `inv_qty`（时间条件不变，仍为 This Period 最后一天单日）
+  - `Handbags & Outwear Sales LY Base Value`（§4.2）：`__EOHUnit_LP` 取数字段 `stock_inv_qty` → `inv_qty`（LP 期末最后一天单日）；删除 `"Amt% vs LP"` 分支及 `__SLSAmt_Total_LP` / `__SLSAmtPct_LP` 两个变量
+  - `Handbags & Outwear Sales Base Value`（§4.3）：删除 `"Amt% vs LP"` 分支及对应的基础 ColType 映射；Amt vs LP 空值规则与 Platform Merchandising 矩阵一致——同期金额为 0 或空返回 BLANK，本期金额为 0 或空且同期有值返回 -1；EOH vs LP 重路由逻辑不变（基础 ColType "SLS Amt" / "EOH" 在同渠道列下均存在）
+  - `Handbags & Outwear Sales Cell Display`（§4.5）：空值由显示 "-" 改为按 Metric_Format 显示对应的 0（currency → 币种符号 & 0、integer → 0、percent_0dp → 0%、integer_bp → 0bp，未识别格式按 0）；新增极小负值补负号；原 "-" 写法以注释保留在 RETURN 中（方案二），两套写法切换时互换启用即可；数值层不补 0
+  - `Handbags & Outwear Sales Cell Font Color`（§4.6）：仅注释同步（vs LP 类为 Amt vs LP / EOH vs LP），逻辑不变
+  - `Handbags & Outwear Sales Row IsVisible`（§4.8）：逻辑不变；EOH Unit TY 引用 Act Base Value 的 "EOH" 路由，随之改为 inv_qty
+  - 文档同步：版本头 v1.4 与功能说明、§1.1 列组合与行可见性、§1.2 路由维度、§1.3 时间口径、§2 现状、§3.1 分层、§3.3 指标口径、§5 度量值清单、§6 血缘图、注意事项 7 / 10 / 12 / 15 / 16 / 17
+  - 测试 SQL `test_Handbags_&_Outwear_ms.sql`：段 1 的 `inv_this` / `inv_last` 改用 `inv_qty`；段 2 第 4 指标改为 Amt vs LP（删除 `trade_total_last` CTE 与 `pct_base` 中间层，输出 `amt_vs_lp`）；文件头注释同步
+- **关联文件**: Dimension Cross Analysis/7 Handbags Sales Performance/Handbags_&_Outwear_ms.md；Dim_ColMetric_Handbags&Outwear_Sales_ms.md；test_Handbags_&_Outwear_ms.sql
+- **备注**: 度量名称不变。ST% 库存侧仍取 `msrp_inv_amt`，本次未改。修改后的 DAX 只写在文档中，尚未在 Power BI 模型中验证。
+
+## [2026-12-23 10:39] DAX 修改 — Handbags Sales Performance 矩阵：EOH vs LP 空值规则与 Amt vs LP 统一（v1.5）
+
+- **模块**: Dimension Cross Analysis - Handbags Sales Performance（矩阵，子模块十）
+- **任务**: EOH vs LP 原规则为本期侧 BLANK 即返回 BLANK，与 Amt vs LP（本期为 0 或空且同期有值返回 -1）不一致；按用户确认统一为同一口径
+- **操作**: 修改
+- **变更内容**:
+  - `Handbags & Outwear Sales Base Value`（§4.3）的 `"EOH vs LP"` 分支：LP 侧 BLANK 或 0 返回 BLANK；本期 BLANK 或 0 且 LP 侧有值返回 -1（Display 显示 -100%）；其余返回 本期 / LP − 1。原写法在任一侧 BLANK 时均返回 BLANK
+  - 文档同步：版本头 v1.5、§3.3 指标口径表 EOH vs LP 行、§4.3 头部注释空值规则、注意事项 10
+  - 测试 SQL `test_Handbags_&_Outwear_ms.sql`：段 1 `eoh_vs_lp` 计算与文件头注释同步
+- **关联文件**: Dimension Cross Analysis/7 Handbags Sales Performance/Handbags_&_Outwear_ms.md；test_Handbags_&_Outwear_ms.sql
+- **备注**: 度量名称不变；列维度表无变化。修改后的 DAX 只写在文档中，尚未在 Power BI 模型中验证。
+
+## [2026-12-23 10:59] DAX 修改 + 测试 SQL 修改 — Handbags Sales by Dimension 表格：vs LP 改为金额同比 + EOH 改用 inv_qty + Display 空值显示 0 + 极小负值补负号（v1.4）
+
+- **模块**: Dimension Cross Analysis - Handbags Sales Analysis by Dimension（表格，子模块十一）
+- **任务**: 与 7 Handbags Sales Performance 矩阵的处理逻辑保持一致；页面各列挂载的都是 Display 度量值，空值与极小负值只在 Display 层处理；度量值名称全部不改（页面已按原名称配置）
+- **操作**: 修改
+- **变更内容**:
+  - `Handbags Sales SLS Amt% vs LP Value`（§4.6，名称沿用旧名）：由占比差值（bp）改为金额同比 = 本期销售金额 / LP 销售金额 − 1；本期金额取 `SLS Amt Value` 乘回汇率还原为 CNY，与 `LP SLS Amt Value`（CNY 原值）相除；LP 为空或 0 返回 BLANK，本期为空或 0 且 LP 有值返回 -1
+  - `Handbags Sales SLS Amt% vs LP Display`（§4.7，名称沿用旧名）：由 bp 格式改为百分比整数 `#,##0%`，空值显示 0%
+  - `Handbags Sales EOH Unit Value`（§4.10）/ `Handbags Sales LP EOH Unit Value`（§4.12）：取数字段 `stock_inv_qty` → `inv_qty`（时间条件不变，分别为 This Period / Last Period 最后一天单日）
+  - `Handbags Sales EOH Unit vs LP Value`（§4.13）：LP 库存为空或 0 返回 BLANK，本期库存为空或 0 且 LP 有值返回 -1（原写法在任一侧 BLANK 时均返回 BLANK）
+  - 七个 Display 度量值（§4.2 / §4.4 / §4.7 / §4.9 / §4.11 / §4.14 / §4.16）：空值由显示 "-" 改为按格式显示对应的 0（金额 币种符号 & 0、数量 0、百分比 0%）；新增极小负值补负号；原 "-" 写法以注释保留在 RETURN 中；Value 度量值保持返回 BLANK
+  - `Handbags Sales LP SLS Amt% Value`（§4.5）：逻辑不变，自 v1.4 起不再被任何度量值引用，保留不删；仅注释同步
+  - 文档同步：版本头 v1.4 与功能说明、§1.1 / §1.2 / §1.3 / §2 / §3.1、§5 度量值清单、§6.1 视觉对象配置、§7 验证方法、注意事项 9 / 15
+  - 测试 SQL `test_Handbags_Sales_ms.sql`：四段的 `SLS_Amt_Pct_vs_LP` 改为金额同比（LP 为 0 或 NULL 输出 NULL，this 为 0 或 NULL 且 LP 有值输出 -1）、`EOH_Unit_vs_LP` 同步空值规则、`inv_this` / `inv_lp` 改用 `inv_qty`；文件头注释同步
+- **关联文件**: Dimension Cross Analysis/8 Handbags Sales Analysis by Dimension/Handbags_Sales_ms.md；test_Handbags_Sales_ms.sql
+- **备注**: 度量名称不变，页面无需重新拉取度量；第三列的页面列标题仍显示 "SLS Amt% vs LP"，要显示 "Amt vs LP" 需在页面上手动重命名列标题。ST% 库存侧仍取 `msrp_inv_amt`，本次未改。修改后的 DAX 只写在文档中，尚未在 Power BI 模型中验证。
+
+---
+
+## [2026-12-23 11:28] DAX 修改 — Top & OPP SKUs Analysis 表格：EOH 改用 inv_qty + 数值类 Value 空值返回 0 + 属性度量空值返回 "-"（v3.1）
+
+- **模块**: Dimension Cross Analysis - Top & OPP SKUs Analysis（Top 表格 + OPP 表格，子模块九）
+- **任务**: 不涉及 LP / LY；EOH 取数字段 `stock_inv_qty` 改为 `inv_qty`；页面各列绑定的是 Value 度量值，数值类 Value 空值返回 0 并用三段数字格式，文本类属性度量空值返回 "-"；表格同时含数值列与文本列，不挂「空值变 0」计算组；Display 度量值页面未使用，一并按同样规则调整作扩展；度量值名称全部不改（页面已按原名称配置）
+- **操作**: 修改
+- **变更内容**:
+  - 两份文档全部 `SUM('s02_inventory_stock_sales_detail_d_spu'[stock_inv_qty])` 改为 `[inv_qty]`（含说明文字与测试 SQL 还原要点）：`Top_SKUs_Analysis_Table.md` 的 §3.4 桥接示例 / `Top SKUs EOH Value`（§4.11）；`OPP_SKUs_Analysis_Table.md` 的 `OPP SKUs Qualify`（§4.1）/ `OPP SKUs SKU Rank`（§4.2）/ `OPP SKUs Sort Key`（§4.3）内全部 EOH 聚合
+  - `Top_SKUs_Analysis_Table.md` 数值类 Value 空值返回 0（`COALESCE(__Result, 0)`）：`Top SKUs SLS Amt Value`（§4.1）/ `Top SKUs SLS Units Value`（§4.9）/ `Top SKUs EOH Value`（§4.11）/ `Top SKUs Weeks Cover Value`（§4.13）
+  - `Top_SKUs_Analysis_Table.md` 文本类属性度量空值返回 "-"（`IF(LEN(__Result) = 0, "-", __Result)`）：`Top SKUs SPU ID`（§4.15）/ `Top SKUs Product Photo`（§4.5）/ `Top SKUs Product Type`（§4.6）/ `Top SKUs Predictive Buy`（§4.8）
+  - 文本类空值判断用 LEN（`IF(LEN(__Result) = 0, "-", __Result)`）：用户在模型中测试，`COALESCE("", "-")` 结果仍是空字符串（COALESCE 只替换空白）；随后测试确认 CONCATENATEX 没有可拼接的值时返回空白，原 `COALESCE(__Result, "-")` 写法同样有效，两种写法结果相同，用户决定统一使用 LEN 写法
+  - `Top_SKUs_Analysis_Table.md` 的 `Top SKUs Price`（§4.7）空值显示 币种符号 & 0（`IF(LEN(__Result) = 0, __CurrencySymbol & "0", __Result)`，如 ¥0 / $0，与 md_price 为 0 的行一致；用户确认价格为金额类属性，不按文本类返回 "-"）
+  - `Top_SKUs_Analysis_Table.md` 四个 Display 度量值（§4.2 / §4.10 / §4.12 / §4.14）页面未使用：空值按 0 显示（金额 → 币种符号 & 0，数量 / 周数 → "0"）；新增极小负值补负号；原 "-" 写法以注释保留在 RETURN 中
+  - `Top SKUs SKU Rank` / `Top SKUs Sort Key` 与 `OPP SKUs Qualify` / `OPP SKUs SKU Rank` / `OPP SKUs Sort Key` 的空值逻辑不变（仍对无销售 / 无资格行返回 BLANK）：排名与空行拦截用度量内的 SUM，不引用已补 0 的 Value
+  - 文档同步：两份文档版本头 v3.1、§1 说明、§3.1 度量值分层、§4.4 复用度量清单（OPP）、§5 度量值清单、§6.1 视觉对象配置（值区域改绑 Value + 三段格式 `#,##0;-#,##0;0` / `#,##0.0;-#,##0.0;0.0`）、§7 验证方法、注意事项（Top 13 / 15 / 16 / 新增 19；OPP 12 / 新增 25）
+- **关联文件**: Dimension Cross Analysis/6 Top & OPP SKUs Analysis/Top_SKUs_Analysis_Table.md；Dimension Cross Analysis/6 Top & OPP SKUs Analysis/OPP_SKUs_Analysis_Table.md
+- **备注**: 度量名称不变，页面无需重新拉取度量；数值列格式需在页面上手动改为三段数字格式，SLS Amt 列绑定 Value 后显示纯数字（不带币种符号）。修改后的 DAX 只写在文档中，尚未在 Power BI 模型中验证。Item_Stockout_Table.md 中 Alert / Available Sizes / Product Tag 仍用 `COALESCE(__Result, "-")`，本次未改，待确认是否同步。
+
+---
+
+## [2026-12-23 14:31] DAX 修改 — Item Stockout 表格：文本类度量的空值判断由 COALESCE 改为 LEN（v3.0）
+
+- **模块**: Dimension Cross Analysis - Item Stockout & Slow Mover Alert（表格，子模块七）
+- **任务**: 用户在模型中测试 `COALESCE("", "-")` 结果仍是空字符串（COALESCE 只替换空白），随后测试确认 CONCATENATEX 没有可拼接的值时返回空白，原 COALESCE 写法同样有效；用户决定把拼接类的文本度量统一改为按长度判断，与 Top & OPP SKUs 模块一致
+- **操作**: 修改
+- **变更内容**（只改拼接结果交给 COALESCE 的度量，共 8 个；度量名称不变）:
+  - `Item Stockout Available Sizes Value`（§4.25）：RETURN 由 `COALESCE(__Result, "-")` 改为 `IF(LEN(__Result) = 0, "-", __Result)`（SPU 分支已显式返回 BLANK，风险在 SKU 分支的 CONCATENATEX）
+  - 6 个 trade 侧属性度量：`Item Stockout US Style`（§4.29）/ `AX Class`（§4.30）/ `Product Type`（§4.31）/ `Special Series`（§4.32）/ `SPU Image`（§4.33）/ `Special Supply`（§4.34）：`COALESCE(CONCATENATEX(...), "-")` 改为 `VAR __Result = CONCATENATEX(...)` + `RETURN IF(LEN(__Result) = 0, "-", __Result)`，拼接逻辑不变
+  - `Item Stockout Product Tag`（§4.35）：RETURN 由 `COALESCE(__Result, "-")` 改为 `IF(LEN(__Result) = 0, "-", __Result)`
+  - `Item Stockout Alert Value`（§4.23）不改动：结果来自 IF / SWITCH，空值时返回空白，COALESCE 有效
+  - 文档同步：版本头 v3.0 与版本记录、注意事项 20
+- **关联文件**: Dimension Cross Analysis/4 Item Stockout & Slow Mover Alert/Item_Stockout_Table.md
+- **备注**: 度量名称不变，页面无需重新拉取度量。修改后的 DAX 只写在文档中，尚未在 Power BI 模型中验证。
+
 ---
 
 ## [SKU Sales Tracking] 模块
@@ -1246,3 +1546,80 @@
   - 文档按新规范整理：顶部版本行改为 `> **版本**: v1.2` + `> **功能说明**: ...`；正文版本标注移除（§1.3、§1.6、§1.7、§3、§4.13 / §4.14 / §4.16 注释、注意事项 1 / 20），DAX 代码未改动
 - **关联文件**: SKU Sales Tracking/4 Series Sales Performance/Series_Sales_Table.md
 - **备注**: 原顶部版本历史摘要迁入本日志——v1.1（YTD / LTD ST% 改全渠道口径，详见 2026-11-25 17:35 条目）；v1.0 为首版。表格为 series > spu_id > spu_img_url 三层行并开启行小计，行过滤在明细行和 series 汇总行上各自判断；`Series Sales IsEmpty` 保留不删。
+
+---
+
+## [2026-12-23 16:20] DAX 修改 + 新建 + 测试 SQL 修改 — Top Size Sales Performance 表格：vs LP 改为金额同比 + 占比 Value 空值返回 0 + Display 空值显示 0 + 极小负值补负号（v1.8）
+
+- **模块**: SKU Sales Tracking - 1 Top Size Sales Performance（Sales 表格 1~4 + Inventory 表格 1~4）
+- **任务**: 页面绑定 `Top Size Sales SLS Amt% vs LP Display` / `Top Size Inventory EOH Amt% vs LP Display`，其余列绑定 Value；按用户确认，vs LP 由占比差值改为金额同比（百分比 1 位小数）；数值类 Value 空值返回 0 并用三段格式，Display 空值按格式显示 0；表格数值列与文本列混合，不挂「空值变 0」计算组；度量值名称全部不改（页面已按原名称配置）
+- **操作**: 修改 + 新建
+- **变更内容**:
+  - `Top Size Sales SLS Amt% Value`（§4.3）/ `Top Size Sales LP SLS Amt% Value`（§4.4）/ `Top Size Inventory EOH Amt% Value`（§4.6）/ `Top Size Inventory LP EOH Amt% Value`（§4.7）：占比为空时由返回 BLANK 改为返回 0（`COALESCE(__Result, 0)`）
+  - `Top Size Sales SLS Amt% vs LP Value`（§4.5，名称沿用旧名）/ `Top Size Inventory EOH Amt% vs LP Value`（§4.8，名称沿用旧名）：由占比差值（bp）改为金额同比 = 本期金额 / LP 金额 − 1；基期金额为空或 0 返回 BLANK，本期金额为空或 0 且基期有值返回 -1，其余为 本期 / 基期 − 1
+  - 新增 2 个中间度量：`Top Size Sales LP SLS Amt Value`（§4.23，LP 区间净销售金额，product_type 上年同季映射）/ `Top Size Inventory LP EOH Amt Value`（§4.24，LP 最后一天 msrp_inv_amt 单日时点），供 vs LP 作为基期金额引用，保持返回 BLANK，不直接进视觉对象；本模块不涉及币种兑换
+  - `Top Size Sales SLS Amt% vs LP Display`（§4.11）/ `Top Size Inventory EOH Amt% vs LP Display`（§4.14）：由 bp 文本改为百分比 1 位小数 `#,##0.0%`，空值显示 "0%"，新增极小负值补负号；原 "-" 写法以注释保留在 RETURN 中
+  - 四个占比 Display（§4.9 / §4.10 / §4.12 / §4.13）页面未使用，一并处理：空值显示 "0%"，新增极小负值补负号，原 "-" 写法以注释保留
+  - `Top Size Sales Row IsVisible`（§4.21）/ `Top Size Inventory Row IsVisible`（§4.22）：vs LP 列显示格式由整数 bp 改为 1 位小数百分比后，vs LP 阈值由 0.00005 改为 0.0005（三列阈值一致）
+  - `Top Size Sales IsEmpty`（§4.19）/ `Top Size Inventory IsEmpty`（§4.20）：占比 Value 已补 0，判空改用保持返回空的金额度量（当期金额 / LP 金额 / vs LP）
+  - 视觉对象配置：8 张表格的「不为空」筛选器由占比 Value 改绑金额度量 `Top Size Sales SLS Amt Value` / `Top Size Inventory EOH Amt Value`（金额度量、Rank、Sort Key 均保持返回 BLANK，显示的行不变）；占比两列列格式改为三段格式 `#,##0.0%;-#,##0.0%;0.0%`；新增 §7.4 空值显示 0 与计算组（各列绑定的度量、三段格式、不挂计算组的原因）
+  - 文档同步：版本头 v1.8 与功能说明、§1.3 指标清单、§3.1 度量值分层、§3.2 筛选器、§3.3、§5 度量值清单（20 → 22 个）、§6 血缘、§7.1 / §7.2 / §7.3，注意事项 6 / 9 / 10 / 18 / 19 / 新增 20
+  - 测试 SQL `test_Top_Size_Sales_Performance_table.sql`：八段的 `Vs_LP` / `Vs_LP_Bp` 改为 `Amt_Vs_LP` 金额同比（LP 金额为 0 或 NULL 输出 NULL，本期金额为 0 或 NULL 且 LP 有值输出 -1）；文件头口径说明与 WHERE 注释同步
+  - 字段替换：本模块无库存数量指标，未使用 `stock_inv_qty`，本次无字段替换；库存金额仍取 `msrp_inv_amt`
+- **关联文件**: SKU Sales Tracking/1 Top Size Sales Performance/Top_Size_Sales Performance_table.md；SKU Sales Tracking/1 Top Size Sales Performance/test_Top_Size_Sales_Performance_table.sql
+- **备注**: 度量名称不变，页面无需重新拉取度量；页面上需手动改三处——8 张表格的「不为空」筛选器改绑金额度量、占比两列列格式改为三段格式、vs LP 列标题按需改为 "Amt vs LP"。原顶部版本历史（v1.4 ~ v1.7）不再在文档顶部罗列，详见本日志对应条目。修改后的 DAX 只写在文档中，尚未在 Power BI 模型中验证。
+
+---
+
+## [2026-12-23 17:02] DAX 修改 + 测试 SQL 修改 — Top Color Sales Performance 表格：Display 空值按格式显示 0 + 极小负值补负号 + EOH Unit 改用 inv_qty（v1.2）
+
+- **模块**: SKU Sales Tracking - 2 Top Color Sales Performance（Sales 表格 6 列 + Inventory 表格 4 列）
+- **任务**: 页面各指标列均绑定 Display 度量，Rank 列置于最后一列收窄列宽作为排序依据；按用户确认，Value 层不改动（保持返回空，视觉级「金额 Value 不为空」筛选依赖空值），仅在 Display 层实现空值显示 0；`SLS Amt vs LP` 已是金额同比，逻辑不改；库存数量字段 `stock_inv_qty` 改为 `inv_qty`；度量值名称全部不改
+- **操作**: 修改
+- **变更内容**:
+  - `Top Color Inventory EOH Unit Value`（§4.9）/ `Top Color Inventory EOH Unit% Value`（§4.10）：聚合字段由 `stock_inv_qty` 改为 `inv_qty`（分子与分母同步），注释同步；库存金额仍取 `msrp_inv_amt`
+  - 10 个 Display 度量（§4.14 / §4.16 / §4.17 / §4.18 / §4.19 / §4.20 / §4.21 / §4.22 / §4.23 / §4.24）：空值由显示 "-"（金额 Display 原返回 BLANK）改为按列格式显示固定文本——金额显示 币种符号 & "0"，百分比显示 "0%"，数量显示 "0"，bp 显示 "0bp"；新增极小负值补负号（负数四舍五入后不带负号时在文本前补 "-"）；原 "-" 写法以注释保留在 RETURN 中
+  - `Top Color Sales SLS Amt vs LP Value`（§4.13）：已是金额同比（DIVIDE 本期 / LP − 1），逻辑不改；空值规则保持任一侧空返回 BLANK，Display 层显示 "0%"
+  - `Top Color Sales SLS Amt% vs LP Value / Display`（§4.15 / §4.16）：保持占比差值 bp 口径不改（若改为金额同比会与 SLS Amt vs LP 列重复），Display 空值显示 "0bp"
+  - 视觉对象配置：绑定度量不变（各指标列仍绑定 Display，筛选器仍绑定 `Top Color Sales SLS Amt Value` / `Top Color Inventory EOH Amt Value` 不为空）；§7.3 新增不挂「空值变 0」计算组的原因（值区域含数值列 Rank 与文本列 Display 混合）
+  - 文档同步：版本头 v1.2 与功能说明、§1.3 指标清单（空值显示说明）、§2 现状分析、§3.1 度量值分层、§5 度量值清单、§6 血缘、§7.1 / §7.2 / §7.3，注意事项 12 / 16 / 新增 20 / 21
+  - 测试 SQL `test_Top_Color_Sales_Performance_table.sql`：Inventory 段 `SUM(stock_inv_qty)` 改为 `SUM(inv_qty)`；文件头新增口径说明 15（inv_qty）/ 16（Display 空值显示，SQL 侧输出 NULL）
+- **关联文件**: SKU Sales Tracking/2 Top Color Sales Performance/Top_Color_Sales_Performance_table.md；SKU Sales Tracking/2 Top Color Sales Performance/test_Top_Color_Sales_Performance_table.sql
+- **备注**: 度量名称与页面绑定均不变，页面无需手动调整；Top10 行内空值仅可能出现在 vs LP 列（LP 侧无数据）。`SLS Amt% vs LP` 保留 bp 占比差值，如需改为金额同比或移除该列请确认。修改后的 DAX 只写在文档中，尚未在 Power BI 模型中验证。
+
+---
+
+## [2026-12-23 17:44] DAX 修改 + 测试 SQL 修改 — Series Sales 表格：数值类 Value 空值返回 0 + 金额 Display 空值显示 0 + 极小负值补负号 + EOH Unit 改用 inv_qty（v1.3）
+
+- **模块**: SKU Sales Tracking - 4 Series Sales Performance（series > spu_id > spu_img_url 三层表格）
+- **任务**: 页面金额类三列（SLS Amt / EOH Amt / AUR）绑定 Display，其余 12 列绑定数值 Value；按用户确认，数值 Value 空值返回 0 并用三段列格式（空值显示 0、极小负值保留负号），金额 Display 空值显示 币种符号 & 0 并补极小负值负号；`Series Sales IsEmpty` 因数量类 Value 已补 0 改用保持返回空的金额度量判空；库存数量字段 `stock_inv_qty` 改为 `inv_qty`；本模块无 vs LP / vs LY 指标；度量值名称全部不改
+- **操作**: 修改
+- **变更内容**:
+  - 12 个数值 Value 空值返回 0（`VAR __Result = ... RETURN COALESCE(__Result, 0)`）：`Series Sales SLS Amt% Value`（§4.3）/ `SLS Unit Value`（§4.4）/ `SLS Unit% Value`（§4.5）/ `EOH Amt% Value`（§4.7）/ `EOH Unit Value`（§4.8）/ `EOH Unit% Value`（§4.9）/ `MD Value`（§4.11）/ `YTD SLS Unit Value`（§4.12）/ `YTD ST% (Unit) Value`（§4.13）/ `YTD ST% (Amt) Value`（§4.14）/ `LTD SLS Unit Value`（§4.15）/ `LTD ST% (Unit) Value`（§4.16）；计算逻辑不变
+  - `Series Sales EOH Unit Value`（§4.8）/ `Series Sales EOH Unit% Value`（§4.9）：聚合字段由 `stock_inv_qty` 改为 `inv_qty`（分子与分母同步），与 ST% 库存加项同字段；库存金额仍取 `msrp_inv_amt`
+  - `Series Sales SLS Amt Value`（§4.2）/ `EOH Amt Value`（§4.6）/ `AUR Value`（§4.10）：页面绑定 Display，保持返回空，不改
+  - 15 个 Display 度量（§4.17 ~ §4.31）：空值由显示 "-"（金额 Display 原返回 BLANK）改为按列格式显示固定文本——金额显示 币种符号 & "0"，百分比显示 "0%"，数量显示 "0"；新增极小负值补负号；原 "-" 写法以注释保留在 RETURN 中；页面仅使用 SLS Amt / EOH Amt / AUR 三个 Display，其余 12 个作扩展保留
+  - `Series Sales IsEmpty`（§4.32）：判定范围不变，仍引用 SLS Amt / SLS Unit / EOH Amt / EOH Unit / YTD SLS Unit / LTD SLS Unit 六个 Value；因数量类 Value 空值已返回 0，`ISBLANK` 不再成立，改为 `<> 0`（空值按 0 处理，与原「为空」判定同义），六个指标全部为 0（含空值）时返回 0
+  - `Series Sales Row IsVisible`（§4.34）：逻辑不改；EOH Unit Value 空值返回 0 后 `> 0` 不成立，判定结果与原来一致（注释同步）
+  - 视觉对象配置：绑定度量不变（金额三列 Display、其余 12 列 Value）；§7.1 新增各列绑定度量与三段格式的对照表（百分比 `#,##0%;-#,##0%;0%`，整数 `#,##0;-#,##0;0`）、三段格式的作用、不挂「空值变 0」计算组的原因
+  - 文档同步：版本头 v1.3 与功能说明、§1.3 指标清单（空值显示说明、库存数量字段）、§2 现状分析、§3.1 度量值分层、§5 度量值清单说明、§6 血缘、§7 表格配置、§7.1 绑定说明，注意事项 10 / 11 / 16 / 21 / 新增 22
+  - 测试 SQL `test_Series_Sales_Table.sql`：三段的 `stock_inv_qty` 改为 `inv_qty`；文件头口径说明 6（inv_qty 统一）/ 7（PBI 侧空值显示 0 不在 SQL 中模拟，SQL 仍输出 NULL）同步
+- **关联文件**: SKU Sales Tracking/4 Series Sales Performance/Series_Sales_Table.md；SKU Sales Tracking/4 Series Sales Performance/test_Series_Sales_Table.sql
+- **备注**: 度量名称不变，页面无需重新拉取度量；页面上需手动改一处——12 个数值列的列格式改为三段格式（见 §7.1 对照表），否则空值显示为空白。三段格式对极小负值的负号处理按 Power BI 自定义格式规则推断，建议在模型中用一行负值占比验证。修改后的 DAX 只写在文档中，尚未在 Power BI 模型中验证。
+
+---
+
+## [2026-12-23 18:20] DAX 修改 + 测试 SQL 修改 — Series Sales 表格：明细行库存改为 special_series + spu_id 双维度匹配（修复行小计与明细对不上）（v1.4）
+
+- **模块**: SKU Sales Tracking - 4 Series Sales Performance
+- **任务**: 页面 series 行小计与明细行库存对不上（如 FY25-Only Polo&workplace effortless chic&FY26-618 FP 明细 EOH Unit 2、小计 0）。排查确认两表 special_series 名称不一致（trade `...FY26-618 linen` / inv `...FY26-618 linen capsule`；另有 FY26-MLB / FY26-SS MLB、FY27-World cup 系列 / FY27-World cup（世界杯）等），明细行按 spu_id 能取到、series 汇总行按名称匹配不到。按用户确认，以销售表为主，明细行库存改为 special_series + spu_id 双维度匹配，汇总行（按 special_series）与总计行（inv 侧 series 非空全量）不变
+- **操作**: 修改
+- **变更内容**:
+  - 7 个库存类度量的明细行分支（ISINSCOPE(spu_id)）在原 `TREATAS(trade[spu_id] → inv[spu_id])` 前增加 `TREATAS(trade[special_series] → inv[special_series])`：`Series Sales EOH Amt Value`（§4.6）/ `EOH Amt% Value` 分子（§4.7）/ `EOH Unit Value`（§4.8）/ `EOH Unit% Value` 分子（§4.9）/ `YTD ST% (Unit) Value` 库存加项（§4.13）/ `YTD ST% (Amt) Value` 库存加项（§4.14）/ `LTD ST% (Unit) Value` 库存加项（§4.16）
+  - 7 个库存类度量的总计行分支同步由「inv 侧 `special_series` 非空全量」改为 `TREATAS(trade[special_series] → inv[special_series])`（trade 侧全部 series 名称），使 Total = 各 series 行小计之和；库存占比分母（EOH Amt% / EOH Unit% 分母）仍为 inv 侧 series 非空全量，未改动；series 汇总行分支不变；度量名称不变
+  - `Series Sales EOH Amt% Value`（§4.7）/ `Series Sales EOH Unit% Value`（§4.9）的分母同步改为「inv 表中 series 名称落在 trade 侧 series 全集内」：`CALCULATETABLE(VALUES(trade[special_series]), ALLSELECTED(trade[special_series], trade[spu_id], trade[spu_img_url]))` 取 series 全集后 `TREATAS` 名称匹配（分母必须先移除行维度筛选，否则明细行分母被收窄为自身 series、占比恒 100%）；至此库存侧明细 / 汇总 / 总计 / 占比分母统一为 trade 侧 series 名称匹配口径，Total 行占比回到 100%，库存侧随 trade 侧筛选收窄
+  - 影响：inv 侧 series 名称与 trade 不一致或为空的 spu，其库存不再计入明细行（显示 0），明细之和 = series 行小计，Total = 各 series 行小计之和；Total 与库存占比分母会随 trade 侧筛选（渠道、商品维度、special_series 切片器）收窄
+  - 文档同步：版本头 v1.4、§3.1 度量值分层、§3.2 桥接表与实现要点、七个度量的行维度传递注释、新增注意事项 23
+  - 测试 SQL `test_Series_Sales_Table.sql`：`inv_spu` 改为 GROUP BY special_series, spu_id，明细段 LEFT JOIN 增加 `t.special_series = i.special_series`；两段 `inv_total`（库存占比分母）改为 series 名称匹配 `trade_series`；文件头口径说明 5 同步；库存表名改为数据库真实表名 `s02_inventory_stock_sales_detail_result_d`
+- **关联文件**: SKU Sales Tracking/4 Series Sales Performance/Series_Sales_Table.md；SKU Sales Tracking/4 Series Sales Performance/test_Series_Sales_Table.sql
+- **备注**: 页面绑定与列格式不变，无需手动调整。修改后的 DAX 只写在文档中，尚未在 Power BI 模型中验证。

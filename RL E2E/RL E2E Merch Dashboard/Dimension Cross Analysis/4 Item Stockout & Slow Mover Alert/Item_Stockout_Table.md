@@ -1,6 +1,6 @@
 # Item Stockout_Table 解决方案
 
-> **版本**: v2.8（ST% 改为全渠道口径：销售侧分子整表 REMOVEFILTERS Slicer_Platform_Selection / Slicer_Store_Name，与无渠道字段的库存侧分母对齐，度量名称不变，详见 §4.17 / 注意事项 9、13。v2.7 及以前见下方逐版记录）
+> **版本**: v3.0（文本类度量的空值判断由 COALESCE 改为 LEN：Available Sizes 与 7 个属性度量共 8 个度量的 RETURN 改为 `IF(LEN(__Result) = 0, "-", __Result)`——COALESCE 只替换空白，拼接结果为空字符串时不会被替换；经模型测试 CONCATENATEX 无行可拼接时返回空白，两种写法结果相同，本版统一为 LEN 写法。Alert Value 的空值本身是空白，保持 COALESCE 不变。度量名称全部不变。v2.9 及以前见下方逐版记录）
 > **模块**: RL E2E Merch Dashboard - Dimension Cross Analysis Tab - Item Stockout & Slow Mover Alert
 > **关联口径**: 口径文档/口径Markdown格式/Dimension Cross Analysis.md - 子模块七（§21~§33）
 > **数据底表（销售/属性类）**: s02_trade_sku_data_d
@@ -9,6 +9,8 @@
 > **筛选影响范围**: dt（断开维度，DAX 显式筛选）+ Platform / Store Name（模型关系自动传导）+ 其余与两张事实表已建关系的商品维度切片器
 >
 > **版本记录**:
+> v3.0（2026-12-23）——文本类度量的空值判断由 `COALESCE(__Result, "-")` 改为 `IF(LEN(__Result) = 0, "-", __Result)`：空白和空字符串都会显示 "-"。经用户在模型中测试，CONCATENATEX 没有可拼接的值时返回空白，原 COALESCE 写法同样有效，两种写法结果相同，本次统一为 LEN 写法。改动 8 个度量：Available Sizes Value（§4.25，仅 SKU 分支拼接）、US Style（§4.29）、AX Class（§4.30）、Product Type（§4.31）、Special Series（§4.32）、SPU Image（§4.33）、Special Supply（§4.34）、Product Tag（§4.35）；Alert Value（§4.23）的空值由 IF / SWITCH 返回空白，COALESCE 有效，不改动
+> v2.9（2026-12-22）——空值显示规则调整：表格同时含数值列与文本列，无法用「空值变 0」计算组统一处理（计算组会把文本列也变成 0），改为在度量值内区分处理——① 数值类 Value（SLS Units / EOH / In-transit / Weeks Cover / MTD / YTD / ST% / MD / Replenishment Count）空值返回 0，表格直接绑定 Value 并用三段数字格式；② 文本类 Value（Alert / Available Sizes 与 7 个属性度量）空值返回 "-"，不做 Display（Alert Display / Available Sizes Display 不再需要）；③ 四个金额指标（SLS Amt / AUR / Price / MD Price）保留 Display 方式（币种符号 + 数值），Value 保持空值返回 BLANK 不变，Display 空值按 0 显示、保留原 "-" 写法注释、处理极小负值；④ SLS Amt Value 的「不为空」视觉级筛选器与 TopN 排序依赖空值行为，不可补 0
 > v2.7（2026-11-23）——新增两个指标列 Price（吊牌价，s02_trade_sku_data_d[msrp]）与 MD Price（折扣价，s02_trade_sku_data_d[md_price]）：取值规则与 Item Stockout US Style 一致——This Period 区间 + 当前主键筛选下 MAX(dt) 当天的值（数值型价格属性当日多行防御性取 MAX，一对一属性自然退化为单值；区间无记录或当日字段全 BLANK → BLANK 显示 "-"）；currency 类指标（Value 层 ÷ Currency_ExchangeRate，Display 层币种符号 + #,##0，同 AUR）；Value / Display 成对新增（§4.36~§4.39），指标清单 13→15、度量值合计 35→39；MD 加权口径不变（分子分母仍为区间内行级乘积 SUM，Price / MD Price 仅展示不参与 MD 计算）；测试 SQL 两段各新增 trade_price CTE（JOIN trade_maxdt 取最新日期当天 MAX(msrp) / MAX(md_price)）与输出列 Price_RMB / MD_Price_RMB
 > v2.6（2026-11-19）——两项口径调整（业务确认）：① Item Stockout Product Type（属性列）取值规则由"最新日期当天 distinct 拼接"改为"This Period 区间内全部值去重后顿号拼接"（不再限定最大 dt——同一主键不同日期可持有不同 product_type，全部展示）；② Weeks Cover 改为数仓预计算 weeks_cover 字段直读（s02_inventory_stock_sales_detail_d / _spu 均含该字段）：取所选时间范围 end period 最后一天（快照日单日）该主键的值，防御性写法取 MAX(weeks_cover)（SPU/SKU + day 不保证唯一行，单行时 MAX 退化为行值）；v2.5"(期末库存 + 在途) / 近四周日均销售数量"计算逻辑整体废止，度量名称不变（Value / Display）；测试 SQL 同步调整（trade_agg 移除近四周窗口 sls_unit_4w，inv_agg 两段新增 MAX(weeks_cover)（SPU 段整体改 GROUP BY + MAX 对齐 DAX 标量聚合语义），trade_attr 两段移除 product_type 改独立 C trade_product_type 区间全值拼接）
 > v2.5（2026-11-09）——Weeks Cover 分母口径调整（业务确认）：由 This Period 区间销售数量改为近四周日均销售数量——截止日期 = end period 最后一天（TimeFrame_Max），窗口 = 截止日期往前推 28 天（含截止日共 28 天，起点 = 截止日期 − 27 天），日均 = 窗口内 sum(product_qty) ÷ 28；度量名称不变（Item Stockout Weeks Cover Value / Display），分子（期末库存 + 在途，快照日单日）不变；测试 SQL 同步调整（trade_agg 新增近四周条件聚合 sls_unit_4w，Weeks_Cover 分母改用 日均 = sls_unit_4w / 28）；窗口起点日期算术经 DATEVALUE 转换 + FORMAT 回 yyyy-MM-dd 文本实现（TimeFrame_Max 为文本格式，直接 - 27 因文本无法隐式转数值报错）
@@ -31,7 +33,7 @@
 | ---------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | 字段井（行分组） | s02_trade_sku_data_d[spu_id]（单列）                                                                             | s02_trade_sku_data_d[sku_id]（单列）          |
 | 值区域（属性列） | US Style / AX Class / Product Type / Special Series / SPU Image / Product Tag / Special Supply（度量，见 §1.3） | 同左                                          |
-| 值区域（指标列） | 十五个指标 Display + Rank 度量（行排序依据；v2.7 新增 Price / MD Price）                                                                     | 同左（共用同一套指标度量）                    |
+| 值区域（指标列） | 十五个指标（SLS Amt / AUR / Price / MD Price 绑定 Display，其余数值指标绑定 Value + 三段数字格式，文本指标绑定 Value）+ Rank 度量（行排序依据；v2.7 新增 Price / MD Price）                                                                     | 同左（共用同一套指标度量）                    |
 | 视觉级筛选器     | SPU Rank 介于 1 与 100 + SLS Amt Value 不为空                                                                    | SKU Rank 介于 1 与 100 + SLS Amt Value 不为空 |
 | 显隐控制         | 按钮（书签）切换，两表互斥显示                                                                                   | 同左                                          |
 
@@ -46,12 +48,12 @@
 | ---- | -------------------- | -------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
 | 1    | SLS Amt              | §21     | This Period（区间）    | 该 spu_id/sku_id 下 sum(net_sales_amt)                                                                                                  | currency → 币种符号 +`#,##0` |
 | 2    | SLS Units            | §22     | This Period（区间）    | 该 spu_id/sku_id 下 sum(product_qty)                                                                                                    | integer →`#,##0`             |
-| 3    | EOH                  | §23     | End Period（期末时点） | 该 spu_id/sku_id 下 sum(stock_inv_qty)（快照日单日）                                                                                    | integer →`#,##0`             |
+| 3    | EOH                  | §23     | End Period（期末时点） | 该 spu_id/sku_id 下 sum(inv_qty)（快照日单日）                                                                                    | integer →`#,##0`             |
 | 4    | In-transit Inventory | §24     | End Period（期末时点） | 该 spu_id/sku_id 下 sum(in_trans_inv_qty)（快照日单日）                                                                                 | integer →`#,##0`             |
 | 5    | Weeks Cover          | §25     | End Period（期末时点） | 数仓预计算 weeks_cover 字段直读（v2.6）：取 end period 最后一天（快照日单日）该主键的 weeks_cover，防御性取 MAX(weeks_cover)（SPU/SKU + day 不保证唯一行，单行时 MAX 退化为行值） | decimal_1dp →`#,##0.0`       |
 | 6    | MTD SLS Unit         | §26     | 财月至今（区间）       | end period 所在财月第一天至 end period 最后一天 sum(product_qty)                                                                        | integer →`#,##0`             |
 | 7    | YTD SLS Unit         | §27     | 财年至今（区间）       | end period 所在财年第一天至 end period 最后一天 sum(product_qty)                                                                        | integer →`#,##0`             |
-| 8    | ST%                  | §28     | 跨双口径               | sales.sum(product_qty)（全渠道，v2.8）/ (sales.sum(product_qty) + inv.sum(stock_inv_qty))；数量口径                                                    | percent_0dp →`#,##0%`        |
+| 8    | ST%                  | §28     | 跨双口径               | sales.sum(product_qty)（全渠道，v2.8）/ (sales.sum(product_qty) + inv.sum(inv_qty))；数量口径                                                    | percent_0dp →`#,##0%`        |
 | 9    | AUR                  | §29     | This Period（区间）    | sum(net_sales_amt) / sum(product_qty)                                                                                                   | currency → 币种符号 +`#,##0` |
 | 10   | MD                   | §30     | This Period（区间）    | 1 - sum(product_qty×md_price) / sum(product_qty×msrp)                                                                                 | percent_0dp →`#,##0%`        |
 | 11   | Alert                | §31     | End Period（期末时点） | oos_tag = "1" → 缺货；computed_product_tag = 'slow mover' → 滞销；其他情况 BLANK；两条件互斥（单状态）；SPU 取 spu 预聚合表直判 / SKU 取 inv 表单行判定（分源） | 文本                            |
@@ -158,8 +160,8 @@
 ## 2. 现状分析
 
 - 数据底表 `s02_trade_sku_data_d`（SKU 粒度交易表，dt 日粒度）：net_sales_amt 为 Power Query 取数新增列（行级 `ROUND(product_qty * sales_price, 6)` 生成，模型内存在，数据库无此列——测试 SQL 验证时按行级乘积还原）；product_qty 为净销售数量口径字段；md_price / msrp 为 MD 折扣价 / 吊牌价（MD 公式行级乘积字段）；主键字段 spu_id / sku_id 与七个属性字段（us_style / ax_class / product_type / special_series / spu_img_url / special_supply）齐备（已逐一核对数据字典）；同一主键同日多行为常态（不同 sku / 订单类型 / 店铺），属性"最新值"取最大 dt 当天 distinct 拼接（§1.3）
-- 数据底表 `s02_inventory_stock_sales_detail_d`（库存+销售+补货 SKU 模型表，dt 日快照，取数源 = s02_inventory_stock_sales_detail_result_d 且 data_type = 'sku'，快照日每 sku 一行）：stock_inv_qty（在库库存，EOH 口径）、in_trans_inv_qty（在途库存）、reph_qty（补货数量，数仓预计算）、inv_qty（在库库存数量，Available Sizes 判定字段）、oos_tag（缺货标签）、computed_product_tag（商品分层标签：hero model / slow mover / normal）、sku_size（尺码）齐备；spu_id / sku_id 同名桥接字段齐备（已逐一核对数据字典）；**无 platform / shop_name 字段**（渠道筛选不影响库存侧）；v2.4 起仅作为 SKU 表分支取数源
-- 数据底表 `s02_inventory_stock_sales_detail_d_spu`（SPU 粒度预聚合表，v2.4 新增）：与上表同源（s02_inventory_stock_sales_detail_result_d 且 data_type = 'spu'，源表唯一键 dt + sku_id + spu_id + data_type），快照日每 spu 单行；sku_size 为数仓预拼接串（该 SPU 全部在库尺码，逗号分隔——Available Sizes 直读依据）；oos_tag / computed_product_tag / stock_inv_qty / in_trans_inv_qty / reph_qty / inv_qty 等 SPU 粒度字段齐备（已核对数据字典）；**同样无 platform / shop_name 字段**；作为 SPU 表分支 inv 类指标的取数源
+- 数据底表 `s02_inventory_stock_sales_detail_d`（库存+销售+补货 SKU 模型表，dt 日快照，取数源 = s02_inventory_stock_sales_detail_result_d 且 data_type = 'sku'，快照日每 sku 一行）：inv_qty（在库库存，EOH 口径）、in_trans_inv_qty（在途库存）、reph_qty（补货数量，数仓预计算）、inv_qty（在库库存数量，Available Sizes 判定字段）、oos_tag（缺货标签）、computed_product_tag（商品分层标签：hero model / slow mover / normal）、sku_size（尺码）齐备；spu_id / sku_id 同名桥接字段齐备（已逐一核对数据字典）；**无 platform / shop_name 字段**（渠道筛选不影响库存侧）；v2.4 起仅作为 SKU 表分支取数源
+- 数据底表 `s02_inventory_stock_sales_detail_d_spu`（SPU 粒度预聚合表，v2.4 新增）：与上表同源（s02_inventory_stock_sales_detail_result_d 且 data_type = 'spu'，源表唯一键 dt + sku_id + spu_id + data_type），快照日每 spu 单行；sku_size 为数仓预拼接串（该 SPU 全部在库尺码，逗号分隔——Available Sizes 直读依据）；oos_tag / computed_product_tag / inv_qty / in_trans_inv_qty / reph_qty / stock_inv_qty 等 SPU 粒度字段齐备（已核对数据字典）；**同样无 platform / shop_name 字段**；作为 SPU 表分支 inv 类指标的取数源
 - trade 表与两张 inv 类表之间均无模型关系：主键行筛选向库存类指标的传递经 DAX TREATAS 单列显式桥接
 - 日期筛选器（Min_This / Max_This）为断开维度，时间范围在 DAX 中显式筛选；MTD / YTD 起点字段（Fiscal_Month_First_Day / Fiscal_Year_First_Day）在 Slicer_Time_Frame_Max_This 表
 - Slicer_Platform_Selection / Slicer_Store_Name 与 trade 表一对多关联（渠道筛选自动传导，DAX 不显式处理）；Slicer_Currency_Selection 为断开维度，汇率与符号经 SELECTEDVALUE 读取
@@ -193,11 +195,13 @@ Value（口径计算，15 个指标各一——v2.7 新增 Price / MD Price 数�
       SKU 分支 → s02_inventory_stock_sales_detail_d（原状）
 ←  金额类 Value 层完成币种汇率换算（原始 CNY ÷ Currency_ExchangeRate）
 ↓
-Display（格式化显示）
-←  currency: 币种符号 & FORMAT(#,##0)；integer: FORMAT(#,##0)
-←  percent_0dp: FORMAT(#,##0%)；decimal_1dp: FORMAT(#,##0.0)
-←  文本类（Alert / Available Sizes）: BLANK 显示 "-"
-←  BLANK 统一显示 "-"
+Display（格式化显示，仅 SLS Amt / AUR / Price / MD Price 四个金额指标使用，币种符号 + 数值）
+←  currency: 币种符号 & FORMAT(#,##0)
+←  空值按 0 显示（COALESCE(Value, 0)），原 "-" 写法以注释保留；处理极小负值补负号
+↓
+数值类 Value 直接进表格（其余数值指标，不使用 Display）
+←  空值返回 0（COALESCE(__Result, 0)），表格列用三段数字格式
+←  表格同时含数值列与文本列，不挂「空值变 0」计算组（会把文本列也变成 0）
 ↓
 属性度量（指标化输出，7 个，无 Display 层）
 ←  trade 侧六字段：五个（US Style / AX Class / Special Series /
@@ -205,6 +209,7 @@ Display（格式化显示）
       Product Type = 区间内全部 distinct 顿号拼接（v2.6，零分支）
 ←  inv 侧 Product Tag：快照日 distinct 顿号拼接（IF 双分支；SPU 分支
       取 spu 预聚合表单行值，拼接自然退化单值）
+←  文本类（属性度量 + Alert / Available Sizes）空值返回 "-"，直接进表格
 ```
 
 ### 3.2 Top 100 行筛选机制
@@ -243,7 +248,7 @@ Display（格式化显示）
 IF(
     ISINSCOPE('s02_trade_sku_data_d'[spu_id]),
     CALCULATE(
-        SUM('s02_inventory_stock_sales_detail_d_spu'[stock_inv_qty]),
+        SUM('s02_inventory_stock_sales_detail_d_spu'[inv_qty]),
         TREATAS(VALUES('s02_trade_sku_data_d'[spu_id]), 's02_inventory_stock_sales_detail_d_spu'[spu_id]),
         's02_inventory_stock_sales_detail_d_spu'[dt] = __EndPeriodDate
     ),
@@ -471,14 +476,28 @@ Item Stockout SLS Amt Display =
 // 依赖: [Item Stockout SLS Amt Value], Slicer_Currency_Selection[Currency_Symbol]
 // 数据格式: 币种符号 & #,##0（如 ¥1,000 / $1,000）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 币种符号 & 0
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
     VAR __Value = [Item Stockout SLS Amt Value]
     VAR __CurrencySymbol = SELECTEDVALUE(Slicer_Currency_Selection[Currency_Symbol], "¥")
+    VAR __Text = FORMAT(COALESCE(__Value, 0), "#,##0")
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
+        __CurrencySymbol &
         IF(
-            ISBLANK(__Value),
-            "-",
-            __CurrencySymbol & FORMAT(__Value, "#,##0")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     __CurrencySymbol & IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
+        // )
 ```
 
 ### 4.5 Item Stockout SLS Units Value（当期净销售数量）
@@ -501,12 +520,15 @@ Item Stockout SLS Units Value =
 VAR __PeriodMin = SELECTEDVALUE(Slicer_Time_Frame_Min_This[TimeFrame_Min])
 VAR __PeriodMax = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 
-RETURN
+// 空值按 0 返回：数值类 Value 直接进表格（三段格式），无数据时显示 0 而不是空白
+VAR __Result =
     CALCULATE(
         SUM('s02_trade_sku_data_d'[product_qty]),
         's02_trade_sku_data_d'[dt] >= __PeriodMin,
         's02_trade_sku_data_d'[dt] <= __PeriodMax
     )
+RETURN
+    COALESCE(__Result, 0)
 ```
 
 ### 4.6 Item Stockout SLS Units Display（当期净销售数量显示）
@@ -542,7 +564,7 @@ Item Stockout EOH Unit Value =
 //       单度量双表通用
 // 依赖: Slicer_Time_Frame_Max_This[TimeFrame_Min] / [TimeFrame_Max]
 // 口径: 时间范围看 this period 最后一天（end period 范围内最后一个快照日）；
-//       该 spu_id/sku_id 下 sum(stock_inv_qty)
+//       该 spu_id/sku_id 下 sum(inv_qty)
 // 数据底表: SPU 表分支 = s02_inventory_stock_sales_detail_d_spu（数仓 SPU
 //       粒度预聚合表，快照日每 spu 一行，SUM 退化为该行值，v2.4 切换）；
 //       SKU 表分支 = s02_inventory_stock_sales_detail_d（原状）
@@ -564,12 +586,13 @@ VAR __EndPeriodDate = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 // ── 表判定（两表互斥显示，行分组必含 spu_id / sku_id 其一）──
 VAR __InSpuId = ISINSCOPE('s02_trade_sku_data_d'[spu_id])
 
-RETURN
+// 空值按 0 返回：数值类 Value 直接进表格（三段格式）
+VAR __Result =
     IF(
         __InSpuId,
         // ── SPU 表分支：TREATAS 传 spu_id 单列（spu 预聚合表，快照日每 spu 单行）──
         CALCULATE(
-            SUM('s02_inventory_stock_sales_detail_d_spu'[stock_inv_qty]),
+            SUM('s02_inventory_stock_sales_detail_d_spu'[inv_qty]),
             TREATAS(
                 VALUES('s02_trade_sku_data_d'[spu_id]),
                 's02_inventory_stock_sales_detail_d_spu'[spu_id]
@@ -578,7 +601,7 @@ RETURN
         ),
         // ── SKU 表分支：锚点列换 sku_id（快照日单行）──
         CALCULATE(
-            SUM('s02_inventory_stock_sales_detail_d'[stock_inv_qty]),
+            SUM('s02_inventory_stock_sales_detail_d'[inv_qty]),
             TREATAS(
                 VALUES('s02_trade_sku_data_d'[sku_id]),
                 's02_inventory_stock_sales_detail_d'[sku_id]
@@ -586,6 +609,8 @@ RETURN
             's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate
         )
     )
+RETURN
+    COALESCE(__Result, 0)
 ```
 
 ### 4.8 Item Stockout EOH Unit Display（期末库存数量显示）
@@ -639,7 +664,8 @@ VAR __EndPeriodDate = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 // ── 表判定 ──
 VAR __InSpuId = ISINSCOPE('s02_trade_sku_data_d'[spu_id])
 
-RETURN
+// 空值按 0 返回：数值类 Value 直接进表格（三段格式）
+VAR __Result =
     IF(
         __InSpuId,
         CALCULATE(
@@ -659,6 +685,8 @@ RETURN
             's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate
         )
     )
+RETURN
+    COALESCE(__Result, 0)
 ```
 
 ### 4.10 Item Stockout In-transit Inventory Display（在途库存数量显示）
@@ -721,7 +749,8 @@ VAR __InSpuId = ISINSCOPE('s02_trade_sku_data_d'[spu_id])
 // ── weeks_cover 直读：快照日该主键的数仓预计算值（防御性 MAX——SPU/SKU +
 //    day 不保证唯一行，单行时 MAX 退化为该行自身值；SPU 分支取 spu 预聚合表，
 //    SKU 分支取 inv 表）──
-RETURN
+// 空值按 0 返回：数值类 Value 直接进表格（三段格式）
+VAR __Result =
     IF(
         __InSpuId,
         CALCULATE(
@@ -741,6 +770,8 @@ RETURN
             's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate
         )
     )
+RETURN
+    COALESCE(__Result, 0)
 ```
 
 ### 4.12 Item Stockout Weeks Cover Display（库存周转周数显示）
@@ -786,12 +817,15 @@ Item Stockout MTD SLS Unit Value =
 VAR __MtdStart = SELECTEDVALUE(Slicer_Time_Frame_Max_This[Fiscal_Month_First_Day])
 VAR __PeriodMax = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 
-RETURN
+// 空值按 0 返回：数值类 Value 直接进表格（三段格式）
+VAR __Result =
     CALCULATE(
         SUM('s02_trade_sku_data_d'[product_qty]),
         's02_trade_sku_data_d'[dt] >= __MtdStart,
         's02_trade_sku_data_d'[dt] <= __PeriodMax
     )
+RETURN
+    COALESCE(__Result, 0)
 ```
 
 ### 4.14 Item Stockout MTD SLS Unit Display（月至今净销售数量显示）
@@ -837,12 +871,15 @@ Item Stockout YTD SLS Unit Value =
 VAR __YtdStart = SELECTEDVALUE(Slicer_Time_Frame_Max_This[Fiscal_Year_First_Day])
 VAR __PeriodMax = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 
-RETURN
+// 空值按 0 返回：数值类 Value 直接进表格（三段格式）
+VAR __Result =
     CALCULATE(
         SUM('s02_trade_sku_data_d'[product_qty]),
         's02_trade_sku_data_d'[dt] >= __YtdStart,
         's02_trade_sku_data_d'[dt] <= __PeriodMax
     )
+RETURN
+    COALESCE(__Result, 0)
 ```
 
 ### 4.16 Item Stockout YTD SLS Unit Display（年至今净销售数量显示）
@@ -880,7 +917,7 @@ Item Stockout ST% Value =
 //       （销售侧区间）；Slicer_Time_Frame_Max_This[TimeFrame_Min] / [TimeFrame_Max]
 //       （库存侧期末时点）
 // 口径: 销售数量看 this period 区间；期末库存数量看 end period 最后一天；
-//       sales.sum(product_qty) / (sales.sum(product_qty) + inv.sum(stock_inv_qty))
+//       sales.sum(product_qty) / (sales.sum(product_qty) + inv.sum(inv_qty))
 // 口径修正: 原始口径公式为金额口径（net_sales_amt / msrp_inv_amt），已确认
 //       修正为数量口径（口径 §28 修正记录）
 // 数据底表: s02_trade_sku_data_d（sales）；库存加项 SPU 表分支 =
@@ -926,7 +963,7 @@ VAR __InvUnits =
     IF(
         __InSpuId,
         CALCULATE(
-            SUM('s02_inventory_stock_sales_detail_d_spu'[stock_inv_qty]),
+            SUM('s02_inventory_stock_sales_detail_d_spu'[inv_qty]),
             TREATAS(
                 VALUES('s02_trade_sku_data_d'[spu_id]),
                 's02_inventory_stock_sales_detail_d_spu'[spu_id]
@@ -934,7 +971,7 @@ VAR __InvUnits =
             's02_inventory_stock_sales_detail_d_spu'[dt] = __EndPeriodDate
         ),
         CALCULATE(
-            SUM('s02_inventory_stock_sales_detail_d'[stock_inv_qty]),
+            SUM('s02_inventory_stock_sales_detail_d'[inv_qty]),
             TREATAS(
                 VALUES('s02_trade_sku_data_d'[sku_id]),
                 's02_inventory_stock_sales_detail_d'[sku_id]
@@ -944,7 +981,7 @@ VAR __InvUnits =
     )
 
 RETURN
-    DIVIDE(__SlsUnits, __SlsUnits + __InvUnits)   // 分母加法：任一侧 BLANK 按 0 处理（DAX 算术运算 BLANK 当 0）；双侧 BLANK → BLANK
+    COALESCE(DIVIDE(__SlsUnits, __SlsUnits + __InvUnits), 0)   // 分母加法：任一侧 BLANK 按 0 处理（DAX 算术运算 BLANK 当 0）；双侧 BLANK → 按空值规则返回 0
 ```
 
 ### 4.18 Item Stockout ST% Display（售罄率显示）
@@ -1026,14 +1063,28 @@ Item Stockout AUR Display =
 // 依赖: [Item Stockout AUR Value], Slicer_Currency_Selection[Currency_Symbol]
 // 数据格式: 币种符号 & #,##0（如 ¥599）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 币种符号 & 0
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
     VAR __Value = [Item Stockout AUR Value]
     VAR __CurrencySymbol = SELECTEDVALUE(Slicer_Currency_Selection[Currency_Symbol], "¥")
+    VAR __Text = FORMAT(COALESCE(__Value, 0), "#,##0")
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
+        __CurrencySymbol &
         IF(
-            ISBLANK(__Value),
-            "-",
-            __CurrencySymbol & FORMAT(__Value, "#,##0")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     __CurrencySymbol & IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
+        // )
 ```
 
 ### 4.21 Item Stockout MD Value（平均折扣）
@@ -1095,12 +1146,15 @@ VAR __MsrpAmt =
         's02_trade_sku_data_d'[dt] <= __PeriodMax
     )
 
-RETURN
+// 空值按 0 返回：数值类 Value 直接进表格（三段格式）
+VAR __Result =
     IF(
         ISBLANK(__MdAmt) || ISBLANK(__MsrpAmt) || __MsrpAmt = 0,
         BLANK(),
         1 - DIVIDE(__MdAmt, __MsrpAmt)
     )
+RETURN
+    COALESCE(__Result, 0)
 ```
 
 ### 4.22 Item Stockout MD Display（平均折扣显示）
@@ -1172,7 +1226,8 @@ VAR __EndPeriodDate = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 // ── 表判定 ──
 VAR __InSpuId = ISINSCOPE('s02_trade_sku_data_d'[spu_id])
 
-RETURN
+// 空值按 "-" 返回：文本类 Value 直接进表格，不做 Display
+VAR __Result =
     IF(
         __InSpuId,
         // ── SPU 表分支：spu 预聚合表直判（快照日每 spu 单行，标量取值即该行值）──
@@ -1256,24 +1311,13 @@ RETURN
                 )
             )
     )
+RETURN
+    COALESCE(__Result, "-")
 ```
 
 ### 4.24 Item Stockout Alert Display（预警判定显示）
 
-```dax
-Item Stockout Alert Display =
-// ========================================
-// 度量值: Item Stockout Alert Display
-// 中文名: 缺货/滞销判定显示
-// Display Folder: Item Stockout & Slow Mover Alert\Formatting
-// 用途: 文本直出（缺货 / 滞销）；BLANK（含 v2.4 起其他情况）显示 "-"
-// 依赖: [Item Stockout Alert Value]
-// 数据格式: 文本，无数值格式
-// ========================================
-    VAR __Value = [Item Stockout Alert Value]
-    RETURN
-        IF(ISBLANK(__Value), "-", __Value)
-```
+文本类指标不做 Display：表格直接绑定 `Item Stockout Alert Value`（§4.23），空值由 Value 返回 "-"。
 
 ### 4.25 Item Stockout Available Sizes Value（在库尺码）
 
@@ -1314,7 +1358,8 @@ VAR __EndPeriodDate = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 // ── 表判定 ──
 VAR __InSpuId = ISINSCOPE('s02_trade_sku_data_d'[spu_id])
 
-RETURN
+// 空值按 "-" 返回：文本类 Value 直接进表格，不做 Display
+VAR __Result =
     IF(
         __InSpuId,
         // ── SPU 表分支：直读 spu 预聚合表预拼接 sku_size（逗号分隔整串）──
@@ -1349,24 +1394,15 @@ RETURN
             's02_inventory_stock_sales_detail_d'[sku_size], ASC
         )
     )
+// 空值返回 "-"：文本类度量直接进表格；用 LEN 判断，空白和空字符串都会显示 "-"
+//       （CONCATENATEX 没有可拼接的值时返回空白，写 COALESCE(__Result, "-") 同样有效）
+RETURN
+    IF(LEN(__Result) = 0, "-", __Result)
 ```
 
 ### 4.26 Item Stockout Available Sizes Display（在库尺码显示）
 
-```dax
-Item Stockout Available Sizes Display =
-// ========================================
-// 度量值: Item Stockout Available Sizes Display
-// 中文名: 在库尺码显示
-// Display Folder: Item Stockout & Slow Mover Alert\Formatting
-// 用途: 文本直出（尺码枚举拼接值）；BLANK 显示 "-"
-// 依赖: [Item Stockout Available Sizes Value]
-// 数据格式: 文本枚举，无数值格式
-// ========================================
-    VAR __Value = [Item Stockout Available Sizes Value]
-    RETURN
-        IF(ISBLANK(__Value), "-", __Value)
-```
+文本类指标不做 Display：表格直接绑定 `Item Stockout Available Sizes Value`（§4.25），空值由 Value 返回 "-"。
 
 ### 4.27 Item Stockout Replenishment Count Value（补货数量）
 
@@ -1399,7 +1435,8 @@ VAR __EndPeriodDate = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 // ── 表判定 ──
 VAR __InSpuId = ISINSCOPE('s02_trade_sku_data_d'[spu_id])
 
-RETURN
+// 空值按 0 返回：数值类 Value 直接进表格（三段格式）
+VAR __Result =
     IF(
         __InSpuId,
         CALCULATE(
@@ -1419,6 +1456,8 @@ RETURN
             's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate
         )
     )
+RETURN
+    COALESCE(__Result, 0)
 ```
 
 ### 4.28 Item Stockout Replenishment Count Display（补货数量显示）
@@ -1472,10 +1511,11 @@ VAR __MaxDt =
         's02_trade_sku_data_d'[dt] <= __PeriodMax
     )
 
-RETURN
-    IF(
-        ISBLANK(__MaxDt),
-        BLANK(),
+// 空值按 "-" 返回：文本类属性度量直接进表格，不做 Display
+// （区间内无记录时 __MaxDt 为空，dt = 空 的过滤取不到任何行，拼接结果为空，同样落到 "-"）
+// 用 LEN 判断，空白和空字符串都会显示 "-"
+//       （CONCATENATEX 没有可拼接的值时返回空白，写 COALESCE(..., "-") 同样有效）
+VAR __Result =
         CONCATENATEX(
             FILTER(
                 CALCULATETABLE(
@@ -1488,7 +1528,10 @@ RETURN
             's02_trade_sku_data_d'[us_style], "、",
             's02_trade_sku_data_d'[us_style], ASC
         )
-    )
+
+// 空值返回 "-"：文本类属性度量直接进表格
+RETURN
+    IF(LEN(__Result) = 0, "-", __Result)
 ```
 
 ### 4.30 Item Stockout AX Class（AX 分类，属性列）
@@ -1516,10 +1559,11 @@ VAR __MaxDt =
         's02_trade_sku_data_d'[dt] <= __PeriodMax
     )
 
-RETURN
-    IF(
-        ISBLANK(__MaxDt),
-        BLANK(),
+// 空值按 "-" 返回：文本类属性度量直接进表格，不做 Display
+// （区间内无记录时 __MaxDt 为空，dt = 空 的过滤取不到任何行，拼接结果为空，同样落到 "-"）
+// 用 LEN 判断，空白和空字符串都会显示 "-"
+//       （CONCATENATEX 没有可拼接的值时返回空白，写 COALESCE(..., "-") 同样有效）
+VAR __Result =
         CONCATENATEX(
             FILTER(
                 CALCULATETABLE(
@@ -1532,7 +1576,10 @@ RETURN
             's02_trade_sku_data_d'[ax_class], "、",
             's02_trade_sku_data_d'[ax_class], ASC
         )
-    )
+
+// 空值返回 "-"：文本类属性度量直接进表格
+RETURN
+    IF(LEN(__Result) = 0, "-", __Result)
 ```
 
 ### 4.31 Item Stockout Product Type（产品类型，属性列）
@@ -1558,20 +1605,26 @@ Item Stockout Product Type =
 VAR __PeriodMin = SELECTEDVALUE(Slicer_Time_Frame_Min_This[TimeFrame_Min])
 VAR __PeriodMax = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 
+// 空值按 "-" 返回：文本类属性度量直接进表格，不做 Display
 RETURN
-    CONCATENATEX(
-        FILTER(
-            CALCULATETABLE(
-                VALUES('s02_trade_sku_data_d'[product_type]),
-                's02_trade_sku_data_d'[dt] >= __PeriodMin,
-                's02_trade_sku_data_d'[dt] <= __PeriodMax
+    COALESCE(
+        CONCATENATEX(
+            FILTER(
+                CALCULATETABLE(
+                    VALUES('s02_trade_sku_data_d'[product_type]),
+                    's02_trade_sku_data_d'[dt] >= __PeriodMin,
+                    's02_trade_sku_data_d'[dt] <= __PeriodMax
+                ),
+                NOT ISBLANK('s02_trade_sku_data_d'[product_type])
+                    && LEN(TRIM('s02_trade_sku_data_d'[product_type])) > 0
             ),
-            NOT ISBLANK('s02_trade_sku_data_d'[product_type])
-                && LEN(TRIM('s02_trade_sku_data_d'[product_type])) > 0
-        ),
-        's02_trade_sku_data_d'[product_type], "、",
-        's02_trade_sku_data_d'[product_type], ASC
-    )
+            's02_trade_sku_data_d'[product_type], "、",
+            's02_trade_sku_data_d'[product_type], ASC
+        )
+
+// 空值返回 "-"：文本类属性度量直接进表格
+RETURN
+    IF(LEN(__Result) = 0, "-", __Result)
 ```
 
 ### 4.32 Item Stockout Special Series（特别系列，属性列）
@@ -1599,10 +1652,11 @@ VAR __MaxDt =
         's02_trade_sku_data_d'[dt] <= __PeriodMax
     )
 
-RETURN
-    IF(
-        ISBLANK(__MaxDt),
-        BLANK(),
+// 空值按 "-" 返回：文本类属性度量直接进表格，不做 Display
+// （区间内无记录时 __MaxDt 为空，dt = 空 的过滤取不到任何行，拼接结果为空，同样落到 "-"）
+// 用 LEN 判断，空白和空字符串都会显示 "-"
+//       （CONCATENATEX 没有可拼接的值时返回空白，写 COALESCE(..., "-") 同样有效）
+VAR __Result =
         CONCATENATEX(
             FILTER(
                 CALCULATETABLE(
@@ -1615,7 +1669,10 @@ RETURN
             's02_trade_sku_data_d'[special_series], "、",
             's02_trade_sku_data_d'[special_series], ASC
         )
-    )
+
+// 空值返回 "-"：文本类属性度量直接进表格
+RETURN
+    IF(LEN(__Result) = 0, "-", __Result)
 ```
 
 ### 4.33 Item Stockout SPU Image（商品图片，属性列）
@@ -1646,10 +1703,11 @@ VAR __MaxDt =
         's02_trade_sku_data_d'[dt] <= __PeriodMax
     )
 
-RETURN
-    IF(
-        ISBLANK(__MaxDt),
-        BLANK(),
+// 空值按 "-" 返回：文本类属性度量直接进表格，不做 Display
+// （区间内无记录时 __MaxDt 为空，dt = 空 的过滤取不到任何行，拼接结果为空，同样落到 "-"）
+// 用 LEN 判断，空白和空字符串都会显示 "-"
+//       （CONCATENATEX 没有可拼接的值时返回空白，写 COALESCE(..., "-") 同样有效）
+VAR __Result =
         CONCATENATEX(
             FILTER(
                 CALCULATETABLE(
@@ -1662,7 +1720,10 @@ RETURN
             's02_trade_sku_data_d'[spu_img_url], "、",
             's02_trade_sku_data_d'[spu_img_url], ASC
         )
-    )
+
+// 空值返回 "-"：文本类属性度量直接进表格
+RETURN
+    IF(LEN(__Result) = 0, "-", __Result)
 ```
 
 ### 4.34 Item Stockout Special Supply（特供标识，属性列）
@@ -1692,10 +1753,11 @@ VAR __MaxDt =
         's02_trade_sku_data_d'[dt] <= __PeriodMax
     )
 
-RETURN
-    IF(
-        ISBLANK(__MaxDt),
-        BLANK(),
+// 空值按 "-" 返回：文本类属性度量直接进表格，不做 Display
+// （区间内无记录时 __MaxDt 为空，dt = 空 的过滤取不到任何行，拼接结果为空，同样落到 "-"）
+// 用 LEN 判断，空白和空字符串都会显示 "-"
+//       （CONCATENATEX 没有可拼接的值时返回空白，写 COALESCE(..., "-") 同样有效）
+VAR __Result =
         CONCATENATEX(
             FILTER(
                 CALCULATETABLE(
@@ -1708,7 +1770,10 @@ RETURN
             's02_trade_sku_data_d'[special_supply], "、",
             's02_trade_sku_data_d'[special_supply], ASC
         )
-    )
+
+// 空值返回 "-"：文本类属性度量直接进表格
+RETURN
+    IF(LEN(__Result) = 0, "-", __Result)
 ```
 
 ### 4.35 Item Stockout Product Tag（商品分层标签，inv 属性列）
@@ -1745,7 +1810,8 @@ VAR __EndPeriodDate = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 // ── 表判定 ──
 VAR __InSpuId = ISINSCOPE('s02_trade_sku_data_d'[spu_id])
 
-RETURN
+// 空值按 "-" 返回：文本类属性度量直接进表格，不做 Display
+VAR __Result =
     IF(
         __InSpuId,
         CONCATENATEX(
@@ -1781,6 +1847,10 @@ RETURN
             's02_inventory_stock_sales_detail_d'[computed_product_tag], ASC
         )
     )
+// 空值返回 "-"：文本类属性度量直接进表格；用 LEN 判断，空白和空字符串都会显示 "-"
+//       （CONCATENATEX 没有可拼接的值时返回空白，写 COALESCE(__Result, "-") 同样有效）
+RETURN
+    IF(LEN(__Result) = 0, "-", __Result)
 ```
 
 ### 4.36 Item Stockout Price Value（吊牌价，v2.7 新增）
@@ -1818,6 +1888,7 @@ VAR __MaxDt =
         's02_trade_sku_data_d'[dt] <= __PeriodMax
     )
 
+// 金额类保持空值返回 BLANK，表格绑定 Display（币种符号 + 数值），空值显示 0 由 Display 处理
 RETURN
     IF(
         ISBLANK(__MaxDt),
@@ -1844,14 +1915,28 @@ Item Stockout Price Display =
 // 依赖: [Item Stockout Price Value], Slicer_Currency_Selection[Currency_Symbol]
 // 数据格式: 币种符号 & #,##0（如 ¥599）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 币种符号 & 0
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
     VAR __Value = [Item Stockout Price Value]
     VAR __CurrencySymbol = SELECTEDVALUE(Slicer_Currency_Selection[Currency_Symbol], "¥")
+    VAR __Text = FORMAT(COALESCE(__Value, 0), "#,##0")
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
+        __CurrencySymbol &
         IF(
-            ISBLANK(__Value),
-            "-",
-            __CurrencySymbol & FORMAT(__Value, "#,##0")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     __CurrencySymbol & IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
+        // )
 ```
 
 ### 4.38 Item Stockout MD Price Value（折扣价，v2.7 新增）
@@ -1885,6 +1970,7 @@ VAR __MaxDt =
         's02_trade_sku_data_d'[dt] <= __PeriodMax
     )
 
+// 金额类保持空值返回 BLANK，表格绑定 Display（币种符号 + 数值），空值显示 0 由 Display 处理
 RETURN
     IF(
         ISBLANK(__MaxDt),
@@ -1911,14 +1997,28 @@ Item Stockout MD Price Display =
 // 依赖: [Item Stockout MD Price Value], Slicer_Currency_Selection[Currency_Symbol]
 // 数据格式: 币种符号 & #,##0（如 ¥299）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 币种符号 & 0
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
     VAR __Value = [Item Stockout MD Price Value]
     VAR __CurrencySymbol = SELECTEDVALUE(Slicer_Currency_Selection[Currency_Symbol], "¥")
+    VAR __Text = FORMAT(COALESCE(__Value, 0), "#,##0")
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
+        __CurrencySymbol &
         IF(
-            ISBLANK(__Value),
-            "-",
-            __CurrencySymbol & FORMAT(__Value, "#,##0")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     __CurrencySymbol & IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
+        // )
 ```
 
 ---
@@ -1947,7 +2047,7 @@ Item Stockout MD Price Display =
 | 18 | Item Stockout Price Value / Display（吊牌价）、Item Stockout MD Price Value / Display（折扣价） | currency（数值型最新日期单日值，v2.7） | 两表共用（值区域） |
 
 - 全部度量值存放于 `_Measures` 隐藏表；Display Folder：`Item Stockout & Slow Mover Alert\Rank`、`Item Stockout & Slow Mover Alert\Attributes`、`Item Stockout & Slow Mover Alert\Base Metrics`、`Item Stockout & Slow Mover Alert\Formatting`
-- 十五个口径指标各 Value / Display 成对输出（30 个，v2.7 新增 Price / MD Price 两对）；Rank 2 个；属性度量 7 个（trade 侧 6 + inv 侧 1）——合计 39 个度量值
+- 十五个口径指标各 Value / Display 成对输出（30 个，v2.7 新增 Price / MD Price 两对；文本类 Alert / Available Sizes 的 Display 已不再使用，数值类仅 SLS Amt / AUR / Price / MD Price 的 Display 绑定到表格，其余数值指标绑定 Value，见注意事项 20）；Rank 2 个；属性度量 7 个（trade 侧 6 + inv 侧 1）——合计 39 个度量值
 - 除 Rank 外全部指标单度量双表通用（trade 侧与属性零分支，inv 侧 ISINSCOPE 判定 + IF 标量双分支 + 分源：SPU 分支 → s02_inventory_stock_sales_detail_d_spu，SKU 分支 → s02_inventory_stock_sales_detail_d）
 
 ---
@@ -1975,14 +2075,14 @@ Item Stockout MD Price Display =
 | 3    | Type / Series                 | Item Stockout Product Type、Item Stockout Special Series               |
 | 4    | Tag / Supply                  | Item Stockout Product Tag、Item Stockout Special Supply                |
 | 5    | SLS Amt                       | Item Stockout SLS Amt Display                                          |
-| 6    | SLS Units                     | Item Stockout SLS Units Display                                        |
-| 7    | EOH                           | Item Stockout EOH Unit Display                                         |
-| 8    | In-transit                    | Item Stockout In-transit Inventory Display                             |
-| 9    | Weeks Cover                   | Item Stockout Weeks Cover Display                                      |
-| 10   | MTD / YTD                     | Item Stockout MTD SLS Unit Display、Item Stockout YTD SLS Unit Display |
-| 11   | ST% / AUR / MD                | Item Stockout ST% / AUR / MD Display                                   |
-| 12   | Price / MD Price              | Item Stockout Price Display / Item Stockout MD Price Display（v2.7 新增，吊牌价 / 折扣价） |
-| 13   | Alert / Sizes / Replenishment | Item Stockout Alert / Available Sizes / Replenishment Count Display    |
+| 6    | SLS Units                     | Item Stockout SLS Units Value（三段格式 #,##0）                                        |
+| 7    | EOH                           | Item Stockout EOH Unit Value（三段格式 #,##0）                                         |
+| 8    | In-transit                    | Item Stockout In-transit Inventory Value（三段格式 #,##0）                             |
+| 9    | Weeks Cover                   | Item Stockout Weeks Cover Value（三段格式 #,##0.0）                                      |
+| 10   | MTD / YTD                     | Item Stockout MTD SLS Unit Value、Item Stockout YTD SLS Unit Value（三段格式 #,##0） |
+| 11   | ST% / AUR / MD                | Item Stockout ST% Value（三段格式 #,##0%）、Item Stockout AUR Display、Item Stockout MD Value（三段格式 #,##0%）                                   |
+| 12   | Price / MD Price              | Item Stockout Price Display / Item Stockout MD Price Display（v2.7 新增，吊牌价 / 折扣价；金额类绑定 Display） |
+| 13   | Alert / Sizes / Replenishment | Item Stockout Alert Value、Item Stockout Available Sizes Value（文本，空值 "-"）、Item Stockout Replenishment Count Value（三段格式 #,##0）    |
 | 14   | Rank（排序依据）              | Item Stockout SPU Rank（或 SKU Rank），置于最后并收窄列宽              |
 
 配置要点：
@@ -2028,7 +2128,7 @@ Item Stockout MD Price Display =
 | Product Tag                      | SKU 段：inv 快照日下主键 GROUP BY 的 GROUP_CONCAT(DISTINCT NULLIF(TRIM(computed_product_tag), '')) 顿号拼接；SPU 段：直取 spu 预聚合表单行 computed_product_tag |
 | Rank                             | DENSE_RANK() OVER (ORDER BY 金额 DESC, 主键 ASC)——两键决胜对齐；值域排除空白主键，NULL 金额行排末尾不进 Top 100                                                             |
 
-- NULL 语义对齐 DAX：分子 NULL → 比率 NULL；MD / AUR 任一侧 NULL 或分母 0 → NULL；Alert / 库存类无 inv 记录 → NULL（显示 "-"）；属性字段区间无记录或当天全空白 → NULL
+- NULL 语义对齐 DAX：分子 NULL → 比率 NULL；MD / AUR 任一侧 NULL 或分母 0 → NULL；Alert / 库存类无 inv 记录 → NULL；属性字段区间无记录或当天全空白 → NULL。SQL 的 NULL 对应 PBI 的显示：数值类 Value 显示 0（SLS Amt / AUR / Price / MD Price 的 Display 显示 币种符号 & 0），文本类（Alert / Available Sizes / 属性列）显示 "-"
 - 参数区（测试文件头注释）：Platform / Store 全选、This Period ['2026-03-29', '2026-07-25']、快照日 '2026-07-25'、财月首日 '2026-06-28'、财年首日 '2026-03-29'（Last Period / Last Year / This Year 组参数本方案无 vs 指标不参与计算，留档）；修改时对两段全文替换
 
 ---
@@ -2047,10 +2147,16 @@ Item Stockout MD Price Display =
 10. **期末时点口径**：This 期末快照日 = end period 范围内最后一个有数据的日期（快照缺数自动回退）；快照表按日存储只取单日，对整段区间求和会重复计数库存
 11. **net_sales_amt 列来源**：模型内为 Power Query 行级计算列（ROUND(product_qty × sales_price, 6)），数据库无此列——测试 SQL 验证时按行级乘积还原
 12. **MD 空值拦截**：分子分母行级乘积对任一字段 NULL 的行不计入（直接算术相乘会把 BLANK 当 0，无折扣价行 MD 虚高 100%）；分母为 0 或任一侧 BLANK 时整体返回 BLANK（1 - BLANK = 1 失真，必须显式拦截）
-13. **ST% 数量口径（业务确认修正，不可回退）/ Weeks Cover 字段直读（v2.6）**：ST% 为数量口径（§28 金额→数量修正，不可回退）；**v2.8 起销售侧分子改为全渠道**（整表 REMOVEFILTERS 两张渠道维度表，与库存侧分母对齐，见注意事项 9）；Weeks Cover 由 v2.5"(期末库存 + 在途) / 近四周日均销售数量"计算改为数仓预计算 weeks_cover 字段直读——取 end period 最后一天（快照日单日）该主键的值，防御性 MAX(weeks_cover)（SPU/SKU + day 不保证唯一行，单行时 MAX 退化为行值；两分支同构，度量名称不变）；近四周窗口 / 分子分母计算逻辑整体废止；快照日无对应表行或字段 NULL → BLANK（显示 "-"）
+13. **ST% 数量口径（业务确认修正，不可回退）/ Weeks Cover 字段直读（v2.6）**：ST% 为数量口径（§28 金额→数量修正，不可回退）；**v2.8 起销售侧分子改为全渠道**（整表 REMOVEFILTERS 两张渠道维度表，与库存侧分母对齐，见注意事项 9）；Weeks Cover 由 v2.5"(期末库存 + 在途) / 近四周日均销售数量"计算改为数仓预计算 weeks_cover 字段直读——取 end period 最后一天（快照日单日）该主键的值，防御性 MAX(weeks_cover)（SPU/SKU + day 不保证唯一行，单行时 MAX 退化为行值；两分支同构，度量名称不变）；近四周窗口 / 分子分母计算逻辑整体废止；快照日无对应表行或字段 NULL → BLANK（Value 按空值规则返回 0）
 14. **MTD / YTD 起点**：读 Slicer_Time_Frame_Max_This 表 Fiscal_Month_First_Day / Fiscal_Year_First_Day 字段，终点 TimeFrame_Max（口径 §26 / §27 指定）
 15. **RANK / ORDERBY 版本要求**：Power BI Desktop 2022 年 9 月及以后版本
-16. **总计行为**：总计行不做特判，交由表格视觉对象默认生成（总计行主键为 BLANK，Rank / 属性度量返回 BLANK，数值指标为全量聚合）
+16. **总计行为**：总计行不做特判，交由表格视觉对象默认生成（总计行主键为 BLANK，Rank 返回 BLANK，属性度量显示 "-"，数值指标为全量聚合）
 17. **口径与语法**：口径文档中定义的所有指标必须遵守其数据类型与数据格式，与解决方案存在争议时一切以口径文档为准；DAX 文本常量使用双引号，单引号仅用于表名，列名使用方括号
 18. **SPU 表分支取数源切换（v2.4）**：inv 类指标 SPU 分支统一改读 s02_inventory_stock_sales_detail_d_spu（与 s02_inventory_stock_sales_detail_d 同源——均取自 s02_inventory_stock_sales_detail_result_d，按 data_type = 'spu' / 'sku' 分流；spu 行快照日每 spu 单行，sku_size 为逗号分隔预拼接串，oos_tag / computed_product_tag 等标签为数仓预聚合结果），SKU 分支保持原状；**建模前提**：spu 表需建立与 inv 表同款的外部维度关系（Division 等），否则 SPU 分支丢失切片器收窄；Available Sizes 两表分隔符不一致（SPU 逗号 / SKU 顿号）为已知显示差异，如需统一在 Display 层加 SUBSTITUTE 转换
 19. **Price / MD Price（v2.7 新增）**：取值规则同 US Style——This Period 区间内该主键最大 dt 当天的值（数值型防御性 MAX，非 distinct 拼接）；currency 类指标（Value 层 ÷ Currency_ExchangeRate，Display 层币种符号 + #,##0，同 AUR）；不参与 MD 加权公式（MD 分子分母仍为区间内行级乘积 SUM，口径不变）；当日多行价格不一致时取最大值展示（一对一价格属性预期单值，多值为数据异常场景的防御性规则）；零分支零 TREATAS——纯 trade 侧度量，渠道切片器经关系自动传导
+20. **空值显示规则（v2.9）**：表格同时含数值列与文本列，不能挂「空值变 0」计算组（计算组对文本列同样生效，会把属性列 / 预警列的空值也变成 0），空值改在度量值内按类型处理：
+    - **数值类 Value 空值返回 0**（`COALESCE(__Result, 0)`）：SLS Units / EOH Unit / In-transit Inventory / Weeks Cover / MTD SLS Unit / YTD SLS Unit / ST% / MD / Replenishment Count，表格直接绑定 Value，列格式用三段数字格式（正数;负数;零）。
+    - **文本类 Value 空值返回 "-"**：Alert / Available Sizes 与 7 个属性度量（US Style / AX Class / Product Type / Special Series / SPU Image / Special Supply / Product Tag），文本类不做 Display；原 Alert Display / Available Sizes Display 不再需要。拼接类的 8 个度量（Available Sizes 与 7 个属性度量）用 `IF(LEN(__Result) = 0, "-", __Result)` 判断（v3.0）：空白和空字符串都会显示 "-"；CONCATENATEX 没有可拼接的值时返回空白，原 `COALESCE(__Result, "-")` 写法同样有效，两种写法结果相同；Alert Value 的空值是 IF / SWITCH 返回的空白，仍用 COALESCE。
+    - **四个金额指标（SLS Amt / AUR / Price / MD Price）保留 Display 方式**（币种符号 + 数值）：Display 度量值空值按 0 显示（币种符号 & 0），原 "-" 写法以注释保留（两套写法二选一），并处理极小负值（负数四舍五入后为 0 时补负号）；对应 Value 保持空值返回 BLANK，不改动。
+    - **SLS Amt Value 保持空值返回 BLANK**：SLS Amt Value 的「不为空」视觉级筛选器与「前 100 个」排序依赖该行为，补 0 会让无金额主键通过筛选，不可改。
+    - **对应数值指标的 Display 度量值不再绑定到表格**（SLS Units / EOH / In-transit / Weeks Cover / MTD / YTD / ST% / MD / Replenishment Count 的 Display），定义保留不改动。

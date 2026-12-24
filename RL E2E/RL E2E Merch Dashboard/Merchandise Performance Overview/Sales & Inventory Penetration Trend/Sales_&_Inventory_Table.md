@@ -1,7 +1,7 @@
 # Sales & Inventory Penetration Trend 表格解决方案
 
-> **版本**: v1.9
-> **功能说明**: Sales / Inventory 两张表格 + 单选时间切片器 A（按钮切片器 B 控制粒度）；每个指标输出独立 Value 度量（currency 4 个与 MD 2 个另有 Display 度量）；全部指标叠加全局 This Period 区间框定，LY 读日期表预计算的同期区间且商品维度按 product_type 上年同季映射；ST% 为全渠道口径；占比分母 ALLSELECTED 六个商品维度表整表；切片器 A 视觉对象级别筛选 [S&I TimeFrame Slicer IsVisible] = 1；两表视觉对象级别筛选 [S&I Row IsVisible] = 1 隐藏 TY / LY 均无销售且无库存的行（比较前用 ISNUMBER 判断）
+> **版本**: v2.0
+> **功能说明**: Sales / Inventory 两张表格 + 单选时间切片器 A（按钮切片器 B 控制粒度）；每个指标输出独立 Value 度量（currency 4 个与 MD 2 个另有 Display 度量）；全部指标叠加全局 This Period 区间框定，LY 读日期表预计算的同期区间且商品维度按 product_type 上年同季映射；ST% 为全渠道口径；占比分母 ALLSELECTED 六个商品维度表整表；切片器 A 视觉对象级别筛选 [S&I TimeFrame Slicer IsVisible] = 1；两表视觉对象级别筛选 [S&I Row IsVisible] = 1 隐藏 TY / LY 均无销售且无库存的行（比较前用 ISNUMBER 判断）；页面金额类 4 列绑定 Display（空值显示 币种符号 & 0、极小负值补负号），其余 17 列绑定数值 Value（空值返回 0，列格式用三段数字格式）
 > **模块**: RL E2E Merch Dashboard - Merchandise Performance Overview Tab - Sales & Inventory Penetration Trend
 > **关联口径**: 口径文档/口径Markdown格式/Sales & Inventory Penetration Trend.md - 子模块一【Sales】（§1-§9）+ 子模块二【Inventory】（§10-§20）
 > **数据底表（销售类）**: a02_e2e_product_performance_sales_summary_d
@@ -121,12 +121,14 @@ Value（口径计算）
 ←  ST%（TY / LY）分子（sales 侧）：REMOVEFILTERS 渠道两张维度表（Platform + Store，全渠道口径）
    ——分母（inv 表无渠道字段）天然全渠道；不可写成 REMOVEFILTERS(事实表)，见 §3.4
 ←  currency 4 个 Value 层完成币种汇率换算（原始 CNY ÷ Currency_ExchangeRate）
+←  页面绑定数值列的 17 个 Value（占比 / 数量 / ST% / MD / YOY）空值返回 0（COALESCE(__Result, 0)），列格式用三段数字格式；
+   金额类 4 个 Value 页面经 Display 展示，保持返回空
 ↓
 YOY Value（比率）
-←  框定后 TY Value / LY Value - 1；LY 空或 0 时返回 BLANK（自动继承框定，无需改动）
+←  框定后 TY Value / LY Value - 1；LY 空或 0 时计算结果为空，页面绑定时空值返回 0（自动继承框定，无需改动）
 ↓
-Display（currency 类 4 个 + MD percent 特例 2 个（TY / LY），格式化显示）
-←  币种符号 & FORMAT(#,##0)；BLANK 显示 "-"（引用层自动继承框定）
+Display（currency 类 4 个，页面金额列绑定；MD percent 特例 2 个页面未使用）
+←  币种符号 & FORMAT(#,##0)；空值显示 币种符号 & 0，极小负值补负号（引用层自动继承框定）
 
 其余（percent_0dp / integer）不建 Display 度量，直接使用 Value 度量 + 度量值静态格式（`#,##0%` / `#,##0`）。
 （MD 为 percent 类特例：业务明确要求 Value + Display 成对，Display 层做 percent_0dp 格式化与 BLANK→"-"，见 §4.28 / §4.30）
@@ -299,8 +301,11 @@ VAR __Denominator =
         'a02_e2e_product_performance_sales_summary_d'[data_date] <= __ThisMax
     )
 
+// ── 占比结果：分母为空 / 0 时 DIVIDE 返回空 ──
+VAR __Result = DIVIDE(__Numerator, __Denominator)
+
 RETURN
-    DIVIDE(__Numerator, __Denominator)
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0%;-#,##0%;0%
 ```
 
 ### 4.2 S&I Sales SLS Unit TY Value（净销售数量 TY）
@@ -330,7 +335,8 @@ VAR __PeriodMax = SELECTEDVALUE(Slicer_Time_Frame_Sales_Trend[TimeFrame_Max])
 VAR __ThisMin = SELECTEDVALUE(Slicer_Time_Frame_Min_This[TimeFrame_Min])
 VAR __ThisMax = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 
-RETURN
+// ── 该行粒度净销售数量（无记录时 SUM 返回空）──
+VAR __Result =
     CALCULATE(
         SUM('a02_e2e_product_performance_sales_summary_d'[net_sales_qty]),
         'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin,
@@ -338,6 +344,9 @@ RETURN
         'a02_e2e_product_performance_sales_summary_d'[data_date] >= __ThisMin,
         'a02_e2e_product_performance_sales_summary_d'[data_date] <= __ThisMax
     )
+
+RETURN
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0;-#,##0;0
 ```
 
 ### 4.3 S&I Sales SLS Amt TY Value（净销售额 TY，当前币种）
@@ -394,19 +403,38 @@ S&I Sales SLS Amt TY Display =
 // 度量值: S&I Sales SLS Amt TY Display
 // 中文名: DCom净销售额（TY）显示
 // Display Folder: Sales & Inventory Penetration Trend\Formatting
-// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；BLANK 显示 "-"
+// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；页面 SLS Amt（TY）列绑定本度量
 // 依赖: [S&I Sales SLS Amt TY Value]（已完成汇率换算与全局框定）、
 //       Slicer_Currency_Selection[Currency_Symbol]
 // 数据格式: 币种符号 & #,##0（如 ¥1,000 / $1,000）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 保持返回 BLANK，不补 0）:
+//   方案一（当前启用）: 空值直接显示 币种符号 & "0"，计算得到的 0 同样显示 币种符号 & "0"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [S&I Sales SLS Amt TY Value]
+    VAR __RawValue = [S&I Sales SLS Amt TY Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
     VAR __CurrencySymbol = SELECTEDVALUE(Slicer_Currency_Selection[Currency_Symbol], "¥")
-    RETURN
+    VAR __Text = __CurrencySymbol & FORMAT(__RawValue, "#,##0")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            __CurrencySymbol & FORMAT(__Value, "#,##0")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 币种符号 & 0 ──
+    IF(
+        __IsEmpty,
+        __CurrencySymbol & "0",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.5 S&I ST% TY Value（售罄率%金额 TY，两表共享）
@@ -484,12 +512,16 @@ VAR __InvAmt =
         'a02_e2e_product_performance_inv_summary_d'[data_date] >= __ThisMin
     )
 
-RETURN
+// ── ST% 结果：期末库存金额为空时返回空 ──
+VAR __Result =
     IF(
         ISBLANK(__InvAmt),
         BLANK(),
         DIVIDE(__SLSAmt, __SLSAmt + __InvAmt)
     )
+
+RETURN
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0%;-#,##0%;0%
 ```
 
 ### 4.6 S&I Sales SLS Unit LY Value（净销售数量 LY）
@@ -534,7 +566,8 @@ VAR __PrevFilter_Sales =
         'a02_e2e_product_performance_sales_summary_d'[product_type_prev] IN __SelectedProductType
     )
 
-RETURN
+// ── 该行粒度净销售数量 LY（无记录时 SUM 返回空）──
+VAR __Result =
     CALCULATE(
         SUM('a02_e2e_product_performance_sales_summary_d'[net_sales_qty]),
         REMOVEFILTERS('Slicer_Product_Type'),
@@ -544,6 +577,9 @@ RETURN
         'a02_e2e_product_performance_sales_summary_d'[data_date] >= __ThisMinLY,
         'a02_e2e_product_performance_sales_summary_d'[data_date] <= __ThisMaxLY
     )
+
+RETURN
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0;-#,##0;0
 ```
 
 ### 4.7 S&I Sales SLS Amt LY Value（净销售额 LY，当前币种）
@@ -613,19 +649,38 @@ S&I Sales SLS Amt LY Display =
 // 度量值: S&I Sales SLS Amt LY Display
 // 中文名: DCom净销售额（LY）显示
 // Display Folder: Sales & Inventory Penetration Trend\Formatting
-// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；BLANK 显示 "-"
+// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；页面 SLS Amt（LY）列绑定本度量
 // 依赖: [S&I Sales SLS Amt LY Value]（已完成汇率换算与全局框定）、
 //       Slicer_Currency_Selection[Currency_Symbol]
 // 数据格式: 币种符号 & #,##0（如 ¥1,000 / $1,000）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 保持返回 BLANK，不补 0）:
+//   方案一（当前启用）: 空值直接显示 币种符号 & "0"，计算得到的 0 同样显示 币种符号 & "0"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [S&I Sales SLS Amt LY Value]
+    VAR __RawValue = [S&I Sales SLS Amt LY Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
     VAR __CurrencySymbol = SELECTEDVALUE(Slicer_Currency_Selection[Currency_Symbol], "¥")
-    RETURN
+    VAR __Text = __CurrencySymbol & FORMAT(__RawValue, "#,##0")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            __CurrencySymbol & FORMAT(__Value, "#,##0")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 币种符号 & 0 ──
+    IF(
+        __IsEmpty,
+        __CurrencySymbol & "0",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.9 S&I ST% LY Value（售罄率%金额 LY，两表共享）
@@ -716,12 +771,16 @@ VAR __InvAmt =
         'a02_e2e_product_performance_inv_summary_d'[data_date] >= __ThisMin
     )
 
-RETURN
+// ── ST% 结果：期末库存金额为空时返回空 ──
+VAR __Result =
     IF(
         ISBLANK(__InvAmt),
         BLANK(),
         DIVIDE(__SLSAmtLY, __SLSAmtLY + __InvAmt)
     )
+
+RETURN
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0%;-#,##0%;0%
 ```
 
 ### 4.10 S&I Sales SLS Amt YOY Value（净销售额 YOY）
@@ -744,12 +803,16 @@ S&I Sales SLS Amt YOY Value =
     VAR __TY = [S&I Sales SLS Amt TY Value]
     VAR __LY = [S&I Sales SLS Amt LY Value]
 
-    RETURN
-        IF(
-            ISBLANK(__LY) || __LY = 0,
-            BLANK(),
-            DIVIDE(__TY, __LY) - 1
-        )
+    // ── YOY 结果：LY 为空 / 0 时返回空 ──
+VAR __Result =
+    IF(
+        ISBLANK(__LY) || __LY = 0,
+        BLANK(),
+        DIVIDE(__TY, __LY) - 1
+    )
+
+RETURN
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0%;-#,##0%;0%
 ```
 
 ### 4.11 S&I Sales SLS Unit YOY Value（净销售数量 YOY）
@@ -769,12 +832,16 @@ S&I Sales SLS Unit YOY Value =
     VAR __TY = [S&I Sales SLS Unit TY Value]
     VAR __LY = [S&I Sales SLS Unit LY Value]
 
-    RETURN
-        IF(
-            ISBLANK(__LY) || __LY = 0,
-            BLANK(),
-            DIVIDE(__TY, __LY) - 1
-        )
+    // ── YOY 结果：LY 为空 / 0 时返回空 ──
+VAR __Result =
+    IF(
+        ISBLANK(__LY) || __LY = 0,
+        BLANK(),
+        DIVIDE(__TY, __LY) - 1
+    )
+
+RETURN
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0%;-#,##0%;0%
 ```
 
 ### 4.12 S&I Inventory EOH Amt% Value（期末库存金额占比）
@@ -846,8 +913,11 @@ VAR __Denominator =
         'a02_e2e_product_performance_inv_summary_d'[data_date] >= __ThisMin
     )
 
+// ── 占比结果：分母为空 / 0 时 DIVIDE 返回空 ──
+VAR __Result = DIVIDE(__Numerator, __Denominator)
+
 RETURN
-    DIVIDE(__Numerator, __Denominator)
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0%;-#,##0%;0%
 ```
 
 ### 4.13 S&I Inventory EOH Unit TY Value（期末库存数量 TY）
@@ -884,12 +954,16 @@ VAR __EndPeriodDate =
         )
     )
 
-RETURN
+// ── 该行粒度期末库存数量（快照日无记录时 SUM 返回空）──
+VAR __Result =
     CALCULATE(
         SUM('a02_e2e_product_performance_inv_summary_d'[inv_qty]),
         'a02_e2e_product_performance_inv_summary_d'[data_date] = __EndPeriodDate,
         'a02_e2e_product_performance_inv_summary_d'[data_date] >= __ThisMin
     )
+
+RETURN
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0;-#,##0;0
 ```
 
 ### 4.14 S&I Inventory EOH Amt TY Value（期末库存金额 TY，当前币种）
@@ -952,19 +1026,38 @@ S&I Inventory EOH Amt TY Display =
 // 度量值: S&I Inventory EOH Amt TY Display
 // 中文名: 期末库存金额（TY）显示
 // Display Folder: Sales & Inventory Penetration Trend\Formatting
-// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；BLANK 显示 "-"
+// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；页面 EOH Amt（TY）列绑定本度量
 // 依赖: [S&I Inventory EOH Amt TY Value]（已完成汇率换算与全局框定）、
 //       Slicer_Currency_Selection[Currency_Symbol]
 // 数据格式: 币种符号 & #,##0（如 ¥1,000 / $1,000）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 保持返回 BLANK，不补 0）:
+//   方案一（当前启用）: 空值直接显示 币种符号 & "0"，计算得到的 0 同样显示 币种符号 & "0"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [S&I Inventory EOH Amt TY Value]
+    VAR __RawValue = [S&I Inventory EOH Amt TY Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
     VAR __CurrencySymbol = SELECTEDVALUE(Slicer_Currency_Selection[Currency_Symbol], "¥")
-    RETURN
+    VAR __Text = __CurrencySymbol & FORMAT(__RawValue, "#,##0")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            __CurrencySymbol & FORMAT(__Value, "#,##0")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 币种符号 & 0 ──
+    IF(
+        __IsEmpty,
+        __CurrencySymbol & "0",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.16 S&I Inventory In-transit Unit TY Value（在途库存数量 TY）
@@ -1001,12 +1094,16 @@ VAR __EndPeriodDate =
         )
     )
 
-RETURN
+// ── 该行粒度在途库存数量（快照日无记录时 SUM 返回空）──
+VAR __Result =
     CALCULATE(
         SUM('a02_e2e_product_performance_inv_summary_d'[in_trans_inv_qty]),
         'a02_e2e_product_performance_inv_summary_d'[data_date] = __EndPeriodDate,
         'a02_e2e_product_performance_inv_summary_d'[data_date] >= __ThisMin
     )
+
+RETURN
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0;-#,##0;0
 ```
 
 ### 4.17 S&I Inventory EOH Unit LY Value（期末库存数量 LY）
@@ -1055,7 +1152,8 @@ VAR __PrevFilter_Inv =
         'a02_e2e_product_performance_inv_summary_d'[product_type_prev] IN __SelectedProductType
     )
 
-RETURN
+// ── 该行粒度期末库存数量 LY（快照日无记录时 SUM 返回空）──
+VAR __Result =
     CALCULATE(
         SUM('a02_e2e_product_performance_inv_summary_d'[inv_qty]),
         REMOVEFILTERS('Slicer_Product_Type'),
@@ -1063,6 +1161,9 @@ RETURN
         'a02_e2e_product_performance_inv_summary_d'[data_date] = __EndPeriodDateLY,
         'a02_e2e_product_performance_inv_summary_d'[data_date] >= __ThisMinLY
     )
+
+RETURN
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0;-#,##0;0
 ```
 
 ### 4.18 S&I Inventory EOH Amt LY Value（期末库存金额 LY，当前币种）
@@ -1138,19 +1239,38 @@ S&I Inventory EOH Amt LY Display =
 // 度量值: S&I Inventory EOH Amt LY Display
 // 中文名: 期末库存金额（LY）显示
 // Display Folder: Sales & Inventory Penetration Trend\Formatting
-// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；BLANK 显示 "-"
+// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；页面 EOH Amt（LY）列绑定本度量
 // 依赖: [S&I Inventory EOH Amt LY Value]（已完成汇率换算与全局框定）、
 //       Slicer_Currency_Selection[Currency_Symbol]
 // 数据格式: 币种符号 & #,##0（如 ¥1,000 / $1,000）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 保持返回 BLANK，不补 0）:
+//   方案一（当前启用）: 空值直接显示 币种符号 & "0"，计算得到的 0 同样显示 币种符号 & "0"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [S&I Inventory EOH Amt LY Value]
+    VAR __RawValue = [S&I Inventory EOH Amt LY Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
     VAR __CurrencySymbol = SELECTEDVALUE(Slicer_Currency_Selection[Currency_Symbol], "¥")
-    RETURN
+    VAR __Text = __CurrencySymbol & FORMAT(__RawValue, "#,##0")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            __CurrencySymbol & FORMAT(__Value, "#,##0")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 币种符号 & 0 ──
+    IF(
+        __IsEmpty,
+        __CurrencySymbol & "0",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.20 S&I Inventory In-transit Unit LY Value（在途库存数量 LY）
@@ -1199,7 +1319,8 @@ VAR __PrevFilter_Inv =
         'a02_e2e_product_performance_inv_summary_d'[product_type_prev] IN __SelectedProductType
     )
 
-RETURN
+// ── 该行粒度在途库存数量 LY（快照日无记录时 SUM 返回空）──
+VAR __Result =
     CALCULATE(
         SUM('a02_e2e_product_performance_inv_summary_d'[in_trans_inv_qty]),
         REMOVEFILTERS('Slicer_Product_Type'),
@@ -1207,6 +1328,9 @@ RETURN
         'a02_e2e_product_performance_inv_summary_d'[data_date] = __EndPeriodDateLY,
         'a02_e2e_product_performance_inv_summary_d'[data_date] >= __ThisMinLY
     )
+
+RETURN
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0;-#,##0;0
 ```
 
 ### 4.21 S&I Inventory EOH Amt YOY Value（期末库存金额 YOY）
@@ -1229,12 +1353,16 @@ S&I Inventory EOH Amt YOY Value =
     VAR __TY = [S&I Inventory EOH Amt TY Value]
     VAR __LY = [S&I Inventory EOH Amt LY Value]
 
-    RETURN
-        IF(
-            ISBLANK(__LY) || __LY = 0,
-            BLANK(),
-            DIVIDE(__TY, __LY) - 1
-        )
+    // ── YOY 结果：LY 为空 / 0 时返回空 ──
+VAR __Result =
+    IF(
+        ISBLANK(__LY) || __LY = 0,
+        BLANK(),
+        DIVIDE(__TY, __LY) - 1
+    )
+
+RETURN
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0%;-#,##0%;0%
 ```
 
 ### 4.22 S&I Inventory EOH Unit YOY Value（期末库存数量 YOY）
@@ -1256,12 +1384,16 @@ S&I Inventory EOH Unit YOY Value =
     VAR __TY = [S&I Inventory EOH Unit TY Value]
     VAR __LY = [S&I Inventory EOH Unit LY Value]
 
-    RETURN
-        IF(
-            ISBLANK(__LY) || __LY = 0,
-            BLANK(),
-            DIVIDE(__TY, __LY) - 1
-        )
+    // ── YOY 结果：LY 为空 / 0 时返回空 ──
+VAR __Result =
+    IF(
+        ISBLANK(__LY) || __LY = 0,
+        BLANK(),
+        DIVIDE(__TY, __LY) - 1
+    )
+
+RETURN
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0%;-#,##0%;0%
 ```
 
 ### 4.23 S&I TimeFrame Value TY（当前所选时间值 TY）
@@ -1448,8 +1580,11 @@ VAR __Denominator =
         'a02_e2e_product_performance_sales_summary_d'[data_date] <= __ThisMaxLY
     )
 
+// ── 占比结果：分母为空 / 0 时 DIVIDE 返回空 ──
+VAR __Result = DIVIDE(__Numerator, __Denominator)
+
 RETURN
-    DIVIDE(__Numerator, __Denominator)
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0%;-#,##0%;0%
 ```
 
 ### 4.27 S&I Sales MD TY Value（平均折扣 TY）
@@ -1502,12 +1637,16 @@ VAR __MsrpAmt =
         'a02_e2e_product_performance_sales_summary_d'[data_date] <= __ThisMax
     )
 
-RETURN
+// ── MD 结果：吊牌金额为空 / 0 时返回空 ──
+VAR __Result =
     IF(
         ISBLANK(__MsrpAmt) || __MsrpAmt = 0,
         BLANK(),
         1 - DIVIDE(__SalesAmt, __MsrpAmt)
     )
+
+RETURN
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0%;-#,##0%;0%
 ```
 
 ### 4.28 S&I Sales MD TY Display（平均折扣 TY 显示）
@@ -1599,12 +1738,16 @@ VAR __MsrpAmt =
         'a02_e2e_product_performance_sales_summary_d'[data_date] <= __ThisMaxLY
     )
 
-RETURN
+// ── MD 结果：吊牌金额为空 / 0 时返回空 ──
+VAR __Result =
     IF(
         ISBLANK(__MsrpAmt) || __MsrpAmt = 0,
         BLANK(),
         1 - DIVIDE(__SalesAmt, __MsrpAmt)
     )
+
+RETURN
+    COALESCE(__Result, 0)   // 页面绑定本数值度量：空值返回 0，列格式用三段格式 #,##0%;-#,##0%;0%
 ```
 
 ### 4.30 S&I Sales MD LY Display（平均折扣 LY 显示）
@@ -1684,6 +1827,112 @@ RETURN
     )
 ```
 
+### 4.32 S&I Sales Row IsVisible（Sales 表整行非空过滤，视觉对象筛选）
+
+```dax
+S&I Sales Row IsVisible =
+// ========================================
+// 度量值: S&I Sales Row IsVisible
+// 中文名: Sales 表行可见性（整行非空）
+// Display Folder: Sales & Inventory Penetration Trend\Visual Filters
+// 用途: Sales 表视觉对象级别筛选——该行 12 列全部为空 / 0 时返回 0（整行隐藏），
+//       任一列不等于 0 返回 1
+// 返回: 1（行显示）或 0（行隐藏）
+// 依赖: Sales 表 12 列对应的 Value 度量（金额 2 列取 Display 背后的 Value）
+// 判定: 12 个 Value 任一 <> 0 → 1；全部为 0 或空 → 0
+// 空值语义: 数值 Value 空值已返回 0；金额 Value 保持返回空，DAX 比较时空按 0 处理
+//       （BLANK <> 0 为 FALSE），两种情况判定一致
+// 计算组兼容: 视觉对象若挂「空值变横杠」计算组，被引用的度量空值会返回文本 "-"，
+//       文本与数字比较恒为「不相等」，空值行会被错误保留；故比较前用 ISNUMBER 判断，
+//       非数字按无数据处理
+// 与 [S&I Row IsVisible]（§4.31）的关系: 两个视觉级筛选为「并且」关系（取交集）
+// ========================================
+
+// ── Sales 表 12 列的 Value 度量（金额 2 列取 Display 背后的 Value）──
+VAR __SlsAmtPctTY = IF(ISNUMBER([S&I Sales SLS Amt% TY Value]), [S&I Sales SLS Amt% TY Value] <> 0, FALSE)
+VAR __SlsUnitTY = IF(ISNUMBER([S&I Sales SLS Unit TY Value]), [S&I Sales SLS Unit TY Value] <> 0, FALSE)
+VAR __SlsAmtTY = IF(ISNUMBER([S&I Sales SLS Amt TY Value]), [S&I Sales SLS Amt TY Value] <> 0, FALSE)
+VAR __StPctTY = IF(ISNUMBER([S&I ST% TY Value]), [S&I ST% TY Value] <> 0, FALSE)
+VAR __SlsAmtPctLY = IF(ISNUMBER([S&I Sales SLS Amt% LY Value]), [S&I Sales SLS Amt% LY Value] <> 0, FALSE)
+VAR __SlsUnitLY = IF(ISNUMBER([S&I Sales SLS Unit LY Value]), [S&I Sales SLS Unit LY Value] <> 0, FALSE)
+VAR __SlsAmtLY = IF(ISNUMBER([S&I Sales SLS Amt LY Value]), [S&I Sales SLS Amt LY Value] <> 0, FALSE)
+VAR __StPctLY = IF(ISNUMBER([S&I ST% LY Value]), [S&I ST% LY Value] <> 0, FALSE)
+VAR __MdTY = IF(ISNUMBER([S&I Sales MD TY Value]), [S&I Sales MD TY Value] <> 0, FALSE)
+VAR __MdLY = IF(ISNUMBER([S&I Sales MD LY Value]), [S&I Sales MD LY Value] <> 0, FALSE)
+VAR __SlsAmtYOY = IF(ISNUMBER([S&I Sales SLS Amt YOY Value]), [S&I Sales SLS Amt YOY Value] <> 0, FALSE)
+VAR __SlsUnitYOY = IF(ISNUMBER([S&I Sales SLS Unit YOY Value]), [S&I Sales SLS Unit YOY Value] <> 0, FALSE)
+
+RETURN
+    IF(
+        __SlsAmtPctTY
+            || __SlsUnitTY
+            || __SlsAmtTY
+            || __StPctTY
+            || __SlsAmtPctLY
+            || __SlsUnitLY
+            || __SlsAmtLY
+            || __StPctLY
+            || __MdTY
+            || __MdLY
+            || __SlsAmtYOY
+            || __SlsUnitYOY,
+        1,   // 任一列不等于 0：保留该行
+        0    // 12 列全部为空 / 0：整行隐藏
+    )
+```
+
+### 4.33 S&I Inventory Row IsVisible（Inventory 表整行非空过滤，视觉对象筛选）
+
+```dax
+S&I Inventory Row IsVisible =
+// ========================================
+// 度量值: S&I Inventory Row IsVisible
+// 中文名: Inventory 表行可见性（整行非空）
+// Display Folder: Sales & Inventory Penetration Trend\Visual Filters
+// 用途: Inventory 表视觉对象级别筛选——该行 11 列全部为空 / 0 时返回 0（整行隐藏），
+//       任一列不等于 0 返回 1
+// 返回: 1（行显示）或 0（行隐藏）
+// 依赖: Inventory 表 11 列对应的 Value 度量（金额 2 列取 Display 背后的 Value）
+// 判定: 11 个 Value 任一 <> 0 → 1；全部为 0 或空 → 0
+// 空值语义: 数值 Value 空值已返回 0；金额 Value 保持返回空，DAX 比较时空按 0 处理
+//       （BLANK <> 0 为 FALSE），两种情况判定一致
+// 计算组兼容: 视觉对象若挂「空值变横杠」计算组，被引用的度量空值会返回文本 "-"，
+//       文本与数字比较恒为「不相等」，空值行会被错误保留；故比较前用 ISNUMBER 判断，
+//       非数字按无数据处理
+// 与 [S&I Row IsVisible]（§4.31）的关系: 两个视觉级筛选为「并且」关系（取交集）
+// ========================================
+
+// ── Inventory 表 11 列的 Value 度量（金额 2 列取 Display 背后的 Value）──
+VAR __EohAmtPct = IF(ISNUMBER([S&I Inventory EOH Amt% Value]), [S&I Inventory EOH Amt% Value] <> 0, FALSE)
+VAR __EohUnitTY = IF(ISNUMBER([S&I Inventory EOH Unit TY Value]), [S&I Inventory EOH Unit TY Value] <> 0, FALSE)
+VAR __EohAmtTY = IF(ISNUMBER([S&I Inventory EOH Amt TY Value]), [S&I Inventory EOH Amt TY Value] <> 0, FALSE)
+VAR __InTransitTY = IF(ISNUMBER([S&I Inventory In-transit Unit TY Value]), [S&I Inventory In-transit Unit TY Value] <> 0, FALSE)
+VAR __StPctTY = IF(ISNUMBER([S&I ST% TY Value]), [S&I ST% TY Value] <> 0, FALSE)
+VAR __EohUnitLY = IF(ISNUMBER([S&I Inventory EOH Unit LY Value]), [S&I Inventory EOH Unit LY Value] <> 0, FALSE)
+VAR __EohAmtLY = IF(ISNUMBER([S&I Inventory EOH Amt LY Value]), [S&I Inventory EOH Amt LY Value] <> 0, FALSE)
+VAR __InTransitLY = IF(ISNUMBER([S&I Inventory In-transit Unit LY Value]), [S&I Inventory In-transit Unit LY Value] <> 0, FALSE)
+VAR __StPctLY = IF(ISNUMBER([S&I ST% LY Value]), [S&I ST% LY Value] <> 0, FALSE)
+VAR __EohAmtYOY = IF(ISNUMBER([S&I Inventory EOH Amt YOY Value]), [S&I Inventory EOH Amt YOY Value] <> 0, FALSE)
+VAR __EohUnitYOY = IF(ISNUMBER([S&I Inventory EOH Unit YOY Value]), [S&I Inventory EOH Unit YOY Value] <> 0, FALSE)
+
+RETURN
+    IF(
+        __EohAmtPct
+            || __EohUnitTY
+            || __EohAmtTY
+            || __InTransitTY
+            || __StPctTY
+            || __EohUnitLY
+            || __EohAmtLY
+            || __InTransitLY
+            || __StPctLY
+            || __EohAmtYOY
+            || __EohUnitYOY,
+        1,   // 任一列不等于 0：保留该行
+        0    // 11 列全部为空 / 0：整行隐藏
+    )
+```
+
 ---
 
 ## 5. 度量值清单
@@ -1721,6 +1970,8 @@ RETURN
 | 29 | S&I TimeFrame Value LY | 当前所选时间值（LY） | text（辅助） | 文本 | 卡片 / 标题 / 表头（LY 期间；**不加框定**） |
 | 30 | S&I TimeFrame Slicer IsVisible | 切片器时间值可见性 | integer（0/1） | 不展示 | 切片器 A 视觉对象级别筛选（= 1） |
 | 31 | S&I Row IsVisible | 表格行可见性（TY / LY 有销售或有库存） | integer（0/1） | 不展示 | Sales 表 + Inventory 表视觉对象级别筛选（= 1） |
+| 32 | S&I Sales Row IsVisible | Sales 表行可见性（12 列整行非空） | integer（0/1） | 不展示 | 备用扩展，页面未使用（页面只用序号 31） |
+| 33 | S&I Inventory Row IsVisible | Inventory 表行可见性（11 列整行非空） | integer（0/1） | 不展示 | 备用扩展，页面未使用（页面只用序号 31） |
 
 - 全部度量值存放于 `_Measures` 隐藏表；Display Folder：`Sales & Inventory Penetration Trend\Base Metrics`（Value 层 21 个 + 辅助文本度量 2 个）、`Sales & Inventory Penetration Trend\Formatting`（Display 层 6 个：currency 4 个 + MD percent 特例 2 个（TY / LY））、`Sales & Inventory Penetration Trend\Visual Filters`（切片器框定度量 1 个 + 表格行过滤度量 1 个），合计 31 个
 - 21 个指标 Value 度量均已完成全局 this period 区间框定（YOY / Display 为引用层自动继承）；§4.23 / §4.24 辅助文本度量不聚合数据、不加框定（按需求排除）
@@ -1793,7 +2044,7 @@ RETURN
 | 行 | Slicer_ 六维度字段六选一（切换时替换行区域字段，度量值层无感知） |
 | 值列（按口径顺序） | S&I Sales SLS Amt% TY Value → S&I Sales SLS Unit TY Value → S&I Sales SLS Amt TY **Display** → S&I ST% TY Value → S&I Sales SLS Amt% LY Value → S&I Sales SLS Unit LY Value → S&I Sales SLS Amt LY **Display** → S&I ST% LY Value → S&I Sales MD TY **Display** → S&I Sales MD LY **Display** → S&I Sales SLS Amt YOY Value → S&I Sales SLS Unit YOY Value |
 | 列标题 | 按口径指标名（SLS Amt%（TY）/ SLS Unit（TY）/ SLS Amt（TY）/ ST%（TY）/ SLS Amt%（LY）/ SLS Unit（LY）/ SLS Amt（LY）/ ST%（LY）/ MD（TY）/ MD（LY）/ SLS Amt YOY / SLS Unit YOY） |
-| 视觉对象级别筛选 | `[S&I Row IsVisible] = 1`（仅保留 SLS Amt TY / LY 任一 <> 0，或 EOH Unit TY / LY 任一 > 0 的行，见 §4.31） |
+| 视觉对象级别筛选 | `[S&I Row IsVisible] = 1`（仅保留 SLS Amt TY / LY 任一 <> 0，或 EOH Unit TY / LY 任一 > 0 的行，见 §4.31；两表共用同一度量，保留 / 隐藏的行完全一致） |
 | 总计 | 若开启：占比列 = 100%（分子分母同范围）、数量类 = 全量合计、ST% / MD / YOY = 全量分子分母重算，均为汇总语义下的正确行为 |
 
 ### 7.2 Inventory 表格（子模块二）
@@ -1994,3 +2245,12 @@ WHERE COALESCE(s.sls_amt_ty, 0) <> 0              -- SLS Amt TY <> 0
 23. **ST% 全渠道口径与渠道筛选移除方式（业务指令）**：ST% 只计算全渠道——`S&I ST% TY Value` / `S&I ST% LY Value` 的分子（sales 侧）在 CALCULATE 内追加 `REMOVEFILTERS('Slicer_Platform_Selection')`、`REMOVEFILTERS('Slicer_Store_Name')`，分母（inv 表无渠道字段）不变。三条结论：① **`REMOVEFILTERS` 渠道维度表整表即可切断切片器对事实表的筛选**——渠道筛选落在维度表列上，事实表对渠道的过滤是它经 1:N 关系传播的结果（筛选上下文展开），维度表整表移除后无渠道筛选可传播，**不需要再加 `REMOVEFILTERS(事实表)`**；② **不能加 `REMOVEFILTERS(事实表)`**——事实表上还承载商品维度（行字段 + 外部切片器）经关系传播过来的筛选，整表移除会把它们一并清掉，分子变全部商品而分母仍是当前行商品；③ **必须维度表整表而非列级**——维度表有按列排序字段，只移除值列时排序列隐藏筛选独自存活，渠道筛选切不干净（同 §3.3 ALLSELECTED 整表的原因）。生效前提：渠道筛选只来自这两张维度表、两张维度表到 sales 的关系为单向、没有其他视觉对象按事实表 platform / shop 字段分组后交叉筛选本表；若将来有筛选器直接使用事实表渠道字段，补事实表**列级** `REMOVEFILTERS(sales[platform])` 类写法，仍不可用整表移除。验证：切换 Platform / Store 切片器，SLS 系列变化、ST%（TY / LY）不变；Merchandising Core KPI 的 ST%（Metric_ID 5 / 6）同口径同步（见该方案）。
 24. **LY 商品维度 = product_type 上年同季（业务指令）**：product_type 部分值自带季节年份（FA26 / FA25 / PF26 …），LY 要对比的是「去年同一季」的货。事实表在数据源加载层生成 `product_type_prev`（product_type 以两位数字结尾 → 前缀不变、末两位 +1，product_type = FA25 的行 prev = FA26；其余值原样，如 BSR），存的是该行商品在「今年」对应的季名。全部 10 处 LY 聚合（§4.6 / §4.7 / §4.9 分子 / §4.17 / §4.18 / §4.20 / §4.26 分子与分母 / §4.29 两个金额）的 CALCULATE 内统一追加两条筛选参数，日期条件不变：① `REMOVEFILTERS('Slicer_Product_Type')`（维度表整表）——解除切片器 / 行字段对事实表 `product_type` 的筛选，不移除则 `product_type` 与 `product_type_prev` 两个条件同时生效，LY 几乎无数据；② `__PrevFilter_Sales` / `__PrevFilter_Inv`——`FILTER(ALL(事实表[product_type_prev]), 事实表[product_type_prev] IN 选中值)`，不加则 LY 变成全部商品合计。四条要点：**a. 选中值必须在所有 CALCULATE 之外捕获**（`VALUES('Slicer_Product_Type'[product_type])`），写进含 `REMOVEFILTERS('Slicer_Product_Type')` 的 CALCULATE 内会被还原成全表值，等于没过滤；**b. 不做 ISFILTERED 判断**——切片器未选时 VALUES 即全表值，等同全选，与手动全选数值一致；**c. 占比 LY 分母例外**（§4.26）——Slicer_Product_Type 不能保留 `ALLSELECTED`（会让选中值继续过滤 product_type），改为 `REMOVEFILTERS` + 上年同季过滤，且选中值取「外部选中值」`CALCULATETABLE(VALUES(...), ALLSELECTED('Slicer_Product_Type'))` 而非分子用的 `VALUES`：行字段 = product_type 时 `VALUES` 只含当前行一个值，分母若用同一集合会与分子重合，占比恒 100%；**d. ST%（LY）分母不映射**（§4.9）——分母取【当前】交集最后一天的库存，属当期值，仍按 product_type 正常筛选。 TY 指标全部不受影响；YOY / Display 为引用层，自动继承。**已知边界（待业务确认）**：切片器未选时 LY 只统计 product_type_prev 落在切片器表值域内的行，product_type 为空的行、最新一季在 LY 区间已有销售的行（其 prev = 下一季名称，不在切片器表内）不计入 LY；备选方案（`ISFILTERED('Slicer_Product_Type')` 分支：未选时不加 product_type_prev 条件）已记录。
 25. **表格行过滤度量（业务指令）**：`S&I Row IsVisible`（§4.31）用于 Sales / Inventory 两表的视觉对象级别筛选 `= 1`，判定条件为 `[S&I Sales SLS Amt TY Value] <> 0 OR [S&I Inventory EOH Unit TY Value] > 0 OR [S&I Sales SLS Amt LY Value] <> 0 OR [S&I Inventory EOH Unit LY Value] > 0`。三条要点：**a. 直接引用 4 个 Value 度量**，全局区间框定与 LY 上年同季口径自动继承，不重复实现取数逻辑；**b. 比较前先用 `ISNUMBER` 判断**，非数字（BLANK 或文本）按无数据处理：BLANK 本身按 0 参与比较（`BLANK <> 0`、`BLANK > 0` 均为 FALSE）；但两张表格的视觉对象上应用了「空值变 "-"」计算组（计算项改写计算表达式 `IF ( ISBLANK ( SELECTEDMEASURE() ), "-", SELECTEDMEASURE() )`，作用于视觉对象内求值的全部度量，包括本度量引用的 4 个 Value 度量），空值会返回文本 "-"，而文本与数字比较恒为不相等、文本恒大于数字（`"-" <> 0`、`"-" > 0` 均为 TRUE），不加 ISNUMBER 时空值行会被错误保留；**c. 判定符号按业务指令原样实现**——SLS Amt 用 `<> 0`（负值净销售也保留该行），EOH Unit 用 `> 0`（库存数量为 0 或负值时不因该项保留）。LY 值不为 0 即可使行保留（如本季无销售、上年同季有销售的行），切换时间筛选器后可见行随之变化。
+26. **空值显示 0（v2.0，只改页面绑定的度量）**：页面金额类 4 列（SLS Amt TY / LY、EOH Amt TY / LY）绑定 Display，空值显示 币种符号 & "0"，负数四舍五入后不带负号时补负号；其余 17 列绑定数值 Value，在 RETURN 处 `COALESCE(__Result, 0)` 让空值返回 0，列格式用三段数字格式——百分比 `#,##0%;-#,##0%;0%`（SLS Amt% TY / LY、ST% TY / LY、MD TY / LY、4 个 YOY），整数 `#,##0;-#,##0;0`（SLS Unit TY / LY、EOH Unit TY / LY、In-transit Unit TY / LY）。第三段把 0 显示为 0，第二段对负数按绝对值取整后保留负号（极小负值显示 -0% / -0）。
+    - **未改动的度量**：4 个金额 Value（`S&I Sales SLS Amt TY / LY Value`、`S&I Inventory EOH Amt TY / LY Value`，页面经 Display 展示，且被 `S&I Row IsVisible` 与 YOY 引用，必须保持返回空）、2 个 MD Display（页面未使用）、`S&I TimeFrame Value TY / LY`、`S&I TimeFrame Slicer IsVisible`、`S&I Row IsVisible`。
+    - **`S&I Row IsVisible` 无需改动**：EOH Unit TY / LY 补 0 后 `> 0` 不成立，判定结果与返回空时一致；SLS Amt TY / LY 仍返回空，ISNUMBER 保护继续有效。
+    - **「空值变横杠」计算组不用取消**：表格内已不存在空值（数值列返回 0、金额列返回 0 文本），计算项无空值可改写；Row IsVisible 的 ISNUMBER 判断对计算组改写文本的兼容逻辑保持不变。
+    - **列格式需在页面手动设置**：三段格式是列级格式，不是度量静态格式，粘贴度量后需逐列设置（见 §7.1 / §7.2 值列说明）。
+27. **两表整行非空过滤（备用扩展，页面未使用）**：`S&I Sales Row IsVisible`（§4.32）与 `S&I Inventory Row IsVisible`（§4.33）为可选扩展，页面只挂共享的 `S&I Row IsVisible`（§4.31），两表保留 / 隐藏的行完全一致。需要「按本表列判定、隐藏本表整行为空 / 0 的行」时再启用对应度量（与 §4.31 为「并且」关系）。要点：
+    - **判定用 `<> 0` 即可**：17 个数值 Value 空值已返回 0；4 个金额 Value（Display 背后）保持返回空，DAX 比较时空按 0 处理（`BLANK <> 0` 为 FALSE），两类情况判定一致，无需区分空与 0。
+    - **必须保留 ISNUMBER 判断**：视觉对象若挂「空值变横杠」计算组，被引用的度量在空值时返回文本 "-"，文本与数字比较恒为「不相等」，空值行会被错误保留；ISNUMBER 把非数字按无数据处理。
+    - **共享的 `S&I Row IsVisible` 不受补 0 影响**：EOH Unit TY / LY 补 0 后 `> 0` 不成立，判定结果与返回空时一致。

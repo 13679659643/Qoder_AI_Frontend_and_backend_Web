@@ -13,8 +13,8 @@ Dim_ColMetric_Platform_Merchandising_Performance =
 // 规模: 68 行 = Platform 组 29 行（TTL 9 列 + 4 渠道 × 5 列）
 //              + Store 组 39 行（TTL 9 列 + 6 店铺 × 5 列）
 // 列结构（与页面截图一致）:
-//   TTL 组 9 列: SLS Amt% / vs LP / EOH Units / EOH Amt / EOH Amt% / ST% / TAR ACH% / MTD TAR Progress / YTD TAR Progress
-//   渠道组 5 列: SLS Amt% / vs LP / TAR ACH% / MTD TAR Progress / YTD TAR Progress
+//   TTL 组 9 列: SLS Amt% / Amt vs LP / EOH Units / EOH Amt / EOH Amt% / ST% / TAR ACH% / MTD TAR Progress / YTD TAR Progress
+//   渠道组 5 列: SLS Amt% / Amt vs LP / TAR ACH% / MTD TAR Progress / YTD TAR Progress
 //   （EOH Units / EOH Amt / EOH Amt% / ST% 仅 TTL 组展示——库存售罄类指标按全渠道口径（inv 表无渠道字段）；
 //     TAR 三指标（TAR ACH% / MTD / YTD TAR Progress）按渠道口径在全部 Label 组展示）
 // §34-§36 占比（Foundation / Acceleration / Complementary 销售金额占比）说明:
@@ -42,9 +42,11 @@ Dim_ColMetric_Platform_Merchandising_Performance =
 // 设计原则:
 //   1. 无双模式 → 单一 Metric_Format 字段
 //   2. Metric_Format 说明（按口径文档子模块八 §34-§39 数据类型 + 附属指标类型）:
-//      integer_bp    → vs LP: this period - last period 差值，bp 指标，展示时 ×10000 转 bp
-//                      （§34-§37 附属指标类型 vs LP:integer_bp；Foundation/Acceleration/
-//                       Complementary/SLS Amt% 四个占比共用此附属指标）
+//      percent_1dp   → vs LP: SLS Amt 金额同比 = This Period SLS Amt / Last Period SLS Amt − 1，
+//                      展示为百分比整数（如 27% / -3%；空值显示 0%）；ColName 为「Metric_ID-Amt vs LP」，
+//                      ColType 为 "Amt vs LP"（矩阵二级列标题，度量值按此路由），
+//                      含义已不是占比差值（bp）
+//      integer_bp    → 扩展格式保留（当前无列使用）
 //      integer       → EOH Units: 期末库存数量 = end period 最后一天 sum(inv_qty)（数量口径，
 //                       不换币不带符号）；`#,##0`
 //      currency      → EOH Amt: 期末库存金额 = end period 最后一天 sum(msrp_inv_amt)
@@ -54,10 +56,10 @@ Dim_ColMetric_Platform_Merchandising_Performance =
 //                      （SLS Amt% §34-§37 / EOH Amt% / ST% §39 / TAR ACH% / MTD TAR Progress / YTD TAR Progress）
 //   3. Metric_IsCurrencyAmount（BOOLEAN）:
 //      TRUE  → EOH Amt（金额类，涉及汇率换算与币种符号拼接）
-//      FALSE → 其余（EOH Units 为数量类；SLS Amt% / EOH Amt% / ST% / TAR 类为比率类；vs LP 为 bp 差值类）
+//      FALSE → 其余（EOH Units 为数量类；SLS Amt% / EOH Amt% / ST% / TAR 类为比率类；vs LP 为金额同比类）
 //   4. 颜色规则通过 Metric_ColorRule 字段标识，由 Cell Font Color 度量值统一调度:
 //      fixed_black  → 全部基础指标列（SLS Amt% / EOH Units / EOH Amt / EOH Amt% / ST% / TAR ACH% / MTD TAR Progress / YTD TAR Progress）
-//      pos_neg_zero → vs LP（按值正/负/零三色）
+//      pos_neg_zero → Amt vs LP（按值正/负/零三色）
 //
 // 字段说明:
 //   Metric_ID             主键（全局唯一 1-68；新增行续用 65-68，存量行 ID 保持不变以减少视觉对象列绑定重建）
@@ -121,7 +123,7 @@ DATATABLE(
         // 颜色规则: 基础指标=固定黑；vs LP=正负零三色
         // ════════════════════════════════════════════════════════════════
         { 1,  "Platform", "TTL", "TTL", "1-SLS Amt%",         10, 10, 100, "SLS Amt%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
-        { 2,  "Platform", "TTL", "TTL", "2-vs LP",            10, 10, 200, "vs LP",            "integer_bp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
+        { 2,  "Platform", "TTL", "TTL", "2-Amt vs LP",            10, 10, 200, "Amt vs LP",            "percent_0dp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 3,  "Platform", "TTL", "TTL", "3-EOH Units",        10, 10, 300, "EOH Units",        "integer",     FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 65, "Platform", "TTL", "TTL", "65-EOH Amt",         10, 10, 400, "EOH Amt",          "currency",    TRUE,  "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 66, "Platform", "TTL", "TTL", "66-EOH Amt%",        10, 10, 500, "EOH Amt%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
@@ -134,7 +136,7 @@ DATATABLE(
         // Platform / Tmall（Label_Sort=20，platform = "TM"，5 列）
         // ════════════════════════════════════════════════════════════════
         { 8,  "Platform", "Tmall", "TM", "8-SLS Amt%",          10, 20, 100, "SLS Amt%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
-        { 9,  "Platform", "Tmall", "TM", "9-vs LP",             10, 20, 200, "vs LP",            "integer_bp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
+        { 9,  "Platform", "Tmall", "TM", "9-Amt vs LP",             10, 20, 200, "Amt vs LP",            "percent_0dp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 10, "Platform", "Tmall", "TM", "10-TAR ACH%",         10, 20, 700, "TAR ACH%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 11, "Platform", "Tmall", "TM", "11-MTD TAR Progress", 10, 20, 800, "MTD TAR Progress", "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 12, "Platform", "Tmall", "TM", "12-YTD TAR Progress", 10, 20, 900, "YTD TAR Progress", "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
@@ -143,7 +145,7 @@ DATATABLE(
         // Platform / JD（Label_Sort=30，platform = "JD"，5 列）
         // ════════════════════════════════════════════════════════════════
         { 13, "Platform", "JD", "JD", "13-SLS Amt%",          10, 30, 100, "SLS Amt%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
-        { 14, "Platform", "JD", "JD", "14-vs LP",             10, 30, 200, "vs LP",            "integer_bp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
+        { 14, "Platform", "JD", "JD", "14-Amt vs LP",             10, 30, 200, "Amt vs LP",            "percent_0dp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 15, "Platform", "JD", "JD", "15-TAR ACH%",          10, 30, 700, "TAR ACH%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 16, "Platform", "JD", "JD", "16-MTD TAR Progress",  10, 30, 800, "MTD TAR Progress", "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 17, "Platform", "JD", "JD", "17-YTD TAR Progress",  10, 30, 900, "YTD TAR Progress", "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
@@ -152,7 +154,7 @@ DATATABLE(
         // Platform / RLE（Label_Sort=40，platform = "RLE"，5 列）
         // ════════════════════════════════════════════════════════════════
         { 18, "Platform", "RLE", "RLE", "18-SLS Amt%",          10, 40, 100, "SLS Amt%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
-        { 19, "Platform", "RLE", "RLE", "19-vs LP",             10, 40, 200, "vs LP",            "integer_bp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
+        { 19, "Platform", "RLE", "RLE", "19-Amt vs LP",             10, 40, 200, "Amt vs LP",            "percent_0dp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 20, "Platform", "RLE", "RLE", "20-TAR ACH%",          10, 40, 700, "TAR ACH%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 21, "Platform", "RLE", "RLE", "21-MTD TAR Progress",  10, 40, 800, "MTD TAR Progress", "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 22, "Platform", "RLE", "RLE", "22-YTD TAR Progress",  10, 40, 900, "YTD TAR Progress", "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
@@ -161,7 +163,7 @@ DATATABLE(
         // Platform / DY（Label_Sort=50，platform = "DY"，5 列）
         // ════════════════════════════════════════════════════════════════
         { 23, "Platform", "DY", "DY", "23-SLS Amt%",          10, 50, 100, "SLS Amt%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
-        { 24, "Platform", "DY", "DY", "24-vs LP",             10, 50, 200, "vs LP",            "integer_bp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
+        { 24, "Platform", "DY", "DY", "24-Amt vs LP",             10, 50, 200, "Amt vs LP",            "percent_0dp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 25, "Platform", "DY", "DY", "25-TAR ACH%",          10, 50, 700, "TAR ACH%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 26, "Platform", "DY", "DY", "26-MTD TAR Progress",  10, 50, 800, "MTD TAR Progress", "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 27, "Platform", "DY", "DY", "27-YTD TAR Progress",  10, 50, 900, "YTD TAR Progress", "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
@@ -171,7 +173,7 @@ DATATABLE(
         // TTL（Label_Sort=10，特殊标记：ALLSELECTED 全店铺合计，9 列）
         // ════════════════════════════════════════════════════════════════
         { 28, "Store", "TTL", "TTL", "28-SLS Amt%",         20, 10, 100, "SLS Amt%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
-        { 29, "Store", "TTL", "TTL", "29-vs LP",            20, 10, 200, "vs LP",            "integer_bp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
+        { 29, "Store", "TTL", "TTL", "29-Amt vs LP",            20, 10, 200, "Amt vs LP",            "percent_0dp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 30, "Store", "TTL", "TTL", "30-EOH Units",        20, 10, 300, "EOH Units",        "integer",     FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 67, "Store", "TTL", "TTL", "67-EOH Amt",          20, 10, 400, "EOH Amt",          "currency",    TRUE,  "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 68, "Store", "TTL", "TTL", "68-EOH Amt%",         20, 10, 500, "EOH Amt%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
@@ -184,7 +186,7 @@ DATATABLE(
         // Store / Tmall（Label_Sort=20，shop_name = "TM"，5 列）
         // ════════════════════════════════════════════════════════════════
         { 35, "Store", "Tmall", "TM", "35-SLS Amt%",          20, 20, 100, "SLS Amt%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
-        { 36, "Store", "Tmall", "TM", "36-vs LP",             20, 20, 200, "vs LP",            "integer_bp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
+        { 36, "Store", "Tmall", "TM", "36-Amt vs LP",             20, 20, 200, "Amt vs LP",            "percent_0dp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 37, "Store", "Tmall", "TM", "37-TAR ACH%",          20, 20, 700, "TAR ACH%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 38, "Store", "Tmall", "TM", "38-MTD TAR Progress",  20, 20, 800, "MTD TAR Progress", "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 39, "Store", "Tmall", "TM", "39-YTD TAR Progress",  20, 20, 900, "YTD TAR Progress", "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
@@ -193,7 +195,7 @@ DATATABLE(
         // Store / JD（Label_Sort=30，shop_name = "JD"，5 列）
         // ════════════════════════════════════════════════════════════════
         { 40, "Store", "JD", "JD", "40-SLS Amt%",          20, 30, 100, "SLS Amt%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
-        { 41, "Store", "JD", "JD", "41-vs LP",             20, 30, 200, "vs LP",            "integer_bp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
+        { 41, "Store", "JD", "JD", "41-Amt vs LP",             20, 30, 200, "Amt vs LP",            "percent_0dp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 42, "Store", "JD", "JD", "42-TAR ACH%",          20, 30, 700, "TAR ACH%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 43, "Store", "JD", "JD", "43-MTD TAR Progress",  20, 30, 800, "MTD TAR Progress", "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 44, "Store", "JD", "JD", "44-YTD TAR Progress",  20, 30, 900, "YTD TAR Progress", "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
@@ -203,7 +205,7 @@ DATATABLE(
         // 注意：Store 组 RLE 对应事实表 shop_name = "RLE_CN"（与 Platform 组的 "RLE" 不同）
         // ════════════════════════════════════════════════════════════════
         { 45, "Store", "RLE", "RLE_CN", "45-SLS Amt%",          20, 40, 100, "SLS Amt%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
-        { 46, "Store", "RLE", "RLE_CN", "46-vs LP",             20, 40, 200, "vs LP",            "integer_bp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
+        { 46, "Store", "RLE", "RLE_CN", "46-Amt vs LP",             20, 40, 200, "Amt vs LP",            "percent_0dp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 47, "Store", "RLE", "RLE_CN", "47-TAR ACH%",          20, 40, 700, "TAR ACH%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 48, "Store", "RLE", "RLE_CN", "48-MTD TAR Progress",  20, 40, 800, "MTD TAR Progress", "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 49, "Store", "RLE", "RLE_CN", "49-YTD TAR Progress",  20, 40, 900, "YTD TAR Progress", "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
@@ -212,7 +214,7 @@ DATATABLE(
         // Store / DY_Family（Label_Sort=50，shop_name = "DY_Family"，5 列）
         // ════════════════════════════════════════════════════════════════
         { 50, "Store", "DY_Family", "DY_Family", "50-SLS Amt%",          20, 50, 100, "SLS Amt%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
-        { 51, "Store", "DY_Family", "DY_Family", "51-vs LP",             20, 50, 200, "vs LP",            "integer_bp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
+        { 51, "Store", "DY_Family", "DY_Family", "51-Amt vs LP",             20, 50, 200, "Amt vs LP",            "percent_0dp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 52, "Store", "DY_Family", "DY_Family", "52-TAR ACH%",          20, 50, 700, "TAR ACH%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 53, "Store", "DY_Family", "DY_Family", "53-MTD TAR Progress",  20, 50, 800, "MTD TAR Progress", "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 54, "Store", "DY_Family", "DY_Family", "54-YTD TAR Progress",  20, 50, 900, "YTD TAR Progress", "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
@@ -221,7 +223,7 @@ DATATABLE(
         // Store / DY_W（Label_Sort=60，shop_name = "DY_W"，5 列）
         // ════════════════════════════════════════════════════════════════
         { 55, "Store", "DY_W", "DY_W", "55-SLS Amt%",          20, 60, 100, "SLS Amt%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
-        { 56, "Store", "DY_W", "DY_W", "56-vs LP",             20, 60, 200, "vs LP",            "integer_bp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
+        { 56, "Store", "DY_W", "DY_W", "56-Amt vs LP",             20, 60, 200, "Amt vs LP",            "percent_0dp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 57, "Store", "DY_W", "DY_W", "57-TAR ACH%",          20, 60, 700, "TAR ACH%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 58, "Store", "DY_W", "DY_W", "58-MTD TAR Progress",  20, 60, 800, "MTD TAR Progress", "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 59, "Store", "DY_W", "DY_W", "59-YTD TAR Progress",  20, 60, 900, "YTD TAR Progress", "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
@@ -231,7 +233,7 @@ DATATABLE(
         // 注意：页面显示 Label 为 "DY_MN"，事实表实际值为 "DY_M"（与 Slicer_Store_Name 一致）
         // ════════════════════════════════════════════════════════════════
         { 60, "Store", "DY_MN", "DY_M", "60-SLS Amt%",          20, 70, 100, "SLS Amt%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
-        { 61, "Store", "DY_MN", "DY_M", "61-vs LP",             20, 70, 200, "vs LP",            "integer_bp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
+        { 61, "Store", "DY_MN", "DY_M", "61-Amt vs LP",             20, 70, 200, "Amt vs LP",            "percent_0dp",  FALSE, "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 62, "Store", "DY_MN", "DY_M", "62-TAR ACH%",          20, 70, 700, "TAR ACH%",         "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 63, "Store", "DY_MN", "DY_M", "63-MTD TAR Progress",  20, 70, 800, "MTD TAR Progress", "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 64, "Store", "DY_MN", "DY_M", "64-YTD TAR Progress",  20, 70, 900, "YTD TAR Progress", "percent_0dp", FALSE, "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" }

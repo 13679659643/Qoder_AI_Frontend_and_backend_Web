@@ -143,3 +143,22 @@ D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Merch Da
 在这个目录下，把上述待业务确认的点，详细写入新的文件中，比如你写的举例也需要，标注好哪个模块哪个文件影响，后续如果存在数据差异，我好定点查找问题。
 
 每次执行都要做这些调整：如果同目录下存在测试SQL需要一起修改，优化一下解决方案中的注释，只保留当前最新逻辑的说明，不要出现v1.3等版本号说辞，版本信息可以从日志中查看，不要冗余进dax中，待业务确认事项_product_type上年同季口径和changelog文件，也需要同步修改。
+
+
+# MPO第九轮提示词 Sales_Performance_Details_ms:
+这个问题解决了，我们还是回到最开始的需求场景上去。
+D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Merch Dashboard\Merchandise Performance Overview\Sales Performance Details by Channel\Sales_Performance_Details_ms.md
+D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Merch Dashboard\Merchandise Performance Overview\Sales Performance Details by Channel\Dim_ColMetric_Sales_Performance_Details.md
+这个文件lp计算的就是金额吧，就不用改，EOH也是对的？
+空值根据数据格式返回对应的0格式，比如$0、0、0%，百分比直接返回0%就行，空值变的0就不用小数位了。逻辑还是和上述处理相似，其余度量逻辑别改，该写入日志的写入日志。
+是不是和这个文件处理类似，D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Merch Dashboard\Dimension Cross Analysis\7 Handbags Sales Performance\Handbags_&_Outwear_ms.md
+空值变0，新增的过滤度量我已经有了，过滤矩阵。
+
+# MPO第十轮提示词 Sales_&_Inventory_Table:
+D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Merch Dashboard\Merchandise Performance Overview\Sales & Inventory Penetration Trend\Sales_&_Inventory_Table.md
+这个文件的度量我在页面上，只有金额类的使用Display，其余我都是用的Value，所以是不是这改动涉及到的度量就行了。
+表格，页面绑定数值类 Value：数值类 Value 空值返回 0（COALESCE(__Result, 0)），表格列格式用三段数字格式，如 #,##0;-#,##0;0、#,##0.0;-#,##0.0;0.0、#,##0%;-#,##0%;0%。
+没有用到的度量就不用改了，主要我不想复制粘贴那么多。
+目前是绝对像筛选器处挂了一个计算组，空值变横杠，这个是不是不用取消也行，因为按我们目前的操作，表中不可能存在空值。
+最后在同目录下输出一份测试文件。
+不懂就问。

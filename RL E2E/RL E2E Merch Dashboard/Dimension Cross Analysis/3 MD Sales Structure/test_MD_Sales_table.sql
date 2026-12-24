@@ -1,5 +1,5 @@
 -- ======================================================================
--- 测试 SQL: MD Sales Table（division × md_type 全组合，六个指标一次输出）
+-- 测试 SQL: MD Sales Table（division × md_type 全组合，八个指标一次输出）
 -- 所属模块: RL E2E Merch Dashboard - Dimension Cross Analysis - MD Sales Structure
 -- 关联方案: MD_Sales_table.md
 -- 语法: MySQL 8.0+（CTE / 窗口函数）
@@ -36,15 +36,21 @@
 --   4. 本板块全部指标取自 sales 单表（net_sales_amt / msrp_net_sales_amt），
 --      无库存表、无期末时点，两期均为区间汇总
 --   5. 行组合 = 当期 ∪ LP 基线（UNION ALL 再聚合还原 FULL OUTER）：LP 独有的
---      md_type 行当期指标为 NULL（对应 PBI 中该行 this 侧指标显示 "-"）
+--      md_type 行当期指标为 NULL（对应 PBI 中该行 this 侧指标 Value 为 BLANK、
+--      Display 按 0 显示）
 --   6. bp 差值 ×10000 在本 SQL 直接输出（对齐方案 Value 层转换位置）：
 --      SLS_Amt_Pct_vs_LP_bp / MSRP_Amt_Pct_vs_LP_bp 已是 bp 数值
 --      （如 -152 → PBI Display 显示 -152bp，柱形图 Y 轴刻度同值）
 --   7. 金额输出 RMB 原始值：PBI Value 层 ÷ Currency_ExchangeRate 换算
 --      （RMB 汇率 = 1 时直接对比），Display 层拼接币种符号（#,##0）
 --   8. 空值行为对齐 DAX：分子 NULL 时占比输出 NULL（对应 DAX DIVIDE 分子
---      BLANK → BLANK，显示 "-"）；差值任一侧 NULL 时输出 NULL（对应 DAX
---      ISBLANK 拦截）；窗口 SUM 忽略 NULL 行（对应 DAX SUM 聚合忽略 BLANK）
+--      BLANK → BLANK，Display 按 0 显示）；差值任一侧 NULL 时输出 NULL（对应 DAX
+--      ISBLANK 拦截，Display 显示 0bp）；窗口 SUM 忽略 NULL 行（对应 DAX SUM 聚合忽略 BLANK）
+--   9. 金额同比（对齐方案 §4.16~§4.21）：SLS_Amt_vs_LP = sls_amt_this / sls_amt_lp - 1，
+--      MSRP_Amt_vs_LP = msrp_amt_this / msrp_amt_lp - 1，复用 trade_agg_lp 的 LP 金额
+--      （上年同季口径，与占比 vs LP 的 LP 侧同一组取数条件）；同期金额 NULL 或 0
+--      → NULL（对应 DAX BLANK，Display 显示 0%），本期金额 NULL 或 0 且同期有值 → -1
+--      （PBI 显示 -100%）；SQL 输出原始比率（0.12 → PBI 显示 12%），不乘 10000
 -- ======================================================================
 
 WITH
@@ -109,7 +115,9 @@ pct AS (
         msrp_amt_this / NULLIF(SUM(msrp_amt_this) OVER (PARTITION BY division), 0) AS msrp_pct_this,
         msrp_amt_lp   / NULLIF(SUM(msrp_amt_lp)   OVER (PARTITION BY division), 0) AS msrp_pct_lp,
         sls_amt_this,
-        msrp_amt_this
+        sls_amt_lp,      -- 金额同比的同期金额（上年同季口径）
+        msrp_amt_this,
+        msrp_amt_lp      -- 金额同比的同期金额（上年同季口径）
     FROM group_agg
 )
 
@@ -125,7 +133,19 @@ SELECT
     CASE WHEN sls_pct_this IS NULL OR sls_pct_lp IS NULL
          THEN NULL ELSE (sls_pct_this - sls_pct_lp) * 10000 END  AS SLS_Amt_Pct_vs_LP_bp,   -- SLS Amt% vs LP（-152 → PBI 显示 -152bp）
     CASE WHEN msrp_pct_this IS NULL OR msrp_pct_lp IS NULL
-         THEN NULL ELSE (msrp_pct_this - msrp_pct_lp) * 10000 END AS MSRP_Amt_Pct_vs_LP_bp  -- MSRP Amt% vs LP（121 → PBI 显示 121bp）
+         THEN NULL ELSE (msrp_pct_this - msrp_pct_lp) * 10000 END AS MSRP_Amt_Pct_vs_LP_bp,  -- MSRP Amt% vs LP（121 → PBI 显示 121bp）
+    -- 金额同比：本期金额 / 同期金额 − 1，输出原始比率（对齐方案 §4.18 / §4.20；
+    -- PBI Display 显示整数百分比；LP 侧为上年同季口径，与占比 vs LP 的 LP 侧同一组金额）
+    CASE
+        WHEN sls_amt_lp IS NULL OR sls_amt_lp = 0 THEN NULL    -- 同期金额 NULL / 0 → NULL（对应 DAX BLANK，Display 显示 0%）
+        WHEN sls_amt_this IS NULL OR sls_amt_this = 0 THEN -1   -- 本期金额 NULL / 0 且同期有值 → -1（PBI 显示 -100%）
+        ELSE sls_amt_this / sls_amt_lp - 1
+    END                                                           AS SLS_Amt_vs_LP,    -- SLS Amt vs LP（金额同比，0.12 → PBI 显示 12%）
+    CASE
+        WHEN msrp_amt_lp IS NULL OR msrp_amt_lp = 0 THEN NULL
+        WHEN msrp_amt_this IS NULL OR msrp_amt_this = 0 THEN -1
+        ELSE msrp_amt_this / msrp_amt_lp - 1
+    END                                                           AS MSRP_Amt_vs_LP    -- MSRP Amt vs LP（金额同比，0.12 → PBI 显示 12%）
 FROM pct
 ORDER BY
     Division ASC,

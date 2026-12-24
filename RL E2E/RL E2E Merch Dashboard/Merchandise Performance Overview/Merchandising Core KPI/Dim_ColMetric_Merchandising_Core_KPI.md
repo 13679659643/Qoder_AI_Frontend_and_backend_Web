@@ -130,8 +130,8 @@ DATATABLE(
         // 颜色规则: Act=固定黑；vs LP / TAR 类=正负零三色
         // ════════════════════════════════════════════════════════════════
         { 1,  "SLS", "1-SLS",                   10, 100, "Act",               "currency",      "integer",      TRUE,           "fixed_black",  "#1A9018", "#D64550", "#E1C233", "#5F6165" },
-        { 2,  "SLS", "2-SLS vs LP",             10, 200, "vs LP",             "delta_pct_0dp", "delta_pct_0dp", FALSE,          "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
-        { 21, "SLS", "21-TAR ACH%",            10, 300, "TAR ACH%",          "percent_0dp",   "percent_0dp",   FALSE,          "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
+        { 2,  "SLS", "2-SLS vs LP",             10, 200, "vs LP",             "delta_pct_1dp", "delta_pct_1dp", FALSE,          "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
+        { 21, "SLS", "21-TAR ACH%",            10, 300, "TAR ACH%",          "percent_1dp",   "percent_1dp",   FALSE,          "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 3,  "SLS", "3-MTD TAR Progress",      10, 400, "MTD TAR Progress",  "percent_1dp",   "percent_1dp",   FALSE,          "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
         { 4,  "SLS", "4-YTD TAR Progress",      10, 410, "YTD TAR Progress",  "percent_1dp",   "percent_1dp",   FALSE,          "pos_neg_zero", "#1A9018", "#D64550", "#E1C233", "#5F6165" },
 

@@ -20,6 +20,10 @@
 ### 7 Handbags & Outwear
 ![1797586899134](image/RLE2E书签与按钮交互/1797586899134.png)
 
+## SKU Sales Tracking
+### 1 Top Color Sales Performance
+![1798016626750](image/RLE2E书签与按钮交互/1798016626750.png)
+
 
 # Customer_Dashboard
 ## 图表存储本地电脑位置

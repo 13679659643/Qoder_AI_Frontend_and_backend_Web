@@ -1,7 +1,8 @@
 # Top Color Sales Performance 表格解决方案
 
-> **版本**: v1.1（LP 基线改为 product_type 上年同季映射：`Top Color Sales LP SLS Amt Value` / `Top Color Sales LP SLS Amt% Value` 的 Last Period 分子与分母统一移除 `Slicer_Product_Type`，再按 `product_type_prev IN` 切片器选中值过滤，度量名称不变；行维度为 color_name，product_type 不上行，仅切片器一层，详见 §3.6 / §4.11 / §4.12 / 注意事项 19）
-> **上一版本**: v1.0
+> **版本**: v1.2
+> **功能说明**: Top Color Sales Performance：Sales / Inventory 两张并排表格，按 This Period 金额取 Top10 color；Sales 表格列为 SLS Amt / SLS Amt% / SLS Amt vs LP（金额同比）/ SLS Amt% vs LP（占比差值 bp）/ SLS Unit / SLS Unit%，Inventory 表格列为 EOH Amt / EOH Amt% / EOH Unit / EOH Unit%；全部指标列绑定 Display 度量（文本），空值按列格式显示固定文本（金额 → 币种符号 & 0，百分比 → 0%，整数 → 0，bp → 0bp），极小负值补负号；Value 保持返回空（视觉级筛选「金额 Value 不为空」依赖空值），Rank 列置于最后一列收窄列宽作为排序依据；表格数值列（Rank）与文本列混合，不挂「空值变 0」计算组；LP 基线的商品维度按 product_type 上年同季映射；库存数量取 inv_qty，库存金额取 msrp_inv_amt
+> **上一版本**: v1.1
 > **模块**: RL E2E Merch Dashboard - SKU Sales Tracking Tab - Top Color Sales Performance
 > **关联口径**: 口径文档/口径Markdown格式/SKU Sales Tracking.md - 子模块三 Top Color Sales Performance【Sales】（§3~§6）+ 子模块四 Top Color Sales Performance【Inventory】（§7~§10）
 > **数据底表（销售类）**: s02_trade_sku_data_d
@@ -45,10 +46,12 @@ Top Color Sales Performance 是 SKU Sales Tracking Tab 的颜色维度子模块�
 | Sales     | SLS Unit% | 分子：该 color 下`sum(product_qty)`；分母：全量 color 下 `sum(product_qty)`     | This Period（区间）          | percent_0dp →`#,##0%`        |
 | Inventory | EOH Amt   | 该 color 下`sum(msrp_inv_amt)`                                                    | This Period 最后一天（时点） | currency → 币种符号 +`#,##0` |
 | Inventory | EOH Amt%  | 分子：该 color 下`sum(msrp_inv_amt)`；分母：全量 color 下 `sum(msrp_inv_amt)`   | This Period 最后一天（时点） | percent_0dp →`#,##0%`        |
-| Inventory | EOH Unit  | 该 color 下`sum(stock_inv_qty)`                                                   | This Period 最后一天（时点） | integer →`#,##0`             |
-| Inventory | EOH Unit% | 分子：该 color 下`sum(stock_inv_qty)`；分母：全量 color 下 `sum(stock_inv_qty)` | This Period 最后一天（时点） | percent_0dp →`#,##0%`        |
+| Inventory | EOH Unit  | 该 color 下`sum(inv_qty)`                                                   | This Period 最后一天（时点） | integer →`#,##0`             |
+| Inventory | EOH Unit% | 分子：该 color 下`sum(inv_qty)`；分母：全量 color 下 `sum(inv_qty)` | This Period 最后一天（时点） | percent_0dp →`#,##0%`        |
 
 > **LP 基线商品维度**：LP SLS Amt / LP SLS Amt% 按 product_type 上年同季取数（切片器选中值 → product_type_prev），分母仍为全量 color；This 侧指标与 Top10 排名不变，详见 §3.6。
+>
+> **空值显示**：页面各指标列均绑定 Display 度量（文本），空值在 Display 层按列格式显示固定文本——金额列显示 币种符号 & 0，百分比列显示 0%（不带小数位），数量列显示 0，bp 列显示 0bp；负数四舍五入后不带负号时在文本前补负号。Value 层保持返回空（不补 0），视觉级筛选「金额 Value 不为空」与 Rank 筛选依赖空值排除无数据行；表格数值列（Rank）与文本列混合，不挂「空值变 0」计算组（见 §7.3）。
 
 ### 1.4 时间口径
 
@@ -76,7 +79,7 @@ Top Color Sales Performance 是 SKU Sales Tracking Tab 的颜色维度子模块�
 ## 2. 现状分析
 
 - 数据底表 `s02_trade_sku_data_d`（SKU 粒度交易表，dt 日粒度）：net_sales_amt 为 Power Query 取数时新增列（`ROUND(product_qty * sales_price, 6) AS net_sales_amt`），业务已确认；数量口径字段为 product_qty（商品购买数量，即净销售数量口径——net_sales_amt 由 product_qty × sales_price 行级计算而来，二者同源）；维度含 dt、platform、shop_name、division、color_name 及其余商品维度
-- 数据底表 `s02_inventory_stock_sales_detail_d`（库存+销售+补货 SKU 模型表，dt 日快照）：msrp_inv_amt（吊牌库存金额）为期末库存金额口径字段；stock_inv_qty（在库库存数量）为期末库存数量口径字段；维度含 dt、division、color_name 等；**无 platform / shop_name 字段**（渠道筛选不影响库存侧指标，口径限制见注意事项 1）
+- 数据底表 `s02_inventory_stock_sales_detail_d`（库存+销售+补货 SKU 模型表，dt 日快照）：msrp_inv_amt（吊牌库存金额）为期末库存金额口径字段；inv_qty（库存数量）为期末库存数量口径字段；维度含 dt、division、color_name 等；**无 platform / shop_name 字段**（渠道筛选不影响库存侧指标，口径限制见注意事项 1）
 - 模型关系：日期筛选器（Slicer_Time_Frame_Min_This / Max_This）为断开维度，时间范围在 DAX 中显式筛选，不依赖模型关系传递；Platform（Slicer_Platform_Selection）、Store Name（Slicer_Store_Name）、Division（Slicer_Division）与两张事实表一对多关联，筛选自动传递，DAX 无需显式处理；Slicer_Currency_Selection 为断开维度，币种符号与汇率经 SELECTEDVALUE 读取
 - 字段名已逐一核对数据字典与取数 SQL（两表日期字段统一为 dt，date 类型）
 - **SLS Unit% 分母口径修正记录**：口径文档原文分母为 `sum(sales_qty)`，该字段在 s02_trade_sku_data_d 数据字典与 Power Query 取数 SQL 中均不存在（取数仅新增 net_sales_amt 一列），经业务确认修正为 `sum(product_qty)`——与分子同字段，全部 color 占比加总 = 100%（2026-10-15 业务确认）
@@ -99,9 +102,11 @@ Value（口径计算，保留小数原值）
 ←  SLS Amt vs LP = DIVIDE([SLS Amt Value], [LP SLS Amt Value]) − 1（直接复用两期金额度量，同一汇率约掉）
 ←  SLS Amt% vs LP = this_pct − LP_pct（差值，bp 原始小数）
 ↓
-Display（格式化显示）
+Display（格式化显示；页面各指标列均绑定本层）
 ←  currency: 币种符号 & FORMAT(#,##0)；integer: FORMAT(#,##0)；percent_0dp: FORMAT(#,##0%)
 ←  integer_bp: FORMAT(__Value * 10000, "#,##0") & "bp"（负值自带负号，零值 0bp）
+←  空值按列格式显示固定文本：金额 → 币种符号 & 0；百分比 → 0%；整数 → 0；bp → 0bp（Value 层保持返回空）
+←  极小负值：负数四舍五入后不带负号时在文本前补负号
 ```
 
 ### 3.2 Top10 行筛选机制
@@ -566,9 +571,9 @@ Top Color Inventory EOH Unit Value =
 // Display Folder: Top Color Sales Performance\Base Metrics
 // 用途: 该 color This Period 最后一天期末库存数量（时点数）
 // 依赖: Slicer_Time_Frame_Max_This[TimeFrame_Min] / [TimeFrame_Max]
-// 口径: 时间范围看 this period 最后一天；该 color 下 sum(stock_inv_qty)
+// 口径: 时间范围看 this period 最后一天；该 color 下 sum(inv_qty)
 // 数据底表: s02_inventory_stock_sales_detail_d
-// 说明: stock_inv_qty 为在库库存数量口径字段；数量类不涉及币种换算；
+// 说明: inv_qty 为库存数量口径字段；数量类不涉及币种换算；
 //       inv 表无渠道字段，指标不受渠道筛选影响（见注意事项 1）
 // ========================================
 
@@ -581,7 +586,7 @@ VAR __EndPeriodDate = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 
 RETURN
     CALCULATE(
-        SUM('s02_inventory_stock_sales_detail_d'[stock_inv_qty]),
+        SUM('s02_inventory_stock_sales_detail_d'[inv_qty]),
         's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate
     )
 ```
@@ -596,7 +601,7 @@ Top Color Inventory EOH Unit% Value =
 // Display Folder: Top Color Sales Performance\Base Metrics
 // 用途: 该 color 占 total 的期末库存数量比例（时点数）
 // 依赖: Slicer_Time_Frame_Max_This[TimeFrame_Min] / [TimeFrame_Max]
-// 口径: 分子：该 color 下 sum(stock_inv_qty)；分母：全量 color 下 sum(stock_inv_qty)；
+// 口径: 分子：该 color 下 sum(inv_qty)；分母：全量 color 下 sum(inv_qty)；
 //       时间范围看 this period 最后一天（实现为 end period 范围内最后一个快照日）
 // 数据底表: s02_inventory_stock_sales_detail_d
 // 说明: 分母为全量 color 汇总（含 Top10 之外颜色的数量），机制同 EOH Amt% Value；
@@ -613,7 +618,7 @@ VAR __EndPeriodDate = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 // ── 分子：当前行 color 期末库存数量（期末快照日单日值）──
 VAR __Numerator =
     CALCULATE(
-        SUM('s02_inventory_stock_sales_detail_d'[stock_inv_qty]),
+        SUM('s02_inventory_stock_sales_detail_d'[inv_qty]),
         's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate
     )
 
@@ -621,7 +626,7 @@ VAR __Numerator =
 // REMOVEFILTERS(color_name) 上卷至全量，保留 Division 外部筛选
 VAR __Denominator =
     CALCULATE(
-        SUM('s02_inventory_stock_sales_detail_d'[stock_inv_qty]),
+        SUM('s02_inventory_stock_sales_detail_d'[inv_qty]),
         REMOVEFILTERS('s02_inventory_stock_sales_detail_d'[color_name]),
         's02_inventory_stock_sales_detail_d'[dt] = __EndPeriodDate
     )
@@ -764,17 +769,36 @@ Top Color Sales SLS Amt vs LP Display =
 // 度量值: Top Color Sales SLS Amt vs LP Display
 // 中文名: SLS Amt vs LP 变化率显示
 // Display Folder: Top Color Sales Performance\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，不含正号）；页面 SLS Amt vs LP 列绑定本度量
 // 依赖: [Top Color Sales SLS Amt vs LP Value]
 // 数据格式: #,##0%（如 15% / -8%）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 保持返回 BLANK，不补 0）:
+//   方案一（当前启用）: 空值直接显示 "0%"，计算得到的 0 同样显示 "0%"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号（显示 -0%）
 // ========================================
-    VAR __Value = [Top Color Sales SLS Amt vs LP Value]
-    RETURN
+    VAR __RawValue = [Top Color Sales SLS Amt vs LP Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
+    VAR __Text = FORMAT(__RawValue, "#,##0%")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0%")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 "0%" ──
+    IF(
+        __IsEmpty,
+        "0%",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.15 Top Color Sales SLS Amt% vs LP Value（SLS Amt% vs LP 占比差值）
@@ -810,17 +834,36 @@ Top Color Sales SLS Amt% vs LP Display =
 // 中文名: SLS Amt% vs LP 占比差值显示
 // Display Folder: Top Color Sales Performance\Formatting
 // 用途: integer_bp 格式化（原始差值小数 ×10000 转 bp，千分位整数；负值自带负号，零值 0bp）
-//       BLANK 显示 "-"
+//       页面 SLS Amt% vs LP 列绑定本度量
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 保持返回 BLANK，不补 0）:
+//   方案一（当前启用）: 空值直接显示 "0bp"，计算得到的 0 同样显示 "0bp"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数 ×10000 四舍五入后为 0 时不输出负号，在文本前补负号（显示 -0bp）
 // 依赖: [Top Color Sales SLS Amt% vs LP Value]
 // 数据格式: FORMAT(__Value * 10000, "#,##0") & "bp"（如 26bp / -80bp / 0bp）
 // ========================================
-    VAR __Value = [Top Color Sales SLS Amt% vs LP Value]
-    RETURN
+    VAR __RawValue = [Top Color Sales SLS Amt% vs LP Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
+    VAR __Text = FORMAT(__RawValue * 10000, "#,##0") & "bp"   // 负数自带负号，零值 0bp
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value * 10000, "#,##0") & "bp"   // 负数自带负号，零值 0bp
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 "0bp" ──
+    IF(
+        __IsEmpty,
+        "0bp",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.17 Top Color Sales SLS Amt Display（当期净销售金额显示）
@@ -831,19 +874,37 @@ Top Color Sales SLS Amt Display =
 // 度量值: Top Color Sales SLS Amt Display
 // 中文名: 当期净销售金额显示
 // Display Folder: Top Color Sales Performance\Formatting
-// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；BLANK 显示 "-"
+// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；页面 SLS Amt 列绑定本度量
 // 依赖: [Top Color Sales SLS Amt Value], Slicer_Currency_Selection[Currency_Symbol]
 // 数据格式: 币种符号 & #,##0（如 ¥1,000 / $1,000）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 保持返回 BLANK，不补 0）:
+//   方案一（当前启用）: 空值直接显示 币种符号 & "0"，计算得到的 0 同样显示 币种符号 & "0"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [Top Color Sales SLS Amt Value]
+    VAR __RawValue = [Top Color Sales SLS Amt Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
     VAR __CurrencySymbol = SELECTEDVALUE(Slicer_Currency_Selection[Currency_Symbol], "¥")
-    RETURN
+    VAR __Text = __CurrencySymbol & FORMAT(__RawValue, "#,##0")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-    // 该行所有度量均为 BLANK() 时，通常会自动隐藏该行（包括层级行），需要所有指标都为 BLANK() 才会自动隐藏该行。
-            BLANK(),
-            __CurrencySymbol & FORMAT(__Value, "#,##0")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 币种符号 & 0 ──
+    IF(
+        __IsEmpty,
+        __CurrencySymbol & "0",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.18 Top Color Sales SLS Amt% Display（当期销售金额占比显示）
@@ -854,17 +915,36 @@ Top Color Sales SLS Amt% Display =
 // 度量值: Top Color Sales SLS Amt% Display
 // 中文名: 当期销售金额占比显示
 // Display Folder: Top Color Sales Performance\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，不含正号）；页面 SLS Amt% 列绑定本度量
 // 依赖: [Top Color Sales SLS Amt% Value]
 // 数据格式: #,##0%（如 26%）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 保持返回 BLANK，不补 0）:
+//   方案一（当前启用）: 空值直接显示 "0%"，计算得到的 0 同样显示 "0%"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号（显示 -0%）
 // ========================================
-    VAR __Value = [Top Color Sales SLS Amt% Value]
-    RETURN
+    VAR __RawValue = [Top Color Sales SLS Amt% Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
+    VAR __Text = FORMAT(__RawValue, "#,##0%")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0%")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 "0%" ──
+    IF(
+        __IsEmpty,
+        "0%",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.19 Top Color Sales SLS Unit Display（当期净销售数量显示）
@@ -875,17 +955,36 @@ Top Color Sales SLS Unit Display =
 // 度量值: Top Color Sales SLS Unit Display
 // 中文名: 当期净销售数量显示
 // Display Folder: Top Color Sales Performance\Formatting
-// 用途: integer 格式化（整数千分位）；BLANK 显示 "-"
+// 用途: integer 格式化（整数千分位）；页面 SLS Unit 列绑定本度量
 // 依赖: [Top Color Sales SLS Unit Value]
 // 数据格式: #,##0（如 1,234）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 保持返回 BLANK，不补 0）:
+//   方案一（当前启用）: 空值直接显示 "0"，计算得到的 0 同样显示 "0"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号（显示 -0）
 // ========================================
-    VAR __Value = [Top Color Sales SLS Unit Value]
-    RETURN
+    VAR __RawValue = [Top Color Sales SLS Unit Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
+    VAR __Text = FORMAT(__RawValue, "#,##0")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 "0" ──
+    IF(
+        __IsEmpty,
+        "0",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.20 Top Color Sales SLS Unit% Display（当期净销售数量占比显示）
@@ -896,17 +995,36 @@ Top Color Sales SLS Unit% Display =
 // 度量值: Top Color Sales SLS Unit% Display
 // 中文名: 当期净销售数量占比显示
 // Display Folder: Top Color Sales Performance\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，不含正号）；页面 SLS Unit% 列绑定本度量
 // 依赖: [Top Color Sales SLS Unit% Value]
 // 数据格式: #,##0%（如 26%）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 保持返回 BLANK，不补 0）:
+//   方案一（当前启用）: 空值直接显示 "0%"，计算得到的 0 同样显示 "0%"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号（显示 -0%）
 // ========================================
-    VAR __Value = [Top Color Sales SLS Unit% Value]
-    RETURN
+    VAR __RawValue = [Top Color Sales SLS Unit% Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
+    VAR __Text = FORMAT(__RawValue, "#,##0%")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0%")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 "0%" ──
+    IF(
+        __IsEmpty,
+        "0%",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.21 Top Color Inventory EOH Amt Display（当期期末库存金额显示）
@@ -917,19 +1035,37 @@ Top Color Inventory EOH Amt Display =
 // 度量值: Top Color Inventory EOH Amt Display
 // 中文名: 当期期末库存金额显示
 // Display Folder: Top Color Sales Performance\Formatting
-// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；BLANK 显示 "-"
+// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；页面 EOH Amt 列绑定本度量
 // 依赖: [Top Color Inventory EOH Amt Value], Slicer_Currency_Selection[Currency_Symbol]
 // 数据格式: 币种符号 & #,##0（如 ¥3,160 / $3,160）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 保持返回 BLANK，不补 0）:
+//   方案一（当前启用）: 空值直接显示 币种符号 & "0"，计算得到的 0 同样显示 币种符号 & "0"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号
 // ========================================
-    VAR __Value = [Top Color Inventory EOH Amt Value]
+    VAR __RawValue = [Top Color Inventory EOH Amt Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
     VAR __CurrencySymbol = SELECTEDVALUE(Slicer_Currency_Selection[Currency_Symbol], "¥")
-    RETURN
+    VAR __Text = __CurrencySymbol & FORMAT(__RawValue, "#,##0")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-    // 该行所有度量均为 BLANK() 时，通常会自动隐藏该行（包括层级行），需要所有指标都为 BLANK() 才会自动隐藏该行。
-            BLANK(),
-            __CurrencySymbol & FORMAT(__Value, "#,##0")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 币种符号 & 0 ──
+    IF(
+        __IsEmpty,
+        __CurrencySymbol & "0",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.22 Top Color Inventory EOH Amt% Display（当期期末库存金额占比显示）
@@ -940,17 +1076,36 @@ Top Color Inventory EOH Amt% Display =
 // 度量值: Top Color Inventory EOH Amt% Display
 // 中文名: 当期期末库存金额占比显示
 // Display Folder: Top Color Sales Performance\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，不含正号）；页面 EOH Amt% 列绑定本度量
 // 依赖: [Top Color Inventory EOH Amt% Value]
 // 数据格式: #,##0%（如 26%）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 保持返回 BLANK，不补 0）:
+//   方案一（当前启用）: 空值直接显示 "0%"，计算得到的 0 同样显示 "0%"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号（显示 -0%）
 // ========================================
-    VAR __Value = [Top Color Inventory EOH Amt% Value]
-    RETURN
+    VAR __RawValue = [Top Color Inventory EOH Amt% Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
+    VAR __Text = FORMAT(__RawValue, "#,##0%")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0%")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 "0%" ──
+    IF(
+        __IsEmpty,
+        "0%",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.23 Top Color Inventory EOH Unit Display（当期期末库存数量显示）
@@ -961,17 +1116,36 @@ Top Color Inventory EOH Unit Display =
 // 度量值: Top Color Inventory EOH Unit Display
 // 中文名: 当期期末库存数量显示
 // Display Folder: Top Color Sales Performance\Formatting
-// 用途: integer 格式化（整数千分位）；BLANK 显示 "-"
+// 用途: integer 格式化（整数千分位）；页面 EOH Unit 列绑定本度量
 // 依赖: [Top Color Inventory EOH Unit Value]
 // 数据格式: #,##0（如 3,160）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 保持返回 BLANK，不补 0）:
+//   方案一（当前启用）: 空值直接显示 "0"，计算得到的 0 同样显示 "0"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号（显示 -0）
 // ========================================
-    VAR __Value = [Top Color Inventory EOH Unit Value]
-    RETURN
+    VAR __RawValue = [Top Color Inventory EOH Unit Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
+    VAR __Text = FORMAT(__RawValue, "#,##0")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 "0" ──
+    IF(
+        __IsEmpty,
+        "0",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.24 Top Color Inventory EOH Unit% Display（当期期末库存数量占比显示）
@@ -982,17 +1156,36 @@ Top Color Inventory EOH Unit% Display =
 // 度量值: Top Color Inventory EOH Unit% Display
 // 中文名: 当期期末库存数量占比显示
 // Display Folder: Top Color Sales Performance\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，不含正号）；页面 EOH Unit% 列绑定本度量
 // 依赖: [Top Color Inventory EOH Unit% Value]
 // 数据格式: #,##0%（如 26%）
+// 空值规则（两套写法二选一，见 RETURN；数值层 Value 保持返回 BLANK，不补 0）:
+//   方案一（当前启用）: 空值直接显示 "0%"，计算得到的 0 同样显示 "0%"
+//   方案二（停用）  : 空值显示 "-"
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，在文本前补负号（显示 -0%）
 // ========================================
-    VAR __Value = [Top Color Inventory EOH Unit% Value]
-    RETURN
+    VAR __RawValue = [Top Color Inventory EOH Unit% Value]
+    VAR __IsEmpty = ISBLANK(__RawValue)
+    VAR __Text = FORMAT(__RawValue, "#,##0%")
+    VAR __SignedText =
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0%")
+            ISNUMBER(__RawValue) && __RawValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+RETURN
+    // ── 方案一（启用）：空值显示 "0%" ──
+    IF(
+        __IsEmpty,
+        "0%",
+        __SignedText
+    )
+    // ── 方案二（停用）：空值显示 "-" ──
+    // IF(
+    //     __IsEmpty,
+    //     "-",
+    //     __SignedText
+    // )
 ```
 
 ### 4.25 动态文本_Division（用于页面文本提示）
@@ -1016,7 +1209,7 @@ SELECTEDVALUE('Slicer_Division'[division],"切片器和按钮交集为空！")
 | 6    | Top Color Sales SLS Unit% Value       | Base Metrics   | 百分比 #,##0% | 当期净销售数量占比（全量分母）                           |
 | 7    | Top Color Inventory EOH Amt Value     | Base Metrics   | 数值          | 当期期末库存金额（当前币种，验证用）                     |
 | 8    | Top Color Inventory EOH Amt% Value    | Base Metrics   | 百分比 #,##0% | 当期期末库存金额占比（全量分母）                         |
-| 9    | Top Color Inventory EOH Unit Value    | Base Metrics   | 整数 #,##0    | 当期期末库存数量                                         |
+| 9    | Top Color Inventory EOH Unit Value    | Base Metrics   | 整数 #,##0    | 当期期末库存数量（sum(inv_qty)）                         |
 | 10   | Top Color Inventory EOH Unit% Value   | Base Metrics   | 百分比 #,##0% | 当期期末库存数量占比（全量分母）                         |
 | 11   | Top Color Sales SLS Amt Display       | Formatting     | 文本          | SLS Amt 格式化显示（币种符号 + 千分位整数）              |
 | 12   | Top Color Sales SLS Amt% Display      | Formatting     | 文本          | SLS Amt% 格式化显示（百分比整数）                        |
@@ -1033,7 +1226,7 @@ SELECTEDVALUE('Slicer_Division'[division],"切片器和按钮交集为空！")
 | 23   | Top Color Sales SLS Amt vs LP Display | Formatting     | 文本          | SLS Amt vs LP 变化率显示（百分比整数）                   |
 | 24   | Top Color Sales SLS Amt% vs LP Display| Formatting     | 文本          | SLS Amt% vs LP 占比差值显示（bp，如 26bp / -80bp / 0bp） |
 
-> 表格视觉对象值区域的绑定选择见 §7：Sales 表格六列指标均绑定 Display（文本格式化统一，金额列含动态币种符号，vs LP 列含 bp 后缀），排序依据 Rank 置于最后一列并收窄列宽；如需为占比 / 数量列配置数据条，可整体改绑对应 Value 度量并设置列格式（数值格式支持数据条，文本格式不支持）。
+> 表格视觉对象值区域的绑定选择见 §7：Sales 表格六列指标与 Inventory 表格四列指标均绑定 Display（文本格式化统一，金额列含动态币种符号，vs LP 列含 bp 后缀），空值在 Display 层按列格式显示固定文本（金额 → 币种符号 & 0，百分比 → 0%，整数 → 0，bp → 0bp），Value 层保持返回空；排序依据 Rank 置于最后一列并收窄列宽；如需为占比 / 数量列配置数据条，可整体改绑对应 Value 度量并设置列格式（数值格式支持数据条，文本格式不支持；改绑后空值显示为空，需自行配置三段数字格式，如 `#,##0%;-#,##0%;0%`）。
 
 ---
 
@@ -1048,7 +1241,7 @@ SELECTEDVALUE('Slicer_Division'[division],"切片器和按钮交集为空！")
 │        （net_sales_amt = ROUND(product_qty × sales_price, 6)，       │
 │          Power Query 取数新增列）                                     │
 │  s02_inventory_stock_sales_detail_d（库存类，dt 日快照）              │
-│  字段: dt, division, color_name, msrp_inv_amt, stock_inv_qty         │
+│  字段: dt, division, color_name, msrp_inv_amt, inv_qty         │
 │        （无 platform / shop_name）                                    │
 └──────────────────────────────────┬──────────────────────────────────┘
 │ Platform / Store Name / Division 一对多关联自动传递（无需 DAX）
@@ -1091,6 +1284,9 @@ SELECTEDVALUE('Slicer_Division'[division],"切片器和按钮交集为空！")
 │  │ 六列 Display（Sales）      │  │ 四列 Display（Inventory）  │     │
 │  │ (currency / percent_0dp /  │  │ (currency / integer /      │     │
 │  │  integer_bp / integer)     │  │  percent_0dp 格式化)       │     │
+│  │  空值显示固定文本          │  │  空值显示固定文本          │     │
+│  │  (币种符号&0 / 0% / 0 /    │  │  (币种符号&0 / 0% / 0)     │     │
+│  │   0bp，Value 保持返回空)  │  │  (Value 保持返回空)        │     │
 │  └────────────────────────────┘  └────────────────────────────┘     │
 │        ▲ Slicer_Time_Frame_Min_This / Max_This（断开维度，            │
 │          DAX 显式时间筛选）                                           │
@@ -1125,12 +1321,12 @@ SELECTEDVALUE('Slicer_Division'[division],"切片器和按钮交集为空！")
 | 配置项       | 内容                                                                            |
 | ------------ | ------------------------------------------------------------------------------- |
 | 行字段       | s02_trade_sku_data_d[color_name]（行粒度为 color）                              |
-| 值 1         | [Top Color Sales SLS Amt Display]（文本：币种符号 + 千分位整数）                |
-| 值 2         | [Top Color Sales SLS Amt% Display]（文本：百分比整数）                          |
-| 值 3         | [Top Color Sales SLS Amt vs LP Display]（文本：百分比整数变化率，如 15% / -8%）  |
-| 值 4         | [Top Color Sales SLS Amt% vs LP Display]（文本：bp 后缀，如 26bp / -80bp / 0bp）|
-| 值 5         | [Top Color Sales SLS Unit Display]（文本：整数千分位）                          |
-| 值 6         | [Top Color Sales SLS Unit% Display]（文本：百分比整数）                         |
+| 值 1         | [Top Color Sales SLS Amt Display]（文本：币种符号 + 千分位整数，空值显示 币种符号 & 0）                |
+| 值 2         | [Top Color Sales SLS Amt% Display]（文本：百分比整数，空值显示 0%）                          |
+| 值 3         | [Top Color Sales SLS Amt vs LP Display]（文本：百分比整数变化率，如 15% / -8%，空值显示 0%）  |
+| 值 4         | [Top Color Sales SLS Amt% vs LP Display]（文本：bp 后缀，如 26bp / -80bp / 0bp，空值显示 0bp）|
+| 值 5         | [Top Color Sales SLS Unit Display]（文本：整数千分位，空值显示 0）                          |
+| 值 6         | [Top Color Sales SLS Unit% Display]（文本：百分比整数，空值显示 0%）                         |
 | 值 7         | [Top Color Sales Color Rank]（排序依据列，置于最后一列并收窄列宽）              |
 | 排序         | 点击 Color Rank 列标题按升序排序（行序 = 当期净销售金额降序 + 名称字母序决胜）  |
 | 视觉级筛选器 | [Top Color Sales Color Rank] 介于 1 与 10（含边界）                             |
@@ -1142,10 +1338,10 @@ SELECTEDVALUE('Slicer_Division'[division],"切片器和按钮交集为空！")
 | 配置项       | 内容                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------- |
 | 行字段       | s02_inventory_stock_sales_detail_d[color_name]（行粒度为 color）                      |
-| 值 1         | [Top Color Inventory EOH Amt Display]（文本：币种符号 + 千分位整数）                  |
-| 值 2         | [Top Color Inventory EOH Amt% Display]（文本：百分比整数）                            |
-| 值 3         | [Top Color Inventory EOH Unit Display]（文本：整数千分位）                            |
-| 值 4         | [Top Color Inventory EOH Unit% Display]（文本：百分比整数）                           |
+| 值 1         | [Top Color Inventory EOH Amt Display]（文本：币种符号 + 千分位整数，空值显示 币种符号 & 0）                  |
+| 值 2         | [Top Color Inventory EOH Amt% Display]（文本：百分比整数，空值显示 0%）                            |
+| 值 3         | [Top Color Inventory EOH Unit Display]（文本：整数千分位，空值显示 0）                            |
+| 值 4         | [Top Color Inventory EOH Unit% Display]（文本：百分比整数，空值显示 0%）                           |
 | 值 5         | [Top Color Inventory Color Rank]（排序依据列，置于最后一列并收窄列宽）                |
 | 排序         | 点击 Color Rank 列标题按升序排序（行序 = 期末库存金额降序 + 名称字母序决胜）          |
 | 视觉级筛选器 | [Top Color Inventory Color Rank] 介于 1 与 10（含边界）                               |
@@ -1154,7 +1350,8 @@ SELECTEDVALUE('Slicer_Division'[division],"切片器和按钮交集为空！")
 
 ### 7.3 绑定与排序说明
 
-- Sales 六列指标绑定 Display 度量（文本）：金额列含动态币种符号（列静态格式无法实现运行时符号切换，必须在 Display 层拼接）；vs LP 变化率列（SLS Amt vs LP）为 percent_0dp 格式；vs LP 差值列（SLS Amt% vs LP）为 integer_bp 格式（Display 层 ×10000 转 bp 拼接后缀）；Inventory 四列同理；BLANK 统一显示 "-"
+- Sales 六列指标绑定 Display 度量（文本）：金额列含动态币种符号（列静态格式无法实现运行时符号切换，必须在 Display 层拼接）；vs LP 变化率列（SLS Amt vs LP）为 percent_0dp 格式；vs LP 差值列（SLS Amt% vs LP）为 integer_bp 格式（Display 层 ×10000 转 bp 拼接后缀）；Inventory 四列同理；空值在 Display 层按列格式显示固定文本（金额 → 币种符号 & 0，百分比 → 0%，整数 → 0，bp → 0bp），Value 层保持返回空；旧的「空值显示 -」写法保留为 RETURN 内注释，仅启用一套
+- **不挂「空值变 0」计算组的原因**：表格值区域同时含数值列（Color Rank，排序依据）与文本列（各指标 Display）；计算组会把空值统一改写为文本，影响 Rank 的数值筛选与排序，且 Display 已在度量内部按列格式输出固定文本，无需计算组
 - 排序依据 Rank 列必须位于值区域才能作为排序依据（无法隐藏，建议置于最后一列并收窄列宽）；Rank 名次严格唯一连续（金额降序 + 名称字母序决胜），升序行序与主指标降序完全一致且金额并列行序确定；如需按当前币种金额排序可改用 Value 列降序（金额完全相等的行序以表格呈现为准，确定性不如 Rank 升序）
 - 如需为 SLS Amt% / SLS Unit% / EOH Amt% / EOH Unit% 列配置条件格式数据条，需改绑对应 Value 度量并设置列格式（数据条仅支持数值绑定；两表数据条最小值统一固定为 0，保证两表条长在同一标尺下可比）；vs LP 两列为文本 bp / 百分比后缀不支持数据条，如需正负着色可追加字体颜色条件格式（正值 #1A9018 / 负值 #D64550 / 零值 #E1C233，或统一灰色 #5F6165）
 
@@ -1174,14 +1371,16 @@ VAR __EndPeriodDate = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
 9. **行排序**：行序由值区域的 SLS Amt Value / EOH Amt Value 列降序控制（点击列标题）；金额完全相等的并列行共享 DENSE 排名，表格内行序以呈现为准。如需业务固定颜色顺序（如固定色系排序），需在 Power Query 为 color_name 生成排序列并改按该列排序。
 10. **日期筛选器依赖**：SELECTEDVALUE(Slicer_Time_Frame_Min_This[TimeFrame_Min]) 等依赖日期切片器保持单选且必选；切片器未选或多选时时间边界为 BLANK，指标不可用（与看板既有日期筛选器使用方式一致）。
 11. **币种换算层次**：金额类 Value 层输出当前币种金额（原始 RMB ÷ Currency_ExchangeRate），Display 层仅拼接币种符号；占比类 Value 分子分母均为原始 RMB 聚合（不经换算），占比不受币种选择影响。数据源仅存储 RMB，USD 汇率动态取自数仓 dim_t00_currency 表（随数据刷新自动更新）。
-12. **DIVIDE 空值保护**：占比分母（全量金额/数量汇总）为空或 0 时 DIVIDE 返回 BLANK，显示 "-"；金额 / 数量类 Value 在对应期间（或快照日）无记录时 SUM 返回 BLANK，显示 "-"。
+12. **DIVIDE 空值保护**：占比分母（全量金额/数量汇总）为空或 0 时 DIVIDE 返回 BLANK；金额 / 数量类 Value 在对应期间（或快照日）无记录时 SUM 返回 BLANK。Value 层空值不补 0（视觉级「金额 Value 不为空」筛选依赖空值排除无数据行），页面绑定的 Display 层按列格式显示固定文本（见注意事项 20）。
 13. **DAX 语法规范**：文本常量使用双引号，单引号仅用于表名，列名使用方括号；与口径文档存在争议时一切以口径文档为准。
 14. **SLS Unit% 分母口径修正记录**：口径文档原文分母为 sum(sales_qty)（该字段在 s02_trade_sku_data_d 数据字典与取数 SQL 中均不存在），经业务确认修正为 sum(product_qty)（与分子同字段，全部 color 占比加总 = 100%，2026-10-15 确认）；口径文档后续如更新字段定义，以更新后口径为准。
 15. **RANK 窗口函数版本要求与无金额候选排除**：RANK / ORDERBY 为 Power BI Desktop 2022 年 9 月引入的新版窗口函数，旧版本不可用；RANK 无 value 参数，当前行经 ORDERBY 中的 relation 列（color_name）与 relation 行匹配确定名次。relation 同时排除空白 / 空字符与当期无金额的 color——无金额候选不占名次，避免其排序位置（BLANK 在 ORDERBY 中的默认排序方向随引擎实现）使有效 color 名次整体偏移、导致「介于 1 与 10」误排；当前行为空白 / 无金额时 relation 无匹配行且外层 IF 显式拦截，返回 BLANK 被筛选器排除（双保险）。
-16. **SLS Amt vs LP 口径与空值规则**：变化率直接复用 `[Top Color Sales SLS Amt Value]` 和 `[Top Color Sales LP SLS Amt Value]` 两度量（均已换算当前币种，同一汇率约掉等价原始 RMB 比值），`DIVIDE(this, lp) − 1`。LP 侧为 BLANK 或 0 时 DIVIDE 返回 BLANK（避免除零与失真变化率）；两侧任一侧缺失均返回 BLANK，Display 层显示 "-"（与 §4.13 空值规则注释保持一致）。
+16. **SLS Amt vs LP 口径与空值规则**：变化率直接复用 `[Top Color Sales SLS Amt Value]` 和 `[Top Color Sales LP SLS Amt Value]` 两度量（均已换算当前币种，同一汇率约掉等价原始 RMB 比值），`DIVIDE(this, lp) − 1`。LP 侧为 BLANK 或 0 时 DIVIDE 返回 BLANK（避免除零与失真变化率）；两侧任一侧缺失均返回 BLANK，Display 层显示 "0%"（与 §4.13 空值规则注释保持一致）。Sales 表格视觉级筛选「SLS Amt Value 不为空」已排除当期无销售的 color 行，页面可见行的空值仅来自 LP 侧无数据。
 17. **SLS Amt% vs LP 口径与 bp 转换位置**：占比差值 = This Period 占比 − Last Period 占比；任一期占比为 BLANK 时返回 BLANK（避免单侧缺失产生失真差值）。bp 转换仅在 Display 层实现（×10000 后 FORMAT(#,##0) & "bp"），Value 层保留原始小数可复用——差值小数 ×10000 = bp 数值（如 0.0026 → 26bp）。负值自带负号 FORMAT 输出 "-80bp"，零值 FORMAT 输出 "0bp"。
 18. **Last Period 区间来源（Slicer_Time_Frame_Max_Last 单表方案）**：Sales vs LP 的 Last Period 区间直接从 `Slicer_Time_Frame_Max_Last` 断开维度表读取 `TimeFrame_Min` / `TimeFrame_Max` 两列作为上下界（不依赖对应的 Min_Last 表）——该表由日历维度自关联预存（见 §2 现状分析与 Slicer_Time_Frame_Max_Last.sql），结构与 Slicer_Time_Frame_Max_This 同构。Top Size（SKU Sales Tracking 子模块一）使用 Min_Last / Max_Last 双表方案，本表使用 Max_Last 单表双列方案，等价度相同（均为同一 Last Period 区间）。
 19. **LP 基线 product_type 上年同季**：LP SLS Amt / LP SLS Amt% 的 Last Period 分子与分母在 CALCULATE 内移除 `Slicer_Product_Type`，再以 `product_type_prev IN VALUES('Slicer_Product_Type'[product_type])`（CALCULATE 外捕获）过滤；分母仍为全量 color。行维度为 color_name，product_type 不上轴，不存在事实表列行筛选，因此只需移除切片器一层，不能对事实表整表 REMOVEFILTERS。This 侧指标、Top10 排名与币种换算不变；切片器未选（全选）时的边界见待业务确认事项 §3。
+20. **空值显示 0（Display 层实现，不挂计算组）**：页面各指标列绑定 Display 度量，空值按列格式显示固定文本——金额列（SLS Amt / EOH Amt）显示 币种符号 & "0"，百分比列（SLS Amt% / SLS Amt vs LP / SLS Unit% / EOH Amt% / EOH Unit%）显示 "0%"，数量列（SLS Unit / EOH Unit）显示 "0"，bp 列（SLS Amt% vs LP）显示 "0bp"；计算得到的 0 按原格式显示（如 "0%"、"0bp"），两者外观一致。负数四舍五入后不带负号时在文本前补负号（如 -0.3% 显示 "-0%"，避免负值显示为 0%）。Value 层保持返回空、不补 0（COALESCE 补 0 会使「金额 Value 不为空」筛选失效，放行无数据行）；Rank 不补 0。旧的「空值显示 -」写法保留为 RETURN 内注释，仅启用一套。
+21. **库存数量字段**：EOH Unit / EOH Unit% 取 `s02_inventory_stock_sales_detail_d[inv_qty]`（库存数量），库存金额仍取 `msrp_inv_amt`；度量名称不变。
 
 ---
 
@@ -1216,7 +1415,7 @@ VAR __Denominator =
 
 修改要点：
 
-- 仅替换分母 VAR，分子与其余逻辑不变；SLS Unit% 替换聚合字段为 `SUM(product_qty)`，EOH Amt% / EOH Unit% 替换底表为 `s02_inventory_stock_sales_detail_d`（聚合字段 `SUM(msrp_inv_amt)` / `SUM(stock_inv_qty)`，时间筛选为 `dt = __EndPeriodDate`）并同步替换 Rank 引用为 [Top Color Inventory Color Rank]
+- 仅替换分母 VAR，分子与其余逻辑不变；SLS Unit% 替换聚合字段为 `SUM(product_qty)`，EOH Amt% / EOH Unit% 替换底表为 `s02_inventory_stock_sales_detail_d`（聚合字段 `SUM(msrp_inv_amt)` / `SUM(inv_qty)`，时间筛选为 `dt = __EndPeriodDate`）并同步替换 Rank 引用为 [Top Color Inventory Color Rank]
 - __Top10Colors 的 Rank 判定与视觉级筛选器同源（同一度量值、同一区间），分子分母基于同一集合，修改后 Top10 行占比加总 = 100%（分母 = Top10 行金额/数量之和）
 - 名称决胜下 Top10 集合恒为 10 行（名次唯一连续），分母覆盖该 10 行的金额 / 数量之和，占比加总 = 100%
 - 拓展实施时建议同步更新口径文档中对应指标的「计算公式」描述（分母由全量改为 Top10 color 集合），保持口径与实现一致

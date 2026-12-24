@@ -491,25 +491,31 @@ S&I Trend EOH Amt TY Value =
 //       Slicer_Time_Frame_Min_This[TimeFrame_Min] / Slicer_Time_Frame_Max_This[TimeFrame_Max]
 //       （全局 this period 区间范围框定）
 // 口径: 提取自 Sales_&_Inventory_Table.md §4.14（EOH Amt TY Value），DAX 结构一致；
-//       期末日期直接取当前柱 TimeFrame_Max（口径「end period 最后一天」），
-//       以 inv[data_date] = TimeFrame_Max 单日过滤，单日同时满足全局区间框定
+//       期末日期取 MIN(当前柱 TimeFrame_Max, 全局 Max_This)（口径「end period 最后一天」
+//       与全局区间取交集，与表格 §3.4 一致），
+//       以 inv[data_date] = __EndPeriodDate 单日过滤，并满足 data_date >= 全局 Min_This
 // 数据底表: a02_e2e_product_performance_inv_summary_d
-// 期末机制: end period 最后一天 = 当前柱所在行 TimeFrame_Max（日期表预计算），
-//       直接单日过滤，无需在事实表中检索快照日（v1.2 调整，见注意事项 8）；
-//       该单日 ∈ [Min_This[TimeFrame_Min], Max_This[TimeFrame_Max]]（可见柱下必然满足，
-//       防御性框定）
+// 期末机制: end period 最后一天 = MIN(当前柱 TimeFrame_Max, 全局 Max_This)（日期表预计算，
+//       无需在事实表中检索快照日）；全局未选时取柱 TimeFrame_Max；
+//       单日另加 data_date >= Min_This[TimeFrame_Min] 防御性框定
 // 币种: 数据底表仅存 CNY，Value 层换算为当前币种金额（原始值 ÷ 汇率）；
 //       柱形图 Y 轴需数值度量，不输出 Display 文本度量
 // 说明: inv 表无 platform / shop_name 字段，本指标不受渠道筛选影响
 // 数据类型: currency；数据格式: #,##0（度量值静态格式，轴 / 数据标签直接使用）
 // ========================================
 
-// ── 当前柱期末日期（end period 最后一天 = 当前柱所在行 TimeFrame_Max）──
-VAR __EndPeriodDate = SELECTEDVALUE(Slicer_Time_Frame_Sales_Trend[TimeFrame_Max])
-
 // ── 全局 this period 区间（全局时间筛选器范围框定）──
 VAR __ThisMin = SELECTEDVALUE(Slicer_Time_Frame_Min_This[TimeFrame_Min])
 VAR __ThisMax = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
+
+// ── 当前柱期末日期：柱所在行 TimeFrame_Max 与全局末日取小（与表格 §3.4 一致；
+//    全局未选时取柱 TimeFrame_Max）──
+VAR __EndPeriodDate =
+    IF(
+        ISBLANK(__ThisMax),
+        SELECTEDVALUE(Slicer_Time_Frame_Sales_Trend[TimeFrame_Max]),
+        MIN(SELECTEDVALUE(Slicer_Time_Frame_Sales_Trend[TimeFrame_Max]), __ThisMax)
+    )
 
 // ── 币种汇率（RMB = 1；USD 动态取自数仓汇率表）──
 VAR __ExchangeRate = SELECTEDVALUE(Slicer_Currency_Selection[Currency_ExchangeRate], 1)
@@ -519,8 +525,7 @@ VAR __BaseValue =
     CALCULATE(
         SUM('a02_e2e_product_performance_inv_summary_d'[msrp_inv_amt]),
         'a02_e2e_product_performance_inv_summary_d'[data_date] = __EndPeriodDate,
-        'a02_e2e_product_performance_inv_summary_d'[data_date] >= __ThisMin,
-        'a02_e2e_product_performance_inv_summary_d'[data_date] <= __ThisMax
+        'a02_e2e_product_performance_inv_summary_d'[data_date] >= __ThisMin
     )
 
 RETURN
@@ -541,7 +546,8 @@ S&I Trend EOH Amt LY Value =
 //       Slicer_Time_Frame_Min_This[TimeFrame_Min_LY] / Slicer_Time_Frame_Max_This[TimeFrame_Max_LY]
 //       （全局 this period 区间的去年同期，LY 指标范围框定）
 // 口径: 提取自 Sales_&_Inventory_Table.md §4.18（EOH Amt LY Value），DAX 结构一致；
-//       期末日期直接取当前柱所在行 TimeFrame_Max_LY（LY end period 最后一天）单日过滤，
+//       期末日期取 MIN(当前柱 TimeFrame_Max_LY, 全局 Max_LY)（LY end period 最后一天
+//       与全局 LY 区间取交集）单日过滤，
 //       单日同时满足全局 LY 区间框定
 // 全局框定说明: LY 数据位于去年，取全局 this period 区间的去年同期框定
 //       （直接套当前区间会把 LY 值全部清空）
@@ -554,12 +560,18 @@ S&I Trend EOH Amt LY Value =
 // 数据类型: currency；数据格式: #,##0（度量值静态格式，轴 / 数据标签直接使用）
 // ========================================
 
-// ── 当前柱 LY 期末日期（LY end period 最后一天 = 当前柱所在行 TimeFrame_Max_LY）──
-VAR __EndPeriodDateLY = SELECTEDVALUE(Slicer_Time_Frame_Sales_Trend[TimeFrame_Max_LY])
-
 // ── 全局 LY 区间（全局 this period 的去年同期，LY 指标范围框定）──
 VAR __ThisMinLY = SELECTEDVALUE(Slicer_Time_Frame_Min_This[TimeFrame_Min_LY])
 VAR __ThisMaxLY = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max_LY])
+
+// ── 当前柱 LY 期末日期：柱所在行 TimeFrame_Max_LY 与全局 LY 末日取小（与表格 §3.4 一致；
+//    全局未选时取柱 TimeFrame_Max_LY）──
+VAR __EndPeriodDateLY =
+    IF(
+        ISBLANK(__ThisMaxLY),
+        SELECTEDVALUE(Slicer_Time_Frame_Sales_Trend[TimeFrame_Max_LY]),
+        MIN(SELECTEDVALUE(Slicer_Time_Frame_Sales_Trend[TimeFrame_Max_LY]), __ThisMaxLY)
+    )
 
 // ── 币种汇率（RMB = 1；USD 动态取自数仓汇率表）──
 VAR __ExchangeRate = SELECTEDVALUE(Slicer_Currency_Selection[Currency_ExchangeRate], 1)
@@ -581,8 +593,7 @@ VAR __BaseValue =
         REMOVEFILTERS('Slicer_Product_Type'),
         __PrevFilter_Inv,
         'a02_e2e_product_performance_inv_summary_d'[data_date] = __EndPeriodDateLY,
-        'a02_e2e_product_performance_inv_summary_d'[data_date] >= __ThisMinLY,
-        'a02_e2e_product_performance_inv_summary_d'[data_date] <= __ThisMaxLY
+        'a02_e2e_product_performance_inv_summary_d'[data_date] >= __ThisMinLY
     )
 
 RETURN
@@ -610,9 +621,9 @@ S&I Trend EOH Amt% TY Value =
 //        分母 = 看所选时间范围 end period 最后一天，sum(msrp_inv_amt)——
 //        逐柱独立成立，单柱内图例占比之和 = 100%）
 // 数据底表: a02_e2e_product_performance_inv_summary_d
-// 期末机制: __EndPeriodDate = 当前柱所在行 TimeFrame_Max（直接单日过滤，
+// 期末机制: __EndPeriodDate = MIN(当前柱 TimeFrame_Max, 全局 Max_This)（单日过滤，
 //       分子分母共用同一期末日期，v1.2 调整无快照日回退；
-//       该单日 ∈ 全局 TY 区间，可见柱下必然满足，防御性框定）
+//       单日另加 data_date >= Min_This[TimeFrame_Min] 防御性框定）
 // 分母机制: ALLSELECTED 六个商品维度表【整表】——移除视觉对象内部的图例维度筛选
 //       （含按列排序隐式带入的排序列筛选），保留外部切片器筛选；一次只有一个
 //       维度表在图例上，其余五个表的整表 ALLSELECTED 为无操作，实现六维度图例
@@ -622,20 +633,25 @@ S&I Trend EOH Amt% TY Value =
 // 数据类型: percent_0dp；数据格式: #,##0%（不含正号，度量值静态格式）
 // ========================================
 
-// ── 当前柱期末日期（end period 最后一天 = 当前柱所在行 TimeFrame_Max）──
-VAR __EndPeriodDate = SELECTEDVALUE(Slicer_Time_Frame_Sales_Trend[TimeFrame_Max])
-
 // ── 全局 this period 区间（全局时间筛选器范围框定）──
 VAR __ThisMin = SELECTEDVALUE(Slicer_Time_Frame_Min_This[TimeFrame_Min])
 VAR __ThisMax = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])
+
+// ── 当前柱期末日期：柱所在行 TimeFrame_Max 与全局末日取小（与表格 §3.4 一致；
+//    全局未选时取柱 TimeFrame_Max）──
+VAR __EndPeriodDate =
+    IF(
+        ISBLANK(__ThisMax),
+        SELECTEDVALUE(Slicer_Time_Frame_Sales_Trend[TimeFrame_Max]),
+        MIN(SELECTEDVALUE(Slicer_Time_Frame_Sales_Trend[TimeFrame_Max]), __ThisMax)
+    )
 
 // ── 分子：当前柱期末 × 图例商品维度期末库存金额 ──
 VAR __Numerator =
     CALCULATE(
         SUM('a02_e2e_product_performance_inv_summary_d'[msrp_inv_amt]),
         'a02_e2e_product_performance_inv_summary_d'[data_date] = __EndPeriodDate,
-        'a02_e2e_product_performance_inv_summary_d'[data_date] >= __ThisMin,
-        'a02_e2e_product_performance_inv_summary_d'[data_date] <= __ThisMax
+        'a02_e2e_product_performance_inv_summary_d'[data_date] >= __ThisMin
     )
 
 // ── 分母：当前柱期末全部商品合计（移除图例筛选，保留外部切片器）──
@@ -655,8 +671,7 @@ VAR __Denominator =
         ALLSELECTED('Slicer_Md_Type'),
         ALLSELECTED('Slicer_Division'),
         'a02_e2e_product_performance_inv_summary_d'[data_date] = __EndPeriodDate,
-        'a02_e2e_product_performance_inv_summary_d'[data_date] >= __ThisMin,
-        'a02_e2e_product_performance_inv_summary_d'[data_date] <= __ThisMax
+        'a02_e2e_product_performance_inv_summary_d'[data_date] >= __ThisMin
     )
 
 RETURN
@@ -695,12 +710,18 @@ S&I Trend EOH Amt% LY Value =
 // 数据类型: percent_0dp；数据格式: #,##0%（不含正号，度量值静态格式）
 // ========================================
 
-// ── 当前柱 LY 期末日期（LY end period 最后一天 = 当前柱所在行 TimeFrame_Max_LY）──
-VAR __EndPeriodDateLY = SELECTEDVALUE(Slicer_Time_Frame_Sales_Trend[TimeFrame_Max_LY])
-
 // ── 全局 LY 区间（全局 this period 的去年同期，LY 指标范围框定）──
 VAR __ThisMinLY = SELECTEDVALUE(Slicer_Time_Frame_Min_This[TimeFrame_Min_LY])
 VAR __ThisMaxLY = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max_LY])
+
+// ── 当前柱 LY 期末日期：柱所在行 TimeFrame_Max_LY 与全局 LY 末日取小（与表格 §3.4 一致；
+//    全局未选时取柱 TimeFrame_Max_LY）──
+VAR __EndPeriodDateLY =
+    IF(
+        ISBLANK(__ThisMaxLY),
+        SELECTEDVALUE(Slicer_Time_Frame_Sales_Trend[TimeFrame_Max_LY]),
+        MIN(SELECTEDVALUE(Slicer_Time_Frame_Sales_Trend[TimeFrame_Max_LY]), __ThisMaxLY)
+    )
 
 // ── product_type 切片器选中值（上年同季口径）──
 // 必须在移除筛选【之前】的上下文捕获：下方 CALCULATE 内已 REMOVEFILTERS('Slicer_Product_Type')，
@@ -731,8 +752,7 @@ VAR __Numerator =
         REMOVEFILTERS('Slicer_Product_Type'),
         __PrevFilter_Inv,
         'a02_e2e_product_performance_inv_summary_d'[data_date] = __EndPeriodDateLY,
-        'a02_e2e_product_performance_inv_summary_d'[data_date] >= __ThisMinLY,
-        'a02_e2e_product_performance_inv_summary_d'[data_date] <= __ThisMaxLY
+        'a02_e2e_product_performance_inv_summary_d'[data_date] >= __ThisMinLY
     )
 
 // ── 分母：当前柱 LY 期末全部商品合计（移除图例筛选，保留外部切片器）──
@@ -752,8 +772,7 @@ VAR __Denominator =
         ALLSELECTED('Slicer_Md_Type'),
         ALLSELECTED('Slicer_Division'),
         'a02_e2e_product_performance_inv_summary_d'[data_date] = __EndPeriodDateLY,
-        'a02_e2e_product_performance_inv_summary_d'[data_date] >= __ThisMinLY,
-        'a02_e2e_product_performance_inv_summary_d'[data_date] <= __ThisMaxLY
+        'a02_e2e_product_performance_inv_summary_d'[data_date] >= __ThisMinLY
     )
 
 RETURN

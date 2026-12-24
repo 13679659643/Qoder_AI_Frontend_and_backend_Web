@@ -35,20 +35,26 @@
 --      两段 trade 侧 WHERE 均过滤空白 series；销售占比分母在全量有效 series
 --      上汇总（对应 DAX REMOVEFILTERS(三列，含 spu_img_url 行筛选) + series
 --      非空还原）；库存占比分母加 inv 侧 series 非空过滤
---   5. 两张事实表间无模型关系：明细行库存按 spu_id 精确匹配（对应 DAX
---      TREATAS(VALUES(trade[spu_id]), inv[spu_id])）；series 汇总行库存按
+--   5. 两张事实表间无模型关系：明细行库存按 special_series + spu_id 双维度
+--      精确匹配（对应 DAX 明细行 TREATAS(trade[special_series] → inv[special_series])
+--      + TREATAS(trade[spu_id] → inv[spu_id])，以销售表为准；inv 侧 series 名称
+--      与 trade 不一致或为空的 spu 不计入明细行）；series 汇总行库存按
 --      special_series 值匹配（对应 TREATAS(VALUES(trade[special_series]),
 --      inv[special_series])，覆盖该 series 全部库存，含 trade 侧无销售
 --      记录的 spu，不受渠道筛选影响——inv 表无 platform / shop_name 字段）
---   6. EOH / ST% 库存加项取期末单日时点（dt = '2026-07-25'）；ST% 库存字段
---      为 inv_qty（≠ EOH Unit 的 stock_inv_qty），按口径文档分别使用；
+--   6. EOH / ST% 库存加项取期末单日时点（dt = '2026-07-25'）；EOH Unit /
+--      EOH Unit% 与 ST% (Unit) 库存加项统一取 inv_qty（库存数量），库存
+--      金额仍取 msrp_inv_amt；
 --      ST% 销售侧自 v1.1 起为全渠道（对应 DAX 整表 REMOVEFILTERS 两张渠道
 --      维度表），与库存侧同为渠道无关——SQL 销售侧无渠道条件即为该口径
 --   7. 空值行为对齐 DAX：分子为 NULL 时占比 / AUR / MD / ST% 整体输出
---      NULL（对应 DAX DIVIDE 分子 BLANK → BLANK，显示 "-"）；ST% 分母的
+--      NULL（对应 DAX DIVIDE 分子 BLANK → 计算结果为空）；ST% 分母的
 --      加法对 NULL 侧按 0 处理（对应 DAX 算术运算 BLANK 当 0：销售侧有值
 --      + 库存侧空 → 分母 = 销售侧值）；MD 在分子分母任一为 NULL 时输出
---      NULL（对应 DAX IF 显式拦截）
+--      NULL（对应 DAX IF 显式拦截）。页面绑定数值列的 12 个 Value 在 DAX
+--      RETURN 处用 COALESCE(__Result, 0) 把空值转为 0（列格式三段式显示
+--      0），金额类三列绑定 Display 显示 币种符号 & 0——该显示层转换不在
+--      SQL 中模拟，SQL 侧仍输出 NULL，对比时按「NULL ↔ PBI 显示 0」核对
 --   8. SLS Amt / EOH Amt / AUR 输出 RMB 原始值（不含币种换算）：币种换算
 --      在 PBI Value 层完成（原始值 ÷ 汇率），SQL 侧验证原始口径
 --   9. Sort Key = Series_Rank × 1,000,000 + Spu_Rank：Series_Rank = series
@@ -136,18 +142,21 @@ trade_series AS (
     GROUP BY special_series
 ),
 
--- ── inv 侧 spu 粒度期末聚合（明细行库存数据源，spu_id 精确匹配）──
--- GROUP BY spu_id（不带 series）：对齐 DAX TREATAS 按 spu_id 精确传递
+-- ── inv 侧 (special_series, spu_id) 粒度期末聚合（明细行库存数据源）──
+-- GROUP BY special_series, spu_id：对齐 DAX 明细行 TREATAS 双维度精确传递
+-- （trade 的 series 值 + spu_id 同时匹配 inv；inv 侧 series 名称与 trade 不一致
+--   或为空的 spu 不计入明细行，与 series 汇总行按名称匹配的口径一致）
 inv_spu AS (
     SELECT
+        special_series,
         spu_id,
         SUM(CASE WHEN dt = '2026-07-25' THEN msrp_inv_amt END)                       AS spu_eoh_amt,
-        SUM(CASE WHEN dt = '2026-07-25' THEN stock_inv_qty END)                      AS spu_eoh_unit,
+        SUM(CASE WHEN dt = '2026-07-25' THEN inv_qty END)                      AS spu_eoh_unit,
         SUM(CASE WHEN dt = '2026-07-25' THEN inv_qty END)                            AS spu_end_inv_qty
-    FROM indep_rl_dw.s02_inventory_stock_sales_detail_d
+    FROM indep_rl_dw.s02_inventory_stock_sales_detail_result_d
     WHERE division IN ('CW', 'HM', 'MN', 'WM')          -- inv 无渠道字段，仅 Division 等已建关系维度影响库存侧
       AND ((dt >= '2026-03-29' AND dt <= '2026-07-25') OR (dt >= '2025-03-30' AND dt <= '2025-07-26'))   -- 模型加载窗口
-    GROUP BY spu_id
+    GROUP BY special_series, spu_id
 ),
 
 -- ── 占比分母：全量有效 series（trade This Period；inv 期末时点）──
@@ -161,10 +170,9 @@ sales_total AS (
 inv_total AS (
     SELECT
         SUM(CASE WHEN dt = '2026-07-25' THEN msrp_inv_amt END)                     AS total_eoh_amt,
-        SUM(CASE WHEN dt = '2026-07-25' THEN stock_inv_qty END)                    AS total_eoh_unit
-    FROM indep_rl_dw.s02_inventory_stock_sales_detail_d
-    WHERE special_series IS NOT NULL                -- 库存占比分母仅统计 special_series 有值的商品
-      AND TRIM(special_series) <> ''
+        SUM(CASE WHEN dt = '2026-07-25' THEN inv_qty END)                    AS total_eoh_unit
+    FROM indep_rl_dw.s02_inventory_stock_sales_detail_result_d
+    WHERE special_series IN (SELECT special_series FROM trade_series)   -- 库存占比分母：series 名称落在 trade 侧 series 全集内（对齐 DAX ALLSELECTED + TREATAS 名称匹配）
       AND division IN ('CW', 'HM', 'MN', 'WM')
       AND ((dt >= '2026-03-29' AND dt <= '2026-07-25') OR (dt >= '2025-03-30' AND dt <= '2025-07-26'))   -- 模型加载窗口
 ),
@@ -199,6 +207,7 @@ detail_rows AS (
     FROM trade_agg t
     LEFT JOIN inv_spu i
         ON t.spu_id = i.spu_id
+        AND t.special_series = i.special_series   -- 双维度匹配（对齐 DAX 明细行 TREATAS）
     LEFT JOIN trade_series ts
         ON t.special_series = ts.special_series
     LEFT JOIN trade_spu tp
@@ -293,9 +302,9 @@ inv_series AS (
     SELECT
         special_series,
         SUM(CASE WHEN dt = '2026-07-25' THEN msrp_inv_amt END)                       AS series_eoh_amt,
-        SUM(CASE WHEN dt = '2026-07-25' THEN stock_inv_qty END)                      AS series_eoh_unit,
+        SUM(CASE WHEN dt = '2026-07-25' THEN inv_qty END)                      AS series_eoh_unit,
         SUM(CASE WHEN dt = '2026-07-25' THEN inv_qty END)                            AS series_end_inv_qty
-    FROM indep_rl_dw.s02_inventory_stock_sales_detail_d
+    FROM indep_rl_dw.s02_inventory_stock_sales_detail_result_d
     WHERE special_series IS NOT NULL                    -- series 值匹配语义：空白 series 不属于任何有效 series 汇总
       AND TRIM(special_series) <> ''
       AND division IN ('CW', 'HM', 'MN', 'WM')
@@ -313,9 +322,11 @@ sales_total AS (
 ),
 inv_total AS (
     SELECT
-        SUM(series_eoh_amt)    AS total_eoh_amt,
-        SUM(series_eoh_unit)   AS total_eoh_unit
-    FROM inv_series
+        SUM(i.series_eoh_amt)    AS total_eoh_amt,
+        SUM(i.series_eoh_unit)   AS total_eoh_unit
+    FROM inv_series i
+    JOIN trade_series ts
+        ON ts.special_series = i.special_series   -- 库存占比分母：series 名称落在 trade 侧 series 全集内（对齐 DAX ALLSELECTED + TREATAS 名称匹配）
 )
 
 SELECT

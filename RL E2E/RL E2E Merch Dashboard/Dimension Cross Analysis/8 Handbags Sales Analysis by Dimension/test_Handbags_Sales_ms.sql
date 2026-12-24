@@ -54,14 +54,14 @@
 --      不随渠道按钮 / 全局渠道切片器变化
 --   6. 期末时点只取快照日单日（不可区间求和）；快照当日缺数时 PBI 度量值
 --      取该日为空，不回退，SQL 对比时如发现快照日无数据需相应调整日期
---   7. vs LP 输出原始差值小数（×10000 转 bp 在 PBI Display 层实现，
---      如 -0.0152 → PBI 显示 -152bp）；EOH Unit vs LP 为 this / last - 1
---      变化率（PBI Display 为 #,##0%）
+--   7. SLS Amt% vs LP（度量值名称沿用旧名）自 v1.4 起为金额同比变化率：
+--      t.sls_amt_this / l.sls_amt_lp - 1（PBI Display 为 #,##0%）；EOH Unit vs LP
+--      为 this / last - 1 变化率（PBI Display 为 #,##0%）；两者空值规则一致
 --   8. 空值行为对齐 DAX：分子 NULL 时占比输出 NULL（DIVIDE 分子 BLANK →
---      BLANK，显示 "-"）；vs LP 任一侧 NULL 输出 NULL（ISBLANK 拦截）；
---      EOH Unit vs LP 在任一侧 NULL 或 LP 侧为 0 时输出 NULL；ST% 分母
---      加法任一侧 NULL 按 0 处理（DAX 算术 BLANK 当 0），双侧均 NULL
---      时输出 NULL
+--      BLANK，Display 显示 0%）；vs LP 在 LP 侧为 0 或 NULL 时输出 NULL
+--      （Display 显示 0%），this 侧为 0 或 NULL 且 LP 有值时输出 -1
+--      （Display 显示 -100%）；ST% 分母加法任一侧 NULL 按 0 处理（DAX 算术
+--      BLANK 当 0），双侧均 NULL 时输出 NULL；SQL 的 NULL 对应页面的 0 文本
 --   9. IsEmpty 行可见性：SQL 输出值域全部行，七个指标全为 NULL 的行在
 --      PBI 页面被视觉级筛选器隐藏（IsEmpty = 0），对数时忽略
 --  10. 金额输出 RMB 原始值（PBI Value 层 ÷ Currency_ExchangeRate，RMB
@@ -70,6 +70,7 @@
 --      LP 侧 CTE 用 product_type_prev IN 同一组值（prev 仅作 WHERE 条件，
 --      不进分组）。五维明细段的 LP CTE 以 product_type_prev AS product_type
 --      分组，按「行 = prev」关联（行 FA26 取去年 FA25 的销售 / 库存）
+--  12. EOH Unit / EOH Unit vs LP 库存数量字段为 inv_qty（This / LP 两侧一致）
 -- ======================================================================
 
 
@@ -99,7 +100,7 @@ trade_lp AS (
 ),
 inv_this AS (
     SELECT
-        SUM(stock_inv_qty)                                         AS eoh_unit_this,
+        SUM(inv_qty)                                         AS eoh_unit_this,
         SUM(msrp_inv_amt)                                          AS inv_amt_this
     FROM indep_rl_dw.s02_inventory_stock_sales_detail_d
     WHERE ax_class = 'Handbags'
@@ -108,7 +109,7 @@ inv_this AS (
 ),
 inv_lp AS (
     SELECT
-        SUM(stock_inv_qty)                                         AS eoh_unit_lp
+        SUM(inv_qty)                                         AS eoh_unit_lp
     FROM indep_rl_dw.s02_inventory_stock_sales_detail_d
     WHERE ax_class = 'Handbags'
       AND dt = '2025-07-26'
@@ -128,15 +129,15 @@ SELECT
     t.sls_amt_this                                                  AS SLS_Amt_RMB,
     t.sls_amt_this / NULLIF(t.sls_amt_this, 0)                      AS SLS_Amt_Pct,
     CASE
-        WHEN t.sls_amt_this IS NULL OR l.sls_amt_lp IS NULL THEN NULL
-        ELSE (t.sls_amt_this / NULLIF(t.sls_amt_this, 0))
-           - (l.sls_amt_lp   / NULLIF(l.sls_amt_lp,   0))
-    END                                                             AS SLS_Amt_Pct_vs_LP,
+        WHEN l.sls_amt_lp IS NULL OR l.sls_amt_lp = 0 THEN NULL
+        WHEN t.sls_amt_this IS NULL OR t.sls_amt_this = 0 THEN -1
+        ELSE t.sls_amt_this / l.sls_amt_lp - 1
+    END                                                             AS SLS_Amt_Pct_vs_LP,   -- 金额同比（沿用旧列名）
     t.sls_unit_this                                                 AS SLS_Unit,
     i.eoh_unit_this                                                 AS EOH_Unit,
     CASE
-        WHEN i.eoh_unit_this IS NULL OR il.eoh_unit_lp IS NULL
-          OR il.eoh_unit_lp = 0 THEN NULL
+        WHEN il.eoh_unit_lp IS NULL OR il.eoh_unit_lp = 0 THEN NULL
+        WHEN i.eoh_unit_this IS NULL OR i.eoh_unit_this = 0 THEN -1
         ELSE i.eoh_unit_this / il.eoh_unit_lp - 1
     END                                                             AS EOH_Unit_vs_LP,
     COALESCE(s.st_sls_amt_this, 0)
@@ -194,7 +195,7 @@ trade_total_lp AS (
 inv_this AS (
     SELECT
         spu_model,
-        SUM(stock_inv_qty)                                         AS eoh_unit_this,
+        SUM(inv_qty)                                         AS eoh_unit_this,
         SUM(msrp_inv_amt)                                          AS inv_amt_this
     FROM indep_rl_dw.s02_inventory_stock_sales_detail_d
     WHERE ax_class = 'Handbags'
@@ -205,7 +206,7 @@ inv_this AS (
 inv_lp AS (
     SELECT
         spu_model,
-        SUM(stock_inv_qty)                                         AS eoh_unit_lp
+        SUM(inv_qty)                                         AS eoh_unit_lp
     FROM indep_rl_dw.s02_inventory_stock_sales_detail_d
     WHERE ax_class = 'Handbags'
       AND dt = '2025-07-26'
@@ -230,15 +231,15 @@ SELECT
     t.sls_amt_this
         / NULLIF(SUM(t.sls_amt_this) OVER (), 0)                    AS SLS_Amt_Pct,
     CASE
-        WHEN t.sls_amt_this IS NULL OR l.sls_amt_lp IS NULL THEN NULL
-        ELSE (t.sls_amt_this / NULLIF(SUM(t.sls_amt_this) OVER (), 0))
-           - (l.sls_amt_lp   / NULLIF(tl.sls_amt_lp_total, 0))
-    END                                                             AS SLS_Amt_Pct_vs_LP,
+        WHEN l.sls_amt_lp IS NULL OR l.sls_amt_lp = 0 THEN NULL
+        WHEN t.sls_amt_this IS NULL OR t.sls_amt_this = 0 THEN -1
+        ELSE t.sls_amt_this / l.sls_amt_lp - 1
+    END                                                             AS SLS_Amt_Pct_vs_LP,   -- 金额同比（沿用旧列名）
     t.sls_unit_this                                                 AS SLS_Unit,
     i.eoh_unit_this                                                 AS EOH_Unit,
     CASE
-        WHEN i.eoh_unit_this IS NULL OR il.eoh_unit_lp IS NULL
-          OR il.eoh_unit_lp = 0 THEN NULL
+        WHEN il.eoh_unit_lp IS NULL OR il.eoh_unit_lp = 0 THEN NULL
+        WHEN i.eoh_unit_this IS NULL OR i.eoh_unit_this = 0 THEN -1
         ELSE i.eoh_unit_this / il.eoh_unit_lp - 1
     END                                                             AS EOH_Unit_vs_LP,
     COALESCE(s.st_sls_amt_this, 0)
@@ -303,7 +304,7 @@ inv_this AS (
     SELECT
         spu_model,
         ax_sub_class,
-        SUM(stock_inv_qty)                                         AS eoh_unit_this,
+        SUM(inv_qty)                                         AS eoh_unit_this,
         SUM(msrp_inv_amt)                                          AS inv_amt_this
     FROM indep_rl_dw.s02_inventory_stock_sales_detail_d
     WHERE ax_class = 'Handbags'
@@ -315,7 +316,7 @@ inv_lp AS (
     SELECT
         spu_model,
         ax_sub_class,
-        SUM(stock_inv_qty)                                         AS eoh_unit_lp
+        SUM(inv_qty)                                         AS eoh_unit_lp
     FROM indep_rl_dw.s02_inventory_stock_sales_detail_d
     WHERE ax_class = 'Handbags'
       AND dt = '2025-07-26'
@@ -342,15 +343,15 @@ SELECT
     t.sls_amt_this
         / NULLIF(SUM(t.sls_amt_this) OVER (), 0)                    AS SLS_Amt_Pct,
     CASE
-        WHEN t.sls_amt_this IS NULL OR l.sls_amt_lp IS NULL THEN NULL
-        ELSE (t.sls_amt_this / NULLIF(SUM(t.sls_amt_this) OVER (), 0))
-           - (l.sls_amt_lp   / NULLIF(tl.sls_amt_lp_total, 0))
-    END                                                             AS SLS_Amt_Pct_vs_LP,
+        WHEN l.sls_amt_lp IS NULL OR l.sls_amt_lp = 0 THEN NULL
+        WHEN t.sls_amt_this IS NULL OR t.sls_amt_this = 0 THEN -1
+        ELSE t.sls_amt_this / l.sls_amt_lp - 1
+    END                                                             AS SLS_Amt_Pct_vs_LP,   -- 金额同比（沿用旧列名）
     t.sls_unit_this                                                 AS SLS_Unit,
     i.eoh_unit_this                                                 AS EOH_Unit,
     CASE
-        WHEN i.eoh_unit_this IS NULL OR il.eoh_unit_lp IS NULL
-          OR il.eoh_unit_lp = 0 THEN NULL
+        WHEN il.eoh_unit_lp IS NULL OR il.eoh_unit_lp = 0 THEN NULL
+        WHEN i.eoh_unit_this IS NULL OR i.eoh_unit_this = 0 THEN -1
         ELSE i.eoh_unit_this / il.eoh_unit_lp - 1
     END                                                             AS EOH_Unit_vs_LP,
     COALESCE(s.st_sls_amt_this, 0)
@@ -438,7 +439,7 @@ inv_this AS (
         product_type,
         ax_class,
         sku_size,
-        SUM(stock_inv_qty)                                         AS eoh_unit_this,
+        SUM(inv_qty)                                         AS eoh_unit_this,
         SUM(msrp_inv_amt)                                          AS inv_amt_this
     FROM indep_rl_dw.s02_inventory_stock_sales_detail_d
     WHERE ax_class = 'Handbags'
@@ -453,7 +454,7 @@ inv_lp AS (
         ax_sub_class,
         ax_class,
         sku_size,
-        SUM(stock_inv_qty)                                         AS eoh_unit_lp
+        SUM(inv_qty)                                         AS eoh_unit_lp
     FROM indep_rl_dw.s02_inventory_stock_sales_detail_d
     WHERE ax_class = 'Handbags'
       AND dt = '2025-07-26'
@@ -486,15 +487,15 @@ SELECT
     t.sls_amt_this
         / NULLIF(SUM(t.sls_amt_this) OVER (), 0)                    AS SLS_Amt_Pct,
     CASE
-        WHEN t.sls_amt_this IS NULL OR l.sls_amt_lp IS NULL THEN NULL
-        ELSE (t.sls_amt_this / NULLIF(SUM(t.sls_amt_this) OVER (), 0))
-           - (l.sls_amt_lp   / NULLIF(tl.sls_amt_lp_total, 0))
-    END                                                             AS SLS_Amt_Pct_vs_LP,
+        WHEN l.sls_amt_lp IS NULL OR l.sls_amt_lp = 0 THEN NULL
+        WHEN t.sls_amt_this IS NULL OR t.sls_amt_this = 0 THEN -1
+        ELSE t.sls_amt_this / l.sls_amt_lp - 1
+    END                                                             AS SLS_Amt_Pct_vs_LP,   -- 金额同比（沿用旧列名）
     t.sls_unit_this                                                 AS SLS_Unit,
     i.eoh_unit_this                                                 AS EOH_Unit,
     CASE
-        WHEN i.eoh_unit_this IS NULL OR il.eoh_unit_lp IS NULL
-          OR il.eoh_unit_lp = 0 THEN NULL
+        WHEN il.eoh_unit_lp IS NULL OR il.eoh_unit_lp = 0 THEN NULL
+        WHEN i.eoh_unit_this IS NULL OR i.eoh_unit_this = 0 THEN -1
         ELSE i.eoh_unit_this / il.eoh_unit_lp - 1
     END                                                             AS EOH_Unit_vs_LP,
     COALESCE(s.st_sls_amt_this, 0)

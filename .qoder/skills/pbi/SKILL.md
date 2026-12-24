@@ -29,10 +29,10 @@ Skill 目录路径为 `~/.qoder/skills/pbi/`（即 `C:/Users/jm043195/.qoder/ski
 
 | 子命令 | 额外加载文件 |
 |--------|------------|
-| dax | `assets/knowledge/dax-patterns.md` |
+| dax | `assets/knowledge/dax-patterns.md`, `assets/knowledge/display-format-tips.md` |
 | pq | `assets/knowledge/power-query-patterns.md` |
 | model | `assets/rules/modeling-standards.md` |
-| visual | `assets/rules/visualization-standards.md`, `assets/knowledge/slicer-tips.md` |
+| visual | `assets/rules/visualization-standards.md`, `assets/knowledge/slicer-tips.md`, `assets/knowledge/display-format-tips.md` |
 | optimize | `assets/knowledge/performance-tips.md` |
 | propose | `assets/templates/spec.md`, `assets/templates/tasks.md` |
 | apply | `assets/templates/tasks.md`, `assets/templates/validation-spec.md` |

@@ -1,7 +1,7 @@
 # Label & Product Type Inventory Structure 表格解决方案
 
-> **版本**: v1.6
-> **功能说明**: Label & Product Type Inventory Structure 主视图表格（商品维度六选一）+ 两张交叉柱形图（Label 基数 / Super Season 基数）；主视图 10 个指标：SLS Amt% / EOH Amt% / vs LP / SLS Amt / EOH Amt / SLS Unit / EOH Unit / YTD ST% / MD，占比分母 ALLSELECTED 六个商品维度表整表；期末库存取 TimeFrame_Max 单日快照；vs LP 的 LP 商品维度按 product_type 上年同季映射；YTD ST% 为全渠道口径；主视图表格视觉对象级别筛选 [Label & PT Table Row IsVisible] = 1 隐藏当期无销售且期末无库存的行
+> **版本**: v1.7
+> **功能说明**: Label & Product Type Inventory Structure 主视图表格（商品维度六选一）+ 两张交叉柱形图（Label 基数 / Super Season 基数）；主视图 12 个指标：SLS Amt% / EOH Amt% / vs LP（占比差值，bp）/ SLS Amt vs LP / EOH Amt vs LP（金额同比）/ SLS Amt / EOH Amt / SLS Unit / EOH Unit / YTD ST% / MD，占比分母 ALLSELECTED 六个商品维度表整表；期末库存取 TimeFrame_Max 单日快照；vs LP 的 LP 商品维度按 product_type 上年同季映射；YTD ST% 为全渠道口径；全部 Display 度量值空值按 0 显示（原 "-" / BLANK 写法以注释保留，Value 层不变）；主视图表格视觉对象级别筛选 [Label & PT Table Row IsVisible] = 1 隐藏当期无销售且期末无库存的行
 > **模块**: RL E2E Merch Dashboard - Dimension Cross Analysis Tab - Label & Product Type Inventory Structure
 > **关联口径**: 口径文档/口径Markdown格式/Dimension Cross Analysis.md - 子模块一~子模块四（§1~§16）
 > **数据底表（销售类）**: a02_e2e_product_performance_sales_summary_d
@@ -19,7 +19,7 @@
 
 | 视觉对象                            | 覆盖口径                                              | 结构                                                                    |
 | ----------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------- |
-| 主视图表格 ×1                      | 子模块一（Label 视图）+ 子模块三（Product Type 视图） | 行维度六选一 + 8 列指标（含 2 列 vs LP 附属），两子模块共享同一套度量值 |
+| 主视图表格 ×1                      | 子模块一（Label 视图）+ 子模块三（Product Type 视图） | 行维度六选一 + 12 列指标（含 2 列占比 vs LP 附属 + 2 列金额同比），两子模块共享同一套度量值 |
 | 交叉柱形图 ×2（Label 基数）        | 子模块二                                              | x 轴 = Label，图例 = 交叉维度五选一，y 轴 = SLS Amt% / EOH Amt%         |
 | 交叉柱形图 ×2（Super Season 基数） | 子模块四                                              | x 轴 = Super Season，图例 = 交叉维度五选一，y 轴 = SLS Amt% / EOH Amt%  |
 
@@ -52,6 +52,13 @@
 | 8    | MD             | §6 / §14      | This Period（区间）           | 1 − sum(net_sales_amt) / sum(msrp_net_sales_amt)                                                                  | percent_0dp → `#,##0%`        |
 | 9    | SLS Amt        | §1 / §9       | This Period（区间）           | 行维度下 sum(net_sales_amt)（当前币种，Value ÷ 汇率）                                                             | currency → 币种符号 + `#,##0` |
 | 10   | EOH Amt        | §2 / §10      | End Period（期末时点）        | 行维度下 sum(msrp_inv_amt)（当前币种，Value ÷ 汇率）                                                              | currency → 币种符号 + `#,##0` |
+| 11   | SLS Amt vs LP  | §1 / §9 附属  | This vs Last（金额同比）      | SLS Amt（This Period）/ SLS Amt（Last Period，商品维度为 product_type 上年同季）− 1；同期为 0 或空 → BLANK，本期为 0 或空（同期有值）→ −1 | percent_0dp → `#,##0%`       |
+| 12   | EOH Amt vs LP  | §2 / §10 附属 | 快照日 this vs 快照日 LP（金额同比） | EOH Amt（this 快照日）/ EOH Amt（LP 快照日，商品维度为 product_type 上年同季）− 1；边界同 SLS Amt vs LP                | percent_0dp → `#,##0%`       |
+
+说明：
+
+- 第 11 / 12 项为**金额同比**（两期金额之比减 1），与第 3 / 4 项的占比差值（bp）并列展示；依赖 §4.44 / §4.45 新增的 2 个 LP 金额度量（内部引用，不出现在视觉对象）
+- 空值显示：主视图表格各列均使用 Display 度量值，Display 对空值按 0 格式化显示（0% / 0bp / 0 / 币种符号 & 0），原 "-" 写法以注释保留在度量内；Value 层对空值仍返回 BLANK
 
 ### 1.4 交叉视图指标清单（子模块二 / 子模块四独立）
 
@@ -71,9 +78,9 @@
 | 口径                                    | 时间范围                                                                                                                                     | 适用指标                                                       |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | This Period（区间类）                   | data_date ∈ [Slicer_Time_Frame_Min_This[TimeFrame_Min], Slicer_Time_Frame_Max_This[TimeFrame_Max]]                                          | SLS Amt%、SLS Unit、SLS Amt、MD 及占比分子分母                 |
-| Last Period（vs LP 基线，区间类）       | data_date ∈ [Slicer_Time_Frame_Min_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]]（商品维度为 product_type_prev 上年同季）          | LP SLS Amt%（vs LP 附属的 LP 侧）                              |
+| Last Period（vs LP 基线，区间类）       | data_date ∈ [Slicer_Time_Frame_Min_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]]（商品维度为 product_type_prev 上年同季）          | LP SLS Amt%（vs LP 附属的 LP 侧）；SLS Amt LP（金额同比基线，§4.44） |
 | End Period（期末时点类）                | end period 范围 [Slicer_Time_Frame_Max_This[TimeFrame_Min], Slicer_Time_Frame_Max_This[TimeFrame_Max]] 内**最后一个有数据的快照日**    | EOH Amt%、EOH Unit、EOH Amt 及其占比分子分母、YTD ST% 库存分母 |
-| End Period LP（期末时点类，vs LP 基线） | end period LP 范围 [Slicer_Time_Frame_Max_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]] 内**最后一个有数据的快照日**（商品维度为 product_type_prev 上年同季） | LP EOH Amt%（vs LP 附属的 LP 侧）                              |
+| End Period LP（期末时点类，vs LP 基线） | end period LP 范围 [Slicer_Time_Frame_Max_Last[TimeFrame_Min], Slicer_Time_Frame_Max_Last[TimeFrame_Max]] 内**最后一个有数据的快照日**（商品维度为 product_type_prev 上年同季） | LP EOH Amt%（vs LP 附属的 LP 侧）；EOH Amt LP（金额同比基线，§4.45） |
 | YTD（财年区间类）                       | data_date ∈ [Slicer_Time_Frame_Max_This[Fiscal_Year_First_Day], Slicer_Time_Frame_Max_This[TimeFrame_Max]]                                  | YTD ST% 销售侧                                                 |
 
 说明：
@@ -87,6 +94,7 @@
 - 主视图占比 / 数量 / 比率类指标（SLS Amt% / EOH Amt% 及 vs LP、SLS Unit / EOH Unit、YTD ST% / MD）不涉及金额展示，无需币种换算：占比分子分母为同表同币种金额字段（底表金额均存储 CNY），换算与否比值不变
 - 主视图新增的 SLS Amt / EOH Amt 为绝对金额类（currency）：与交叉视图金额类附属同口径，货币符号由币种切片器（Slicer_Currency_Selection）决定，千分位整数；数据底表金额仅存储 CNY，Value 层完成汇率换算（原始值 ÷ Currency_ExchangeRate，RMB 汇率 = 1 时换算前后值相同），Display 层仅拼接币种符号
 - 交叉视图金额类附属指标（Cross Label / Cross PT 的 SLS Amt、EOH Amt）为 currency 类型：货币符号由币种切片器（Slicer_Currency_Selection）决定，千分位整数；数据底表金额仅存储 CNY，Value 层完成汇率换算（原始值 ÷ Currency_ExchangeRate，RMB 汇率 = 1 时换算前后值相同），Display 层仅拼接币种符号
+- 金额同比（SLS Amt vs LP / EOH Amt vs LP）为两期金额之比减 1，是比率类指标：本期金额沿用已有金额度量，LP 金额度量为新增的内部引用度量，两期金额同样除以当前汇率，币种换算对比值无影响，Display 仅输出整数百分比
 
 ### 1.7 占比分母的两种范围模式
 
@@ -125,11 +133,16 @@ Value（口径计算，保留原始小数）
 vs LP Value（差值，原始小数）
 ←  This 期占比 − LP 期占比；任一期 BLANK 时返回 BLANK
 ↓
+金额同比 Value（SLS Amt vs LP / EOH Amt vs LP，比率，原始小数）
+←  本期金额 / 同期金额 − 1；同期为 0 或空 → BLANK，本期为 0 或空（同期有值）→ −1
+←  本期金额复用主视图 SLS Amt / EOH Amt Value；同期金额为新增的 LP 金额中间度量值（§4.44 / §4.45）
+↓
 Display（格式化显示）
 ←  percent_0dp: FORMAT(#,##0%)；integer: FORMAT(#,##0)
 ←  currency: 币种符号 & FORMAT(#,##0)（主视图 SLS Amt / EOH Amt + 交叉视图金额类附属）
 ←  delta_bp: 值 ×10000 转 bp（FORMAT(#,##0) & "bp"，负数自带负号，零值 0bp）
-←  BLANK 统一显示 "-"
+←  空值按 0 格式化显示（COALESCE(Value, 0)），原 "-" / BLANK 写法以注释保留；每个 Display 均处理极小负值补负号
+←  页面直接使用 Value 度量值的视觉对象，空值由视觉对象上的计算组 COALESCE(SELECTEDMEASURE(), 0) 处理
 ↓
 Row IsVisible（行可见性判定）
 ←  引用 [SLS Amt Value] <> 0 OR [EOH Unit Value] > 0，任一成立返回 1，否则 0
@@ -160,6 +173,7 @@ Row IsVisible（行可见性判定）
 - 期末快照日：`__EndPeriodDate` 在每个库存类 Value 度量内以 `VAR __EndPeriodDate = SELECTEDVALUE(Slicer_Time_Frame_Max_This[TimeFrame_Max])` 确定性取值，不随行维度、切片器或柱形图上下文漂移；LP 侧快照日同法取 end period LP 范围
 - vs LP 附属：LP 侧占比（LP SLS Amt% / LP EOH Amt%）作为独立中间度量值输出（时间范围替换为 Last Period / end period LP，分母机制与 This 侧一致；商品维度为 product_type 上年同季——解除 Slicer_Product_Type 筛选后按事实表 product_type_prev 取数，分母的 product_type 用外部选中值 prev 过滤器，占比各行之和为 100%），vs LP Value = This 期占比 − LP 期占比（原始差值）；任一期 BLANK 时返回 BLANK（避免单侧缺失产生失真差值）；×10000 转 bp 在 Display 层实现，保证 Value 层差值可复用
 - EOH Amt% vs LP 的双期时点：This 侧取 end period 范围最后快照日，LP 侧取 end period LP 范围最后快照日，两侧各自单日时点值
+- 金额同比附属（SLS Amt vs LP / EOH Amt vs LP）：本期金额直接复用主视图 `SLS Amt Value` / `EOH Amt Value`，同期金额为新增的中间度量值 `SLS Amt LP Value`（§4.44，Last Period 区间）/ `EOH Amt LP Value`（§4.45，LP 快照日单日），取数的时间范围与上年同季商品条件同对应 LP 占比度量的分子；Value = 本期金额 / 同期金额 − 1，同期为 0 或空时返回 BLANK，本期为 0 或空且同期有值时返回 −1；两期金额均除以当前汇率，币种选择不影响比值
 
 ### 3.5 度量值命名与组织
 
@@ -236,17 +250,36 @@ Label & PT Table SLS Amt% Display =
 // 度量值: Label & PT Table SLS Amt% Display
 // 中文名: 当期销售金额占比显示
 // Display Folder: Label & Product Type Inventory Structure\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 按 0 显示（原空值写法以注释保留）
 // 依赖: [Label & PT Table SLS Amt% Value]
 // 数据格式: #,##0%（如 26%）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 0%
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
     VAR __Value = [Label & PT Table SLS Amt% Value]
+    VAR __Format = "#,##0%"
+    VAR __Text = FORMAT(COALESCE(__Value, 0), __Format)
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0%")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     IF(
+        //         // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+        //         __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+        //         "-" & __Text,
+        //         __Text
+        //     )
+        // )
 ```
 
 ### 4.3 Label & PT Table LP SLS Amt% Value（LP 销售金额占比，中间度量值）
@@ -360,18 +393,32 @@ Label & PT Table SLS Amt% vs LP Display =
 // 度量值: Label & PT Table SLS Amt% vs LP Display
 // 中文名: 销售金额占比 vs LP 显示
 // Display Folder: Label & Product Type Inventory Structure\Formatting
-// 用途: delta_bp 格式化：值 ×10000 转 bp，负数自带负号，零值 0bp；BLANK 显示 "-"
+// 用途: delta_bp 格式化：值 ×10000 转 bp，负数自带负号，零值 0bp；BLANK 按 0 显示（原空值写法以注释保留）
 // 依赖: [Label & PT Table SLS Amt% vs LP Value]
 // 数据格式: #,##0bp;-#,##0bp;0bp
 // 说明: ×10000 转换在 Display 层实现，Value 层保留原始差值可复用
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 0bp
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
     VAR __Value = [Label & PT Table SLS Amt% vs LP Value]
+    VAR __BpValue = COALESCE(__Value, 0) * 10000
+    VAR __Text = FORMAT(__BpValue, "#,##0") & "bp"   // 负数自带负号，零值 0bp
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value * 10000, "#,##0") & "bp"   // 负数自带负号，零值 0bp
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __BpValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     IF(__BpValue < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
+        // )
 ```
 
 ### 4.6 Label & PT Table EOH Amt% Value（当期期末库存金额占比）
@@ -434,17 +481,36 @@ Label & PT Table EOH Amt% Display =
 // 度量值: Label & PT Table EOH Amt% Display
 // 中文名: 当期期末库存金额占比显示
 // Display Folder: Label & Product Type Inventory Structure\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 按 0 显示（原空值写法以注释保留）
 // 依赖: [Label & PT Table EOH Amt% Value]
 // 数据格式: #,##0%（如 18%）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 0%
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
     VAR __Value = [Label & PT Table EOH Amt% Value]
+    VAR __Format = "#,##0%"
+    VAR __Text = FORMAT(COALESCE(__Value, 0), __Format)
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0%")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     IF(
+        //         // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+        //         __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+        //         "-" & __Text,
+        //         __Text
+        //     )
+        // )
 ```
 
 ### 4.8 Label & PT Table LP EOH Amt% Value（LP 期末库存金额占比，中间度量值）
@@ -560,17 +626,31 @@ Label & PT Table EOH Amt% vs LP Display =
 // 度量值: Label & PT Table EOH Amt% vs LP Display
 // 中文名: 期末库存金额占比 vs LP 显示
 // Display Folder: Label & Product Type Inventory Structure\Formatting
-// 用途: delta_bp 格式化：值 ×10000 转 bp，负数自带负号，零值 0bp；BLANK 显示 "-"
+// 用途: delta_bp 格式化：值 ×10000 转 bp，负数自带负号，零值 0bp；BLANK 按 0 显示（原空值写法以注释保留）
 // 依赖: [Label & PT Table EOH Amt% vs LP Value]
 // 数据格式: #,##0bp;-#,##0bp;0bp
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 0bp
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
     VAR __Value = [Label & PT Table EOH Amt% vs LP Value]
+    VAR __BpValue = COALESCE(__Value, 0) * 10000
+    VAR __Text = FORMAT(__BpValue, "#,##0") & "bp"   // 负数自带负号，零值 0bp
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value * 10000, "#,##0") & "bp"   // 负数自带负号，零值 0bp
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __BpValue < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     IF(__BpValue < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
+        // )
 ```
 
 ### 4.11 Label & PT Table SLS Unit Value（当期净销售数量）
@@ -608,17 +688,36 @@ Label & PT Table SLS Unit Display =
 // 度量值: Label & PT Table SLS Unit Display
 // 中文名: 当期净销售数量显示
 // Display Folder: Label & Product Type Inventory Structure\Formatting
-// 用途: integer 格式化（千分位整数）；BLANK 显示 "-"
+// 用途: integer 格式化（千分位整数）；BLANK 按 0 显示（原空值写法以注释保留）
 // 依赖: [Label & PT Table SLS Unit Value]
 // 数据格式: #,##0（如 12,345）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 0
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
     VAR __Value = [Label & PT Table SLS Unit Value]
+    VAR __Format = "#,##0"
+    VAR __Text = FORMAT(COALESCE(__Value, 0), __Format)
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     IF(
+        //         // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+        //         __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+        //         "-" & __Text,
+        //         __Text
+        //     )
+        // )
 ```
 
 ### 4.13 Label & PT Table EOH Unit Value（当期期末库存数量）
@@ -659,17 +758,36 @@ Label & PT Table EOH Unit Display =
 // 度量值: Label & PT Table EOH Unit Display
 // 中文名: 当期期末库存数量显示
 // Display Folder: Label & Product Type Inventory Structure\Formatting
-// 用途: integer 格式化（千分位整数）；BLANK 显示 "-"
+// 用途: integer 格式化（千分位整数）；BLANK 按 0 显示（原空值写法以注释保留）
 // 依赖: [Label & PT Table EOH Unit Value]
 // 数据格式: #,##0（如 45,678）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 0
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
     VAR __Value = [Label & PT Table EOH Unit Value]
+    VAR __Format = "#,##0"
+    VAR __Text = FORMAT(COALESCE(__Value, 0), __Format)
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     IF(
+        //         // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+        //         __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+        //         "-" & __Text,
+        //         __Text
+        //     )
+        // )
 ```
 
 ### 4.15 Label & PT Table YTD ST% Value（YTD 售罄率）
@@ -740,17 +858,36 @@ Label & PT Table YTD ST% Display =
 // 度量值: Label & PT Table YTD ST% Display
 // 中文名: YTD 售罄率显示
 // Display Folder: Label & Product Type Inventory Structure\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 按 0 显示（原空值写法以注释保留）
 // 依赖: [Label & PT Table YTD ST% Value]
 // 数据格式: #,##0%（如 63%）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 0%
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
     VAR __Value = [Label & PT Table YTD ST% Value]
+    VAR __Format = "#,##0%"
+    VAR __Text = FORMAT(COALESCE(__Value, 0), __Format)
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0%")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     IF(
+        //         // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+        //         __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+        //         "-" & __Text,
+        //         __Text
+        //     )
+        // )
 ```
 
 ### 4.17 Label & PT Table MD Value（当期平均折扣）
@@ -804,17 +941,36 @@ Label & PT Table MD Display =
 // 度量值: Label & PT Table MD Display
 // 中文名: 当期平均折扣显示
 // Display Folder: Label & Product Type Inventory Structure\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 按 0 显示（原空值写法以注释保留）
 // 依赖: [Label & PT Table MD Value]
 // 数据格式: #,##0%（如 32%）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 0%
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
     VAR __Value = [Label & PT Table MD Value]
+    VAR __Format = "#,##0%"
+    VAR __Text = FORMAT(COALESCE(__Value, 0), __Format)
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
         IF(
-            ISBLANK(__Value),
-            "-",
-            FORMAT(__Value, "#,##0%")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     IF(
+        //         // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+        //         __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+        //         "-" & __Text,
+        //         __Text
+        //     )
+        // )
 ```
 
 ### 4.19 Label & PT Table Cross Label SLS Amt% Value（Label 基数交叉销售金额占比）
@@ -878,18 +1034,32 @@ Label & PT Table Cross Label SLS Amt% Display =
 // 度量值: Label & PT Table Cross Label SLS Amt% Display
 // 中文名: Label 基数交叉销售金额占比显示
 // Display Folder: Label & Product Type Inventory Structure\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 按 0 显示（原空值写法以注释保留）
 // 依赖: [Label & PT Table Cross Label SLS Amt% Value]
 // 数据格式: #,##0%（如 41%）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 0%
+// 方案二（停用）：空值返回 BLANK()，柱形图不显示该数据点，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
     VAR __Value = [Label & PT Table Cross Label SLS Amt% Value]
+    VAR __Format = "#,##0%"
+    VAR __Text = FORMAT(COALESCE(__Value, 0), __Format)
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
         IF(
-            ISBLANK(__Value),
-    // 该行所有度量均为 BLANK() 时，通常会自动隐藏该行（包括层级行），需要所有指标都为 BLANK() 才会自动隐藏该行。
-            BLANK(),
-            FORMAT(__Value, "#,##0%")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值返回 BLANK() ──
+        // 该行所有度量均为 BLANK() 时，通常会自动隐藏该行（包括层级行），需要所有指标都为 BLANK() 才会自动隐藏该行。
+        // IF(
+        //     ISBLANK(__Value),
+        //     BLANK(),
+        //     IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
+        // )
 ```
 
 ### 4.21 Label & PT Table Cross Label EOH Amt% Value（Label 基数交叉期末库存金额占比）
@@ -949,18 +1119,32 @@ Label & PT Table Cross Label EOH Amt% Display =
 // 度量值: Label & PT Table Cross Label EOH Amt% Display
 // 中文名: Label 基数交叉期末库存金额占比显示
 // Display Folder: Label & Product Type Inventory Structure\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 按 0 显示（原空值写法以注释保留）
 // 依赖: [Label & PT Table Cross Label EOH Amt% Value]
 // 数据格式: #,##0%（如 37%）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 0%
+// 方案二（停用）：空值返回 BLANK()，柱形图不显示该数据点，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
     VAR __Value = [Label & PT Table Cross Label EOH Amt% Value]
+    VAR __Format = "#,##0%"
+    VAR __Text = FORMAT(COALESCE(__Value, 0), __Format)
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
         IF(
-            ISBLANK(__Value),
-    // 该行所有度量均为 BLANK() 时，通常会自动隐藏该行（包括层级行），需要所有指标都为 BLANK() 才会自动隐藏该行。
-            BLANK(),
-            FORMAT(__Value, "#,##0%")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值返回 BLANK() ──
+        // 该行所有度量均为 BLANK() 时，通常会自动隐藏该行（包括层级行），需要所有指标都为 BLANK() 才会自动隐藏该行。
+        // IF(
+        //     ISBLANK(__Value),
+        //     BLANK(),
+        //     IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
+        // )
 ```
 
 ### 4.23 Label & PT Table Cross PT SLS Amt% Value（Super Season 基数交叉销售金额占比）
@@ -1023,18 +1207,32 @@ Label & PT Table Cross PT SLS Amt% Display =
 // 度量值: Label & PT Table Cross PT SLS Amt% Display
 // 中文名: Super Season 基数交叉销售金额占比显示
 // Display Folder: Label & Product Type Inventory Structure\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 按 0 显示（原空值写法以注释保留）
 // 依赖: [Label & PT Table Cross PT SLS Amt% Value]
 // 数据格式: #,##0%（如 41%）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 0%
+// 方案二（停用）：空值返回 BLANK()，柱形图不显示该数据点，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
     VAR __Value = [Label & PT Table Cross PT SLS Amt% Value]
+    VAR __Format = "#,##0%"
+    VAR __Text = FORMAT(COALESCE(__Value, 0), __Format)
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
         IF(
-            ISBLANK(__Value),
-    // 该行所有度量均为 BLANK() 时，通常会自动隐藏该行（包括层级行），需要所有指标都为 BLANK() 才会自动隐藏该行。
-            BLANK(),
-            FORMAT(__Value, "#,##0%")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值返回 BLANK() ──
+        // 该行所有度量均为 BLANK() 时，通常会自动隐藏该行（包括层级行），需要所有指标都为 BLANK() 才会自动隐藏该行。
+        // IF(
+        //     ISBLANK(__Value),
+        //     BLANK(),
+        //     IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
+        // )
 ```
 
 ### 4.25 Label & PT Table Cross PT EOH Amt% Value（Super Season 基数交叉期末库存金额占比）
@@ -1094,18 +1292,32 @@ Label & PT Table Cross PT EOH Amt% Display =
 // 度量值: Label & PT Table Cross PT EOH Amt% Display
 // 中文名: Super Season 基数交叉期末库存金额占比显示
 // Display Folder: Label & Product Type Inventory Structure\Formatting
-// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 显示 "-"
+// 用途: percent_0dp 格式化（百分比整数，不含正号）；BLANK 按 0 显示（原空值写法以注释保留）
 // 依赖: [Label & PT Table Cross PT EOH Amt% Value]
 // 数据格式: #,##0%（如 37%）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 0%
+// 方案二（停用）：空值返回 BLANK()，柱形图不显示该数据点，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
     VAR __Value = [Label & PT Table Cross PT EOH Amt% Value]
+    VAR __Format = "#,##0%"
+    VAR __Text = FORMAT(COALESCE(__Value, 0), __Format)
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
         IF(
-            ISBLANK(__Value),
-    // 该行所有度量均为 BLANK() 时，通常会自动隐藏该行（包括层级行），需要所有指标都为 BLANK() 才会自动隐藏该行。
-            BLANK(),
-            FORMAT(__Value, "#,##0%")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值返回 BLANK() ──
+        // 该行所有度量均为 BLANK() 时，通常会自动隐藏该行（包括层级行），需要所有指标都为 BLANK() 才会自动隐藏该行。
+        // IF(
+        //     ISBLANK(__Value),
+        //     BLANK(),
+        //     IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
+        // )
 ```
 
 ### 4.27 Label & PT Table Cross Label SLS Amt Value（Label 基数交叉净销售金额，金额附属）
@@ -1154,18 +1366,32 @@ Label & PT Table Cross Label SLS Amt Display =
 // 度量值: Label & PT Table Cross Label SLS Amt Display
 // 中文名: Label 基数交叉净销售金额显示
 // Display Folder: Label & Product Type Inventory Structure\Formatting
-// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；BLANK 显示 "-"
+// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；BLANK 按 0 显示（原空值写法以注释保留）
 // 依赖: [Label & PT Table Cross Label SLS Amt Value], Slicer_Currency_Selection[Currency_Symbol]
 // 数据格式: 币种符号 & #,##0（如 ¥1,000 / $1,000）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 币种符号 & 0
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
     VAR __Value = [Label & PT Table Cross Label SLS Amt Value]
     VAR __CurrencySymbol = SELECTEDVALUE(Slicer_Currency_Selection[Currency_Symbol], "¥")
+    VAR __Text = FORMAT(COALESCE(__Value, 0), "#,##0")
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
+        __CurrencySymbol &
         IF(
-            ISBLANK(__Value),
-            "-",
-            __CurrencySymbol & FORMAT(__Value, "#,##0")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     __CurrencySymbol & IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
+        // )
 ```
 
 ### 4.29 Label & PT Table Cross Label EOH Amt Value（Label 基数交叉期末库存金额，金额附属）
@@ -1216,18 +1442,32 @@ Label & PT Table Cross Label EOH Amt Display =
 // 度量值: Label & PT Table Cross Label EOH Amt Display
 // 中文名: Label 基数交叉期末库存金额显示
 // Display Folder: Label & Product Type Inventory Structure\Formatting
-// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；BLANK 显示 "-"
+// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；BLANK 按 0 显示（原空值写法以注释保留）
 // 依赖: [Label & PT Table Cross Label EOH Amt Value], Slicer_Currency_Selection[Currency_Symbol]
 // 数据格式: 币种符号 & #,##0（如 ¥1,000 / $1,000）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 币种符号 & 0
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
     VAR __Value = [Label & PT Table Cross Label EOH Amt Value]
     VAR __CurrencySymbol = SELECTEDVALUE(Slicer_Currency_Selection[Currency_Symbol], "¥")
+    VAR __Text = FORMAT(COALESCE(__Value, 0), "#,##0")
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
+        __CurrencySymbol &
         IF(
-            ISBLANK(__Value),
-            "-",
-            __CurrencySymbol & FORMAT(__Value, "#,##0")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     __CurrencySymbol & IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
+        // )
 ```
 
 ### 4.31 Label & PT Table Cross PT SLS Amt Value（Super Season 基数交叉净销售金额，金额附属）
@@ -1275,19 +1515,33 @@ Label & PT Table Cross PT SLS Amt Display =
 // 度量值: Label & PT Table Cross PT SLS Amt Display
 // 中文名: Super Season 基数交叉净销售金额显示
 // Display Folder: Label & Product Type Inventory Structure\Formatting
-// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；BLANK 显示 "-"
+// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；BLANK 按 0 显示（原空值写法以注释保留）
 // 依赖: [Label & PT Table Cross PT SLS Amt Value], Slicer_Currency_Selection[Currency_Symbol]
 // 数据格式: 币种符号 & #,##0（如 ¥1,000 / $1,000）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 币种符号 & 0
+// 方案二（停用）：空值返回 BLANK()，柱形图不显示该数据点，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
     VAR __Value = [Label & PT Table Cross PT SLS Amt Value]
     VAR __CurrencySymbol = SELECTEDVALUE(Slicer_Currency_Selection[Currency_Symbol], "¥")
+    VAR __Text = FORMAT(COALESCE(__Value, 0), "#,##0")
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
+        __CurrencySymbol &
         IF(
-            ISBLANK(__Value),
-    // 该行所有度量均为 BLANK() 时，通常会自动隐藏该行（包括层级行），需要所有指标都为 BLANK() 才会自动隐藏该行。
-            BLANK(),
-            __CurrencySymbol & FORMAT(__Value, "#,##0")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值返回 BLANK() ──
+        // 该行所有度量均为 BLANK() 时，通常会自动隐藏该行（包括层级行），需要所有指标都为 BLANK() 才会自动隐藏该行。
+        // IF(
+        //     ISBLANK(__Value),
+        //     BLANK(),
+        //     __CurrencySymbol & IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
+        // )
 ```
 
 ### 4.33 Label & PT Table Cross PT EOH Amt Value（Super Season 基数交叉期末库存金额，金额附属）
@@ -1338,19 +1592,33 @@ Label & PT Table Cross PT EOH Amt Display =
 // 度量值: Label & PT Table Cross PT EOH Amt Display
 // 中文名: Super Season 基数交叉期末库存金额显示
 // Display Folder: Label & Product Type Inventory Structure\Formatting
-// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；BLANK 显示 "-"
+// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；BLANK 按 0 显示（原空值写法以注释保留）
 // 依赖: [Label & PT Table Cross PT EOH Amt Value], Slicer_Currency_Selection[Currency_Symbol]
 // 数据格式: 币种符号 & #,##0（如 ¥1,000 / $1,000）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 币种符号 & 0
+// 方案二（停用）：空值返回 BLANK()，柱形图不显示该数据点，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
     VAR __Value = [Label & PT Table Cross PT EOH Amt Value]
     VAR __CurrencySymbol = SELECTEDVALUE(Slicer_Currency_Selection[Currency_Symbol], "¥")
+    VAR __Text = FORMAT(COALESCE(__Value, 0), "#,##0")
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
+        __CurrencySymbol &
         IF(
-            ISBLANK(__Value),
-    // 该行所有度量均为 BLANK() 时，通常会自动隐藏该行（包括层级行），需要所有指标都为 BLANK() 才会自动隐藏该行。
-            BLANK(),
-            __CurrencySymbol & FORMAT(__Value, "#,##0")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值返回 BLANK() ──
+        // 该行所有度量均为 BLANK() 时，通常会自动隐藏该行（包括层级行），需要所有指标都为 BLANK() 才会自动隐藏该行。
+        // IF(
+        //     ISBLANK(__Value),
+        //     BLANK(),
+        //     __CurrencySymbol & IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
+        // )
 ```
 
 ### 4.35 Label & Product Dimensions IsEmpty
@@ -1367,8 +1635,8 @@ Label & Product Dimensions IsEmpty =
     IF(
         ISBLANK([Label & PT Table EOH Amt% Value]) &&
         ISBLANK([Label & PT Table SLS Amt% Value]) &&
-        ISBLANK([Label & PT Table EOH Amt% vs LP Value]) &&
-        ISBLANK([Label & PT Table SLS Amt% vs LP Value]),
+        ISBLANK([Label & PT Table EOH Amt vs LP Value]) &&
+        ISBLANK([Label & PT Table SLS Amt vs LP Value]),
         0,
         1
     )
@@ -1481,18 +1749,32 @@ Label & PT Table SLS Amt Display =
 // 度量值: Label & PT Table SLS Amt Display
 // 中文名: 当期净销售金额显示
 // Display Folder: Label & Product Type Inventory Structure\Formatting
-// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；BLANK 显示 "-"
+// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；BLANK 按 0 显示（原空值写法以注释保留）
 // 依赖: [Label & PT Table SLS Amt Value], Slicer_Currency_Selection[Currency_Symbol]
 // 数据格式: 币种符号 & #,##0（如 ¥1,000 / $1,000）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 币种符号 & 0
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
     VAR __Value = [Label & PT Table SLS Amt Value]
     VAR __CurrencySymbol = SELECTEDVALUE(Slicer_Currency_Selection[Currency_Symbol], "¥")
+    VAR __Text = FORMAT(COALESCE(__Value, 0), "#,##0")
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
+        __CurrencySymbol &
         IF(
-            ISBLANK(__Value),
-            "-",
-            __CurrencySymbol & FORMAT(__Value, "#,##0")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     __CurrencySymbol & IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
+        // )
 ```
 
 ### 4.41 Label & PT Table EOH Amt Value（当期期末库存金额）
@@ -1544,18 +1826,32 @@ Label & PT Table EOH Amt Display =
 // 度量值: Label & PT Table EOH Amt Display
 // 中文名: 当期期末库存金额显示
 // Display Folder: Label & Product Type Inventory Structure\Formatting
-// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；BLANK 显示 "-"
+// 用途: currency 格式化（币种符号 + 千分位整数，符号由币种切片器决定）；BLANK 按 0 显示（原空值写法以注释保留）
 // 依赖: [Label & PT Table EOH Amt Value], Slicer_Currency_Selection[Currency_Symbol]
 // 数据格式: 币种符号 & #,##0（如 ¥1,000 / $1,000）
 // ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 币种符号 & 0
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
     VAR __Value = [Label & PT Table EOH Amt Value]
     VAR __CurrencySymbol = SELECTEDVALUE(Slicer_Currency_Selection[Currency_Symbol], "¥")
+    VAR __Text = FORMAT(COALESCE(__Value, 0), "#,##0")
     RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
+        __CurrencySymbol &
         IF(
-            ISBLANK(__Value),
-            "-",
-            __CurrencySymbol & FORMAT(__Value, "#,##0")
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
         )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     __CurrencySymbol & IF(__Value < 0 && NOT CONTAINSSTRING(__Text, "-"), "-" & __Text, __Text)
+        // )
 ```
 
 ### 4.43 Label & PT Table Row IsVisible（行可见性判定）
@@ -1600,6 +1896,254 @@ RETURN
 - **比较符号**：销售额用 `<> 0`（负值净销售的行也保留），库存数量用 `> 0`（库存为 0 或负值的行不因库存保留），按业务给定条件实现
 - **配置方式**：主视图表格视觉对象级别筛选器加入 `[Label & PT Table Row IsVisible] = 1`；不要拆成两张筛选卡片，多张卡片之间是「并且」关系
 
+### 4.44 Label & PT Table SLS Amt LP Value（LP 销售金额，内部引用）
+
+```dax
+Label & PT Table SLS Amt LP Value =
+// ========================================
+// 度量值: Label & PT Table SLS Amt LP Value
+// 中文名: LP 销售金额（金额同比的 LP 基线）
+// Display Folder: Label & Product Type Inventory Structure\Base Metrics
+// 用途: 仅供 [Label & PT Table SLS Amt vs LP Value] 引用的基线金额，
+//       不直接进视觉对象、不做 Display
+// 依赖: Slicer_Time_Frame_Min_Last[TimeFrame_Min] / Slicer_Time_Frame_Max_Last[TimeFrame_Max]
+//       Slicer_Currency_Selection[Currency_ExchangeRate]
+// 口径: Last Period 区间 sum(net_sales_amt)；行级聚合（行维度筛选 + 外部切片器经关系
+//       自动传导），无占比分母；时间范围与商品维度取数方式同 LP SLS Amt% 的分子（§4.3）
+// 商品维度: 上年同季——Last Period 按事实表 product_type_prev 取数，不用 product_type；
+//       切片器选中值必须在移除筛选【之前】的上下文捕获；行维度为 product_type 时
+//       VALUES 即当前行值，该行自动按「上一季」取数（行 FA26 → 去年 FA25）
+// 币种: 与 [Label & PT Table SLS Amt Value] 一样 ÷ Currency_ExchangeRate，
+//       保证金额同比的两期金额为同一币种（RMB 汇率 = 1 时换算前后值相同）
+// 数据底表: a02_e2e_product_performance_sales_summary_d
+// ========================================
+
+// ── Last Period 时间区间（vs LP 基线）──
+VAR __PeriodMin_LP = SELECTEDVALUE(Slicer_Time_Frame_Min_Last[TimeFrame_Min])
+VAR __PeriodMax_LP = SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Max])
+
+// ── 币种汇率（RMB = 1；USD 动态取自数仓汇率表）──
+VAR __ExchangeRate = SELECTEDVALUE(Slicer_Currency_Selection[Currency_ExchangeRate], 1)
+
+// ── 商品维度（上年同季）：切片器选中值 ──
+// 必须在移除筛选【之前】的上下文捕获：下方 CALCULATE 内已 REMOVEFILTERS('Slicer_Product_Type')，
+// 在其内部取 VALUES 会还原成全表值，等于没有过滤
+VAR __SelectedProductType = VALUES('Slicer_Product_Type'[product_type])
+
+// ── 上期商品过滤器 ──
+VAR __PrevFilter_Sales =
+    FILTER(
+        ALL('a02_e2e_product_performance_sales_summary_d'[product_type_prev]),
+        'a02_e2e_product_performance_sales_summary_d'[product_type_prev] IN __SelectedProductType
+    )
+
+// ── 当前行维度值 Last Period 净销售金额（上年同季，原始 CNY）──
+// REMOVEFILTERS 解除切片器经 1:N 关系对事实表 product_type 的筛选（不解除则与
+// product_type_prev 条件同时生效，几乎无数据）；其余行维度筛选经关系照常保留
+VAR __BaseValue =
+    CALCULATE(
+        SUM('a02_e2e_product_performance_sales_summary_d'[net_sales_amt]),
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Sales,
+        'a02_e2e_product_performance_sales_summary_d'[data_date] >= __PeriodMin_LP,
+        'a02_e2e_product_performance_sales_summary_d'[data_date] <= __PeriodMax_LP
+    )
+
+RETURN
+    DIVIDE(__BaseValue, __ExchangeRate)   // BLANK ÷ 汇率 = BLANK（Last Period 无销售数据返回空）
+```
+
+### 4.45 Label & PT Table EOH Amt LP Value（LP 期末库存金额，内部引用）
+
+```dax
+Label & PT Table EOH Amt LP Value =
+// ========================================
+// 度量值: Label & PT Table EOH Amt LP Value
+// 中文名: LP 期末库存金额（金额同比的 LP 基线）
+// Display Folder: Label & Product Type Inventory Structure\Base Metrics
+// 用途: 仅供 [Label & PT Table EOH Amt vs LP Value] 引用的基线金额，
+//       不直接进视觉对象、不做 Display
+// 依赖: Slicer_Time_Frame_Max_Last[TimeFrame_Max]
+//       Slicer_Currency_Selection[Currency_ExchangeRate]
+// 口径: LP 期末快照日（Max_Last 表 TimeFrame_Max）单日 sum(msrp_inv_amt)；
+//       行级聚合，无占比分母；期末时点与商品维度取数方式同 LP EOH Amt% 的分子（§4.8）
+// 商品维度: 上年同季——按事实表 product_type_prev 取数，不用 product_type
+// 币种: 与 [Label & PT Table EOH Amt Value] 一样 ÷ Currency_ExchangeRate，
+//       保证金额同比的两期金额为同一币种
+// 说明: inv 表无 platform / shop_name 字段，本指标不受渠道筛选影响；
+//       期末时点只取快照日单日，对区间求和会重复计数库存
+// 数据底表: a02_e2e_product_performance_inv_summary_d
+// ========================================
+
+// ── 期末日期（LP）：end period LP 最后一天 = Max_Last 表 TimeFrame_Max（直接单日过滤）──
+VAR __EndPeriodDate_LP = SELECTEDVALUE(Slicer_Time_Frame_Max_Last[TimeFrame_Max])
+
+// ── 币种汇率（RMB = 1；USD 动态取自数仓汇率表）──
+VAR __ExchangeRate = SELECTEDVALUE(Slicer_Currency_Selection[Currency_ExchangeRate], 1)
+
+// ── 商品维度（上年同季）：切片器选中值 ──
+// 必须在移除筛选【之前】的上下文捕获：下方 CALCULATE 内已 REMOVEFILTERS('Slicer_Product_Type')
+VAR __SelectedProductType = VALUES('Slicer_Product_Type'[product_type])
+
+// ── 上期商品过滤器（库存侧 inv 表）──
+VAR __PrevFilter_Inv =
+    FILTER(
+        ALL('a02_e2e_product_performance_inv_summary_d'[product_type_prev]),
+        'a02_e2e_product_performance_inv_summary_d'[product_type_prev] IN __SelectedProductType
+    )
+
+// ── 当前行维度值 LP 期末库存金额（LP 快照日单日值，上年同季，原始 CNY）──
+VAR __BaseValue =
+    CALCULATE(
+        SUM('a02_e2e_product_performance_inv_summary_d'[msrp_inv_amt]),
+        REMOVEFILTERS('Slicer_Product_Type'),
+        __PrevFilter_Inv,
+        'a02_e2e_product_performance_inv_summary_d'[data_date] = __EndPeriodDate_LP
+    )
+
+RETURN
+    DIVIDE(__BaseValue, __ExchangeRate)   // BLANK ÷ 汇率 = BLANK（LP 快照日无库存数据返回空）
+```
+
+### 4.46 Label & PT Table SLS Amt vs LP Value（销售金额 vs LP 金额同比）
+
+```dax
+Label & PT Table SLS Amt vs LP Value =
+// ========================================
+// 度量值: Label & PT Table SLS Amt vs LP Value
+// 中文名: 销售金额 vs LP（金额同比）
+// Display Folder: Label & Product Type Inventory Structure\Base Metrics
+// 用途: 本期销售金额 / 同期（LP）销售金额 − 1（原始比率，Display 层格式化为整数百分比）；
+//       与 SLS Amt% vs LP（占比差值，bp）并列展示，是占比分子的金额同比
+// 依赖: [Label & PT Table SLS Amt Value]（§4.39）、
+//       [Label & PT Table SLS Amt LP Value]（§4.44）
+// 边界: 同期为 0 或空 → BLANK()（含双零 / 双空）；本期为 0 或空且同期有值 → -1
+// ========================================
+    VAR __ThisAmt = [Label & PT Table SLS Amt Value]
+    VAR __BaseAmt = [Label & PT Table SLS Amt LP Value]
+
+    RETURN
+        IF(
+            ISBLANK(__BaseAmt) || __BaseAmt = 0,
+            BLANK(),
+            IF(
+                ISBLANK(__ThisAmt) || __ThisAmt = 0,
+                -1,
+                DIVIDE(__ThisAmt, __BaseAmt) - 1
+            )
+        )
+```
+
+### 4.47 Label & PT Table EOH Amt vs LP Value（期末库存金额 vs LP 金额同比）
+
+```dax
+Label & PT Table EOH Amt vs LP Value =
+// ========================================
+// 度量值: Label & PT Table EOH Amt vs LP Value
+// 中文名: 期末库存金额 vs LP（金额同比）
+// Display Folder: Label & Product Type Inventory Structure\Base Metrics
+// 用途: 本期期末库存金额 / 同期（LP）期末库存金额 − 1（原始比率，Display 层格式化为整数百分比）；
+//       双期各自取 end period / end period LP 范围最后快照日的单日时点值；
+//       与 EOH Amt% vs LP（占比差值，bp）并列展示，是占比分子的金额同比
+// 依赖: [Label & PT Table EOH Amt Value]（§4.41）、
+//       [Label & PT Table EOH Amt LP Value]（§4.45）
+// 边界: 同期为 0 或空 → BLANK()（含双零 / 双空）；本期为 0 或空且同期有值 → -1
+// ========================================
+    VAR __ThisAmt = [Label & PT Table EOH Amt Value]
+    VAR __BaseAmt = [Label & PT Table EOH Amt LP Value]
+
+    RETURN
+        IF(
+            ISBLANK(__BaseAmt) || __BaseAmt = 0,
+            BLANK(),
+            IF(
+                ISBLANK(__ThisAmt) || __ThisAmt = 0,
+                -1,
+                DIVIDE(__ThisAmt, __BaseAmt) - 1
+            )
+        )
+```
+
+### 4.48 Label & PT Table SLS Amt vs LP Display（销售金额 vs LP 显示）
+
+```dax
+Label & PT Table SLS Amt vs LP Display =
+// ========================================
+// 度量值: Label & PT Table SLS Amt vs LP Display
+// 中文名: 销售金额 vs LP 显示
+// Display Folder: Label & Product Type Inventory Structure\Formatting
+// 用途: percent_0dp 格式化（百分比整数，负数自带负号）；BLANK 按 0 显示（原空值写法以注释保留）
+// 依赖: [Label & PT Table SLS Amt vs LP Value]
+// 数据格式: #,##0%（如 12%、-8%）
+// ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 0%
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
+    VAR __Value = [Label & PT Table SLS Amt vs LP Value]
+    VAR __Format = "#,##0%"
+    VAR __Text = FORMAT(COALESCE(__Value, 0), __Format)
+    RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
+        IF(
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
+        )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     IF(
+        //         // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+        //         __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+        //         "-" & __Text,
+        //         __Text
+        //     )
+        // )
+```
+
+### 4.49 Label & PT Table EOH Amt vs LP Display（期末库存金额 vs LP 显示）
+
+```dax
+Label & PT Table EOH Amt vs LP Display =
+// ========================================
+// 度量值: Label & PT Table EOH Amt vs LP Display
+// 中文名: 期末库存金额 vs LP 显示
+// Display Folder: Label & Product Type Inventory Structure\Formatting
+// 用途: percent_0dp 格式化（百分比整数，负数自带负号）；BLANK 按 0 显示（原空值写法以注释保留）
+// 依赖: [Label & PT Table EOH Amt vs LP Value]
+// 数据格式: #,##0%（如 12%、-8%）
+// ========================================
+// 空值显示有两套写法，二选一：启用一套时另一套保持注释
+// 方案一（当前启用）：空值按 0 显示，输出 0%
+// 方案二（停用）：空值显示 "-"，启用时注释掉方案一并放开方案二
+// 极小负值: 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上负号（两套写法均保留）
+    VAR __Value = [Label & PT Table EOH Amt vs LP Value]
+    VAR __Format = "#,##0%"
+    VAR __Text = FORMAT(COALESCE(__Value, 0), __Format)
+    RETURN
+        // ── 方案一（启用）：空值按 0 显示 ──
+        IF(
+            // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+            __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+            "-" & __Text,
+            __Text
+        )
+        // ── 方案二（停用）：空值显示 "-" ──
+        // IF(
+        //     ISBLANK(__Value),
+        //     "-",
+        //     IF(
+        //         // 负数四舍五入后为 0 时 FORMAT 不输出负号，这里补上
+        //         __Value < 0 && NOT CONTAINSSTRING(__Text, "-"),
+        //         "-" & __Text,
+        //         __Text
+        //     )
+        // )
+```
+
 | #  | 度量值                                                | 指标类型              | 用于视觉对象                          |
 | -- | ----------------------------------------------------- | --------------------- | ------------------------------------- |
 | 1  | Label & PT Table SLS Amt% Value / Display             | percent_0dp           | 主视图表格                            |
@@ -1623,8 +2167,13 @@ RETURN
 | 19 | Label & PT Table SLS Amt Value / Display              | currency              | 主视图表格                            |
 | 20 | Label & PT Table EOH Amt Value / Display              | currency              | 主视图表格                            |
 | 21 | Label & PT Table Row IsVisible                       | 1 / 0（行过滤）       | 主视图表格（视觉对象级别筛选 = 1）    |
+| 22  | Label & PT Table SLS Amt LP Value（§4.44）           | 金额（中间值）        | 仅被 SLS Amt vs LP 引用                |
+| 23  | Label & PT Table EOH Amt LP Value（§4.45）           | 金额（中间值）        | 仅被 EOH Amt vs LP 引用                |
+| 24  | Label & PT Table SLS Amt vs LP Value / Display       | percent_0dp（金额同比） | 主视图表格                            |
+| 25  | Label & PT Table EOH Amt vs LP Value / Display       | percent_0dp（金额同比） | 主视图表格                            |
 
 - 全部度量值存放于 `_Measures` 隐藏表；Display Folder：`Label & Product Type Inventory Structure\Base Metrics`（Value 层）与 `Label & Product Type Inventory Structure\Formatting`（Display 层）；行过滤度量 `Label & PT Table Row IsVisible` 存放于 `Label & Product Type Inventory Structure\Visual Filters`
+- #22 / #23 两个 LP 金额度量仅内部引用、不做 Display、不进视觉对象；全部 Display 度量值空值按 0 显示，原空值写法以注释保留在度量内
 
 ---
 
@@ -1636,8 +2185,8 @@ RETURN
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 视觉对象类型       | 表格                                                                                                                                                                                                    |
 | 行                 | Slicer_ 六维度字段之一（六选一，切换时替换行区域字段；子模块一切 Label，子模块三切 Product Type，其余维度两视图均可切）                                                                                 |
-| 值列（按口径顺序） | SLS Amt% Display → EOH Amt% Display → SLS Amt% vs LP Display → EOH Amt% vs LP Display → SLS Amt Display → EOH Amt Display → SLS Unit Display → EOH Unit Display → YTD ST% Display → MD Display |
-| 列标题             | 按口径指标名（SLS Amt% / EOH Amt% / SLS Amt% vs LP / EOH Amt% vs LP / SLS Amt / EOH Amt / SLS Unit / EOH Unit / YTD ST% / MD）                                                                          |
+| 值列（按口径顺序） | SLS Amt% Display → EOH Amt% Display → SLS Amt% vs LP Display → EOH Amt% vs LP Display → SLS Amt vs LP Display → EOH Amt vs LP Display → SLS Amt Display → EOH Amt Display → SLS Unit Display → EOH Unit Display → YTD ST% Display → MD Display |
+| 列标题             | 按口径指标名（SLS Amt% / EOH Amt% / SLS Amt% vs LP / EOH Amt% vs LP / SLS Amt vs LP / EOH Amt vs LP / SLS Amt / EOH Amt / SLS Unit / EOH Unit / YTD ST% / MD）                                                                          |
 | 排序               | 口径未定义排序规则，默认按行维度值排序；如需按值排序可对相应值列排序                                                                                                                                    |
 | 总计               | 若开启，行为见 §1.2（汇总语义正确）                                                                                                                                                                    |
 | 视觉对象级别筛选   | `Label & PT Table Row IsVisible = 1`（§4.43）：隐藏当期无销售金额且期末库存数量 ≤ 0 的行；条件之间是「或者」关系，需合并在该度量值内判断，不要拆成多张筛选卡片                                   |
@@ -1778,7 +2327,8 @@ FULL OUTER JOIN __inv i ON s.label = i.label
 
 - 将 7.1 / 7.2 的时间范围替换为 Last Period（Min_Last / Max_Last 表 TimeFrame_Min / TimeFrame_Max；期末时点用 Max_Last 表范围）重跑，得 LP 侧占比；差值（this − last）×10000 与 bp 列对比
 - LP 侧商品条件为 `product_type_prev IN（切片器选中值）`（上年同季），与 TY 侧的 `product_type IN（切片器选中值）` 是两组不同条件，SQL 核对时不可合并
-- 边界对齐：任一期无数据的维度值，Power BI vs LP 显示 "-"（Value 层 BLANK）
+- 边界对齐：任一期无数据的维度值，占比 vs LP 的 Value 层为 BLANK，Display 显示 0bp
+- 金额同比（SLS Amt vs LP / EOH Amt vs LP）：`SLS_Amt_vs_LP` / `EOH_Amt_vs_LP` 列输出原始比率（×100 即百分比）；LP 金额为上年同季口径（与占比 vs LP 的 LP 侧同一组取数条件）；同期金额 NULL 或 0 输出 NULL，本期金额 NULL 或 0 且同期有值输出 −1
 
 ### 7.6 交叉视图金额类附属（Cross Label / Cross PT 的 SLS Amt、EOH Amt）
 
@@ -1807,8 +2357,8 @@ GROUP BY brand, product_type
 5. **ALLSELECTED 六维度表整表机制**：行维度六选一，其余五个未上行维度表的 ALLSELECTED 为无操作；ALLSELECTED 仅移除视觉对象内部筛选、保留外部切片器筛选，与 REMOVEFILTERS（连外部筛选一并移除）的语义差异是分母正确性的关键。**必须整表移除而不能只移除值列**：值列配置「按列排序」后，视觉对象查询经 auto-existence（同表共存）把排序列隐式并入 GroupBy 并合并为表粒度组合筛选；只移除值列时排序列筛选独自存活，排序键与业务值 1:1（Sort 表内唯一），1:1 反推等价于原值筛选，维度表仍被钉在当前行，分母与分子聚合范围重合 → 占比恒 100%（1:1 的指纹；Sort 不唯一则占比异常但非恒 100%）
 6. **行字段必须从 Slicer_ 维度表拉取**：行筛选直接落在维度表字段上，ALLSELECTED(维度表字段) 才能正确移除；若误用事实表字段（如 sales[brand]）作行字段，维度表字段上无视觉对象内部筛选，ALLSELECTED 为无效操作，事实表字段的行筛选不被移除，占比恒 100%
 7. **交叉视图度量值专用性**：Cross Label / Cross PT 度量值分别绑定对应柱形图（x 轴基数维度筛选是分母机制的组成部分）；在无基数维度筛选的上下文中复用时，分母退化为全量占比（等同主视图口径），勿跨视觉对象混用
-8. **MD 空值保护**：吊牌金额（msrp_net_sales_amt）空或 0 时返回 BLANK（显示 "-"），避免 1 − BLANK() = 1（即 100% 折扣）失真；**MD 分子为 net_sales_amt（销售额口径，业务确认），原 md_net_sales_amt 分子口径停用**（底表字段本身保留，另处沿用）
-9. **vs LP 空值规则**：任一期占比为 BLANK 时差值返回 BLANK（显示 "-"），避免单侧缺失产生失真差值；×10000 转 bp 在 Display 层实现，Value 层差值保持原始小数可复用
+8. **MD 空值保护**：吊牌金额（msrp_net_sales_amt）空或 0 时返回 BLANK（Display 显示 0%），避免 1 − BLANK() = 1（即 100% 折扣）失真；**MD 分子为 net_sales_amt（销售额口径，业务确认），原 md_net_sales_amt 分子口径停用**（底表字段本身保留，另处沿用）
+9. **vs LP 空值规则**：任一期占比为 BLANK 时差值返回 BLANK（Display 显示 0bp），避免单侧缺失产生失真差值；×10000 转 bp 在 Display 层实现，Value 层差值保持原始小数可复用
 10. **主视图总计行**：占比类总计 = 100%（分子分母同范围）、数量类总计 = 全量合计、YTD ST% / MD 总计 = 全量分子分母重算，均为汇总语义下的正确行为
 11. **币种**：主视图占比 / 数量 / 比率类指标分子分母同表同币种（底表 CNY），不受币种切片器影响，无需汇率换算；金额类指标（主视图 SLS Amt / EOH Amt 与交叉视图金额类附属 Cross Label / Cross PT 的 SLS Amt、EOH Amt）按 currency 口径处理——Value 层 ÷ Currency_ExchangeRate 换算为当前币种（RMB 汇率 = 1 时换算前后值相同），Display 层拼接 Currency_Symbol（`#,##0`）
 12. **口径与语法**：口径文档中定义的所有指标必须遵守其数据类型与数据格式，与解决方案存在争议时一切以口径文档为准；DAX 文本常量使用双引号，单引号仅用于表名，列名使用方括号，例如：`[md_type] = "FP"`
@@ -1821,8 +2371,15 @@ GROUP BY brand, product_type
     - **未选 / 全选切片器**：LP 基线只统计 product_type_prev 落在切片器表值域内的行，product_type 为空的行、最新一季在 Last Period 已有销售的行（prev = 下一季名称，不在切片器表内）不计入；差异与备选方案见 `待业务确认事项_product_type上年同季口径.md`。
     - **不受影响的指标**：SLS Amt% / EOH Amt% / SLS Unit / EOH Unit / SLS Amt / EOH Amt / YTD ST% / MD 仍按 product_type 经关系自动筛选，本次未改动。度量名称不变。
 16. **主视图行过滤**：主视图表格视觉对象级别筛选 `[Label & PT Table Row IsVisible] = 1`（§4.43），判断条件为 `[Label & PT Table SLS Amt Value] <> 0 OR [Label & PT Table EOH Unit Value] > 0`：
-    - **隐藏范围**：整行为空、整行为 0、有 0 有空的行都被隐藏；保留行内的空值仍由各 Display 度量值显示 "-"，0 显示 0。
-    - **与自动隐藏的区别**：表格只会在整行全部度量为空时自动隐藏，值为 0 的行不会被隐藏；空值显示为 "-"（文本）后自动隐藏不再生效，所以行的显示与否由行过滤度量值控制。
+    - **隐藏范围**：整行为空、整行为 0、有 0 有空的行都被隐藏；保留行内的空值由各 Display 度量值按 0 显示。
+    - **与自动隐藏的区别**：表格只会在整行全部度量为空时自动隐藏，值为 0 的行不会被隐藏；空值显示为 0 后自动隐藏不再生效，所以行的显示与否由行过滤度量值控制。
     - **条件外的指标**：判断条件只包含 SLS Amt 与 EOH Unit，其余指标不参与判断。这两个指标为 0 或为空的行，即使 YTD ST%、MD 等比率类指标有值，也会被隐藏。
     - **与 IsEmpty 系列的关系**：`Label & Product Dimensions Table IsEmpty`（§4.37）只判断是否为空，与行过滤度量值的隐藏范围不同；主视图表格二者选用其一，同时挂上时两张卡片为「并且」关系，结果以隐藏范围大的本度量值为准。
     - **计算组兼容**：比较前用 `ISNUMBER` 判断，视觉对象挂载「空值变横杠」计算组时结果同样正确。
+17. **空值显示 0 在 Display 层处理，Value 层保持 BLANK**：主视图表格与交叉柱形图使用的全部 Display 度量值（占比、占比 vs LP、金额、数量、YTD ST%、MD）用 `COALESCE(__Value, 0)` 把空值按自身格式输出 0（0% / 0bp / 0 / 币种符号 & 0），原空值写法以注释保留：
+    - **每个 Display 度量值内保留两套写法**：当前启用「空值显示 0」；原写法（主视图为 "-"，交叉视图为 BLANK()）整体以 `//` 注释保留，后续需求变动时注释掉一套、放开另一套即可切换。
+    - **极小负值**：每个 Display 度量值都带补负号判断——负数四舍五入后为 0 时 FORMAT 不输出负号，判断 `__Value < 0` 且文本不含 "-" 时在文本前补负号（显示 -0% / -0bp / -0），两套写法中均保留该判断；空值不满足小于 0 的条件，仍显示 0。
+    - **不改 Value 层的原因**：`Label & Product Dimensions IsEmpty`（§4.35）等度量值用 `ISBLANK` 判断展示指标的 Value，Value 补 0 后判定失效；占比 vs LP 与金额同比的「同期无数据」需要在 Value 层保持 BLANK。
+    - **页面直接使用 Value 度量值时**：空值可在视觉对象的列上设置为 0，或由视觉对象上的计算组 `COALESCE(SELECTEDMEASURE(), 0)` 处理，计算组按度量值自身格式输出 0；当前使用计算组，Display 度量值本身不返回空值，两者可同时生效。
+    - **交叉柱形图的影响**：交叉视图 Display 原写法对空值返回 BLANK()，空值数据点不显示；当前启用「空值显示 0」后，原先无数据的交叉组合会以 0 显示在图上，如需恢复不显示，切换为注释保留的 BLANK() 写法。
+18. **金额同比与占比差值并列**：`SLS Amt% vs LP` / `EOH Amt% vs LP`（占比差值，bp，逻辑未改动）之后新增 `SLS Amt vs LP` / `EOH Amt vs LP`（金额同比，整数百分比）；金额同比直接复用主视图 `SLS Amt Value` / `EOH Amt Value` 作为本期金额，同期金额为新增的 `SLS Amt LP Value`（§4.44）/ `EOH Amt LP Value`（§4.45），两期金额均除以当前汇率，币种选择不影响比值。四个度量为全新度量名，需在 `_Measures` 表内新建（Value 放 Base Metrics，Display 放 Formatting）。验证：切换 Last Period 切片器，金额同比随两期金额变化；本期无销售但同期有金额的行显示 -100%；同期无金额的行显示 0%

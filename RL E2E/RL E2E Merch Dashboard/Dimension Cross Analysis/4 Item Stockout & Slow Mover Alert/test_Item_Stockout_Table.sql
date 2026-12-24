@@ -68,6 +68,11 @@
 --      无对应表行 → NULL（对齐 DAX BLANK，PBI 显示 "-"）
 --   7. 金额输出 RMB 原始值（PBI Value 层 ÷ Currency_ExchangeRate，RMB
 --      汇率 = 1 时直接对比；Display 层拼接币种符号 #,##0）；AUR 同
+--   ※ 空值显示对应（PBI 侧规则，SQL 逻辑不变仍输出 NULL）：数值类 Value 空值
+--      返回 0（表格绑定 Value + 三段数字格式）；文本类
+--      （Alert / Available Sizes / 属性列）空值返回 "-"；金额类
+--      （SLS Amt / AUR / Price / MD Price）的 Display 空值显示 币种符号 & 0。
+--      对数时 SQL 的 NULL 对应 PBI 的 0、币种符号 & 0 或 "-"
 --   8. MD 空值行为：行级乘积任一字段 NULL 的行不计入分子分母
 --      （CASE 拦截对齐 DAX SUMX IF）；分母为 0 或任一侧 NULL → 输出
 --      NULL（对齐 DAX 显式拦截，避免 1 - NULL = 1 虚高 100%）
@@ -80,7 +85,7 @@
 --      weeks_cover 字段直读——取快照日该主键的值，防御性 MAX（SPU/SKU + day
 --      不保证唯一行，单行时 MAX = 行值；SPU 段 inv_agg 整体改 GROUP BY +
 --      MAX 对齐 DAX 标量聚合语义）；v2.5 近四周日均分母计算废止；快照日无
---      对应表行 / 字段 NULL → NULL（对齐 DAX BLANK，PBI 显示 "-"）
+--      对应表行 / 字段 NULL → NULL（对齐 DAX BLANK，PBI Value 按空值规则显示 0）
 --  10. Rank = DENSE_RANK() OVER (ORDER BY sls_amt_this DESC, 主键 ASC)
 --      ——两键决胜对齐 PBI Rank（金额降序 + 主键字母序，名次唯一，
 --      Top 100 恰好 100 行）；ORDER BY + LIMIT 100 对齐 PBI 表格行集与
