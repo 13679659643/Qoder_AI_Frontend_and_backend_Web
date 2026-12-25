@@ -1,14 +1,15 @@
 -- ============================================================
 -- 文件: KPI by Platform_SQL验证.sql
--- 用途: 验证 KPI by Platform 矩阵 15 个指标的 DAX 计算结果
+-- 用途: 验证 KPI by Platform 矩阵 18 个指标的 DAX 计算结果
 -- 口径来源: 口径文档/KPI Progress.md 子模块五：KPI by Platform
 -- 测试参数:
 --   本期时间: 2026-01-01 ~ 2026-07-14
 --   同期时间: 2025-01-01 ~ 2025-07-14（往前推一年）
 --   trans_cycle: T+1
 --   分组维度: store_name（含 Total 汇总行）
--- 指标分组（5 组 × 3 列 + 1 组 Total 行验证 = 6 组 SQL）:
+-- 指标分组（6 组 × 3 列 + 1 组 Total 行验证 = 7 组 SQL）:
 --   第1组: Media Cost Rate（费比）          — customer_type='ALL'
+--   第1-2组: Media Cost Rate (Exclude Refund)（剔除红包费比）— customer_type='ALL'
 --   第2组: Media Cost（媒体花费）            — customer_type='ALL'
 --   第3组: ± Accel cost MOB% vs. store SLS MOB% — customer_type='ALL', framework 区分
 --   第4组: Media Contribution to New Cust%   — customer_type='NEW'
@@ -59,6 +60,63 @@ SELECT
     (SUM(cur_cost) / NULLIF(SUM(cur_sls), 0) - SUM(lp_cost) / NULLIF(SUM(lp_sls), 0)) 
         / NULLIF(SUM(lp_cost) / NULLIF(SUM(lp_sls), 0), 0)                     AS yoy_pct
 FROM base;
+
+
+-- ════════════════════════════════════════════════════════════
+-- 第1-2组：Media Cost Rate (Exclude Refund)（剔除红包费比）
+-- 口径: (cost_amt - red_packet - rebate) / net_sales_amt
+-- 筛选: customer_type='ALL', page_type=1, trans_cycle='T+1'（与第1组相同）
+-- 指标: Media Cost Rate (Exclude Refund)(本期) / LP(同期) / YOY%（差值 = 本期 - 同期）
+-- ════════════════════════════════════════════════════════════
+
+WITH base AS (
+    -- 按 store_name 分组聚合本期与同期的基础值
+    SELECT 
+        store_name,
+        -- 本期聚合（2026-01-01 ~ 2026-07-14）
+        SUM(CASE WHEN data_date BETWEEN '2026-01-01' AND '2026-07-14' THEN cost_amt ELSE 0 END)       AS cur_cost,
+        SUM(CASE WHEN data_date BETWEEN '2026-01-01' AND '2026-07-14' THEN red_packet ELSE 0 END)     AS cur_red_packet,
+        SUM(CASE WHEN data_date BETWEEN '2026-01-01' AND '2026-07-14' THEN rebate ELSE 0 END)       AS cur_rebate,
+        SUM(CASE WHEN data_date BETWEEN '2026-01-01' AND '2026-07-14' THEN net_sales_amt ELSE 0 END) AS cur_sls,
+        -- 同期聚合（2025-01-01 ~ 2025-07-14）
+        SUM(CASE WHEN data_date BETWEEN '2025-01-01' AND '2025-07-14' THEN cost_amt ELSE 0 END)       AS lp_cost,
+        SUM(CASE WHEN data_date BETWEEN '2025-01-01' AND '2025-07-14' THEN red_packet ELSE 0 END)     AS lp_red_packet,
+        SUM(CASE WHEN data_date BETWEEN '2025-01-01' AND '2025-07-14' THEN rebate ELSE 0 END)         AS lp_rebate,
+        SUM(CASE WHEN data_date BETWEEN '2025-01-01' AND '2025-07-14' THEN net_sales_amt ELSE 0 END) AS lp_sls
+    FROM `indep_rl_ads`.`a05_e2e_paid_media_summary_d`
+    WHERE customer_type = 'ALL'
+      AND page_type = 1
+      AND trans_cycle = 'T+1'
+      AND data_date BETWEEN '2025-01-01' AND '2026-07-14'
+    GROUP BY store_name
+),
+calc AS (
+    -- 剔除红包口径的花费 = cost_amt - red_packet - rebate
+    SELECT 
+        store_name,
+        cur_cost - cur_red_packet - cur_rebate AS cur_cost_ex,
+        lp_cost  - lp_red_packet  - lp_rebate  AS lp_cost_ex,
+        cur_sls,
+        lp_sls
+    FROM base
+)
+-- 明细行：按 store_name 分组
+SELECT 
+    store_name                                              AS store_name,
+    cur_cost_ex / NULLIF(cur_sls, 0)                        AS media_cost_rate_ex_current,   -- 本期 Media Cost Rate (Exclude Refund)
+    lp_cost_ex  / NULLIF(lp_sls, 0)                         AS media_cost_rate_ex_vslp,     -- 同期 Media Cost Rate (Exclude Refund) LP
+    cur_cost_ex / NULLIF(cur_sls, 0) - lp_cost_ex / NULLIF(lp_sls, 0)
+                                                            AS yoy_diff                     -- YOY% = 本期 - 同期（差值，DAX 显示时转 bp）
+FROM calc
+UNION ALL
+-- Total 汇总行：所有店铺合计
+SELECT 
+    'Total'                                                AS store_name,
+    SUM(cur_cost_ex) / NULLIF(SUM(cur_sls), 0)              AS media_cost_rate_ex_current,
+    SUM(lp_cost_ex)  / NULLIF(SUM(lp_sls), 0)               AS media_cost_rate_ex_vslp,
+    SUM(cur_cost_ex) / NULLIF(SUM(cur_sls), 0) - SUM(lp_cost_ex) / NULLIF(SUM(lp_sls), 0)
+                                                            AS yoy_diff
+FROM calc;
 
 
 -- ════════════════════════════════════════════════════════════
@@ -262,6 +320,18 @@ SELECT
     SUM(CASE WHEN data_date BETWEEN '2025-01-01' AND '2025-07-14' AND customer_type = 'ALL' THEN cost_amt ELSE 0 END)
         / NULLIF(SUM(CASE WHEN data_date BETWEEN '2025-01-01' AND '2025-07-14' AND customer_type = 'ALL' THEN net_sales_amt ELSE 0 END), 0) 
         AS g1_media_cost_rate_vslp,
+    
+    -- ─── 第1-2组：Media Cost Rate (Exclude Refund) ───
+    (SUM(CASE WHEN data_date BETWEEN '2026-01-01' AND '2026-07-14' AND customer_type = 'ALL' THEN cost_amt ELSE 0 END)
+     - SUM(CASE WHEN data_date BETWEEN '2026-01-01' AND '2026-07-14' AND customer_type = 'ALL' THEN red_packet ELSE 0 END)
+     - SUM(CASE WHEN data_date BETWEEN '2026-01-01' AND '2026-07-14' AND customer_type = 'ALL' THEN rebate ELSE 0 END))
+        / NULLIF(SUM(CASE WHEN data_date BETWEEN '2026-01-01' AND '2026-07-14' AND customer_type = 'ALL' THEN net_sales_amt ELSE 0 END), 0)
+        AS g1b_media_cost_rate_ex_current,
+    (SUM(CASE WHEN data_date BETWEEN '2025-01-01' AND '2025-07-14' AND customer_type = 'ALL' THEN cost_amt ELSE 0 END)
+     - SUM(CASE WHEN data_date BETWEEN '2025-01-01' AND '2025-07-14' AND customer_type = 'ALL' THEN red_packet ELSE 0 END)
+     - SUM(CASE WHEN data_date BETWEEN '2025-01-01' AND '2025-07-14' AND customer_type = 'ALL' THEN rebate ELSE 0 END))
+        / NULLIF(SUM(CASE WHEN data_date BETWEEN '2025-01-01' AND '2025-07-14' AND customer_type = 'ALL' THEN net_sales_amt ELSE 0 END), 0)
+        AS g1b_media_cost_rate_ex_vslp,
     
     -- ─── 第2组：Media Cost ───
     SUM(CASE WHEN data_date BETWEEN '2026-01-01' AND '2026-07-14' AND customer_type = 'ALL' THEN cost_amt ELSE 0 END) 

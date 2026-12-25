@@ -40,8 +40,8 @@
 | media_cost_rate | double | 媒体花费占比 |  | Media Cost rate | 0.045 | TM、JD：对应财月、对应平台的Media Cost rate； |
 | ALL：按对应财月汇总TM、JD的cost_amt和net_sales_amt后重算。 | indep_rl_view.bbi_upload_Traffic_plan | TM/JD：以TM为例，当 Date_M = 'FY27_01_Apr'、channel = 'TM'、KPI = 'Media Cost rate' 时取 FCST |  |  |  |  |
 | ALL：(TM cost_amt ＋ JD cost_amt) ÷ (TM net_sales_amt ＋ JD net_sales_amt) × 1.13 ÷ 1.06 |  | media_cost_rate | TRUE | media_cost_rate | TRUE |  |
-| media_cost_amt | decimal(19, 5) | 媒体花费金额 |  |  | NULL | 预留字段，当前不参与指标计算； |
-| TM、JD、ALL均为NULL。 | 固定值 | TM/JD/ALL：固定写入NULL |  | media_cost_amt | TRUE | media_cost_amt |
+| media_cost_amt | decimal(19, 5) | 媒体花费金额 |  | 剔除红包口径的 Cost Target（Month/Quarter 粒度） |  | 2026-12-25 更新：字段已回填，参与指标计算； |
+| 用于 KPI Progress > KPIs 的 #3 Cost ACH% 的 Cost Target（替代 cost_amt），#4 Cost vs SLS ACH% 随之派生 | 固定值 | TM/JD/ALL：已回填 |  | media_cost_amt | TRUE | media_cost_amt |
 | acceleration_cost_rate | double | acceleration花费占比 |  | Acceleration Cost% | 0.327 | TM、JD：对应财月、对应平台的Acceleration Cost%； |
 | ALL：按对应财月汇总TM、JD的acceleration_cost_amt和cost_amt后重算。 | indep_rl_view.bbi_upload_Traffic_plan | TM/JD：以TM为例，当 Date_M = 'FY27_01_Apr'、channel = 'TM'、KPI = 'Acceleration Cost%' 时取 FCST |  |  |  |  |
 | ALL：(TM acceleration_cost_amt ＋ JD acceleration_cost_amt) ÷ (TM cost_amt ＋ JD cost_amt) |  | acceleration_cost_rate | TRUE | acceleration_cost_rate | TRUE |  |
@@ -91,8 +91,8 @@
 | year_media_cost_rate | double | 媒体花费占比 |  | Media Cost rate | 0.105 | TM、JD：对应FY、对应平台的Media Cost rate；年度取值规则同year_cost_amt。 |
 | ALL：ALL year_media_cost_rate ＝ (TM year_cost_amt ＋ JD year_cost_amt) ÷ (TM year_net_sales_amt ＋ JD year_net_sales_amt) × 1.13 ÷ 1.06。 | indep_rl_view.bbi_upload_Traffic_plan | TM/JD：以TM为例，当 Date_M = 'FY27'、channel = 'TM'、KPI = 'Media Cost rate' 时取 FCST |  |  |  |  |
 | ALL：(TM year_cost_amt ＋ JD year_cost_amt) ÷ (TM year_net_sales_amt ＋ JD year_net_sales_amt) × 1.13 ÷ 1.06 |  | year_media_cost_rate | TRUE | year_media_cost_rate | TRUE |  |
-| year_media_cost_amt | decimal(19, 5) | 媒体花费金额 |  |  | NULL | 预留字段，当前不参与指标计算； |
-| TM、JD、ALL均为NULL。 | 固定值 | TM/JD/ALL：固定写入NULL |  | year_media_cost_amt | TRUE | year_media_cost_amt |
+| year_media_cost_amt | decimal(19, 5) | 媒体花费金额 |  | 剔除红包口径的 Cost Target（Year 粒度） |  | 2026-12-25 更新：字段已回填，参与指标计算； |
+| 用于 KPI Progress > KPIs 的 #3 Cost ACH% 的 Cost Target（替代 year_cost_amt），#4 Cost vs SLS ACH% 随之派生；年度取值规则同 year_cost_amt | 固定值 | TM/JD/ALL：已回填 |  | year_media_cost_amt | TRUE | year_media_cost_amt |
 | year_acceleration_cost_rate | double | acceleration花费占比 |  | Acceleration Cost% | 0.301 | TM、JD：对应FY、对应平台的Acceleration Cost%；年度取值规则同year_cost_amt。 |
 | ALL：ALL year_acceleration_cost_rate ＝ (TM year_acceleration_cost_amt ＋ JD year_acceleration_cost_amt) ÷ (TM year_cost_amt ＋ JD year_cost_amt)。 | indep_rl_view.bbi_upload_Traffic_plan | TM/JD：以TM为例，当 Date_M = 'FY27'、channel = 'TM'、KPI = 'Acceleration Cost%' 时取 FCST |  |  |  |  |
 | ALL：(TM year_acceleration_cost_amt ＋ JD year_acceleration_cost_amt) ÷ (TM year_cost_amt ＋ JD year_cost_amt) |  | year_acceleration_cost_rate | TRUE | year_acceleration_cost_rate | TRUE |  |

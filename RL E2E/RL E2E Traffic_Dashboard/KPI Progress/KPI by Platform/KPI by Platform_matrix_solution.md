@@ -15,11 +15,11 @@
 实现"KPI by Platform"中国式矩阵效果：
 
 - **行**：店铺维度 Slicer_Store_Name[Store_ID]，复用已有店铺维度表
-- **列**：指标维度 'Dim_ColMetric_KPI by Platform'[Metric_Name]，15 个指标（Metric_ID 1~15）
+- **列**：指标维度 'Dim_ColMetric_KPI by Platform'[Metric_Name]，18 个指标（Metric_ID 1~18；16/17/18 为剔除红包费比组，按 Metric_Sort 排在 ID 3 与 4 之间）
 - **值**：SWITCH 动态路由，按 Metric_ID 分发到本期 / vs LP / YOY%
 - **口径**：一切以口径文档 KPI Progress.md 子模块五为准
 - **特殊要求**：
-  - YOY% 行后缀空格数不同（YOY% / YOY % / YOY  % / YOY   % / YOY    %）以区分同名指标
+  - YOY% 行后缀空格数不同（YOY% / YOY % / YOY  % / YOY   % / YOY    % / YOY     %）以区分同名指标
   - 总计行（非 ISINSCOPE）字体黑色 #252423、背景中米色 #E6D9C7
   - 其他行字体深灰 #5F6165、背景白色 #FFFFFF
   - 仅 YOY% 指标显示 SVG 图标（复用 KPI Breakdown Cell SVG Icon 设计）
@@ -35,7 +35,7 @@
 | 事实表   | a05_e2e_paid_media_summary_d                                                                                                                                                                               | 汇总指标（#31/#32/#34/#35）                 |
 | 事实表   | a05_e2e_paid_media_product_data_d                                                                                                                                                                          | 第二品类（#33，framework/mix_msg 筛选）     |
 | 事实表   | a03_e2e_customer_data_m                                                                                                                                                                                    | 全店新客（#34 分母，EXCEPT 差集 COUNTROWS） |
-| 关键字段 | data_date, platform, store_name, trans_cycle, customer_type, page_type, framework, mix_msg, cost_amt, net_sales_amt, media_member_cnt, media_cost_amt, user_id, net_pay_amt, is_member, lp_12m_net_pay_amt | 口径文档 KPI Progress.md 子模块五           |
+| 关键字段 | data_date, platform, store_name, trans_cycle, customer_type, page_type, framework, mix_msg, cost_amt, red_packet, rebate, net_sales_amt, media_member_cnt, media_cost_amt, user_id, net_pay_amt, is_member, lp_12m_net_pay_amt | 口径文档 KPI Progress.md 子模块五           |
 
 ### 2.2 维度表清单
 
@@ -50,15 +50,16 @@
 | trans_cycle 筛选器            | 1:N 关系 | → 事实表[trans_cycle]（模型自动筛选）                                                                                                                        | 用户需求                                   |
 | Dim_ColMetric_KPI by Platform | 断开维度 | SELECTEDVALUE 读取 Metric_ID, Metric_Format, IsCurrencyAmount                                                                                                 | KPI Progress/Dim_ColMetric_KPI by Platform |
 
-### 2.3 指标维度表（Dim_ColMetric_KPI by Platform）15 个指标
+### 2.3 指标维度表（Dim_ColMetric_KPI by Platform）18 个指标
 
 Dim_ColMetric_KPI by Platform =
 // ========================================
 // 表: Dim_ColMetric_KPI by Platform
 // 类型: 断开维度
-// 用途: KPIs by Platform 矩阵列维度（15 个指标行）
+// 用途: KPIs by Platform 矩阵列维度（18 个指标行）
 // 变更: 2026-06-24 扩展为分平台KPI矩阵列维度，包含各项费比、花费及新客指标
 //        2026-07-14 因 vs LP 与 YOY 视作独立指标行，合并原三列格式为单一 Metric_Format，并清洗格式命名
+//        2026-12-25 新增 Media Cost Rate (Exclude Refund) 三列（Metric_ID 16/17/18，Metric_Sort 35/36/37，排在 ID 3 与 4 之间；已有 Metric_ID 不变）
 //
 // 格式类型清单：
 //   currency              → ¥1,000 / $1,000（货币符号由币种切片器决定）
@@ -80,7 +81,7 @@ Dim_ColMetric_KPI by Platform =
 //   IsCurrencyAmount = FALSE → 比率/计数类指标，不受汇率影响
 // ========================================
 DATATABLE(
-    "Metric_ID",              INTEGER,    // 主键 1~15
+    "Metric_ID",              INTEGER,    // 主键 1~18（16/17/18 为后插的剔除红包费比组）
     "Metric_Name",            STRING,     // 列标题显示名称
     "Metric_Sort",            INTEGER,    // 排序值（起始10，步长10，便于插入）
     "Metric_Format",          STRING,     // 行格式（因 vs LP 与 YOY 视作独立指标，统一格式定义）
@@ -94,6 +95,9 @@ DATATABLE(
         { 1,  "Media Cost Rate",                                           10,  "percent_1dp",          FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
         { 2,  "Media Cost Rate vs LP",                                     20,  "percent_1dp",          FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
         { 3,  "YOY%",                                                      30,  "integer_bp",        FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
+        { 16, "Media Cost Rate (Exclude Refund)",                          35,  "percent_1dp",          FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
+        { 17, "Media Cost Rate (Exclude Refund) LP",                      36,  "percent_1dp",          FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
+        { 18, "YOY     %",                                                 37,  "integer_bp",        FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
         { 4,  "Media Cost",                                                40,  "currency",             TRUE,     "#1A9018", "#D64550", "#E1C233", "#5f6165" },
         { 5,  "Media Cost vs LP",                                          50,  "currency",             TRUE,     "#1A9018", "#D64550", "#E1C233", "#5f6165" },
         { 6,  "YOY %",                                                     60,  "percent_1dp",        FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
@@ -144,9 +148,9 @@ Dim_ColMetric_KPI by Platform（断开维度，列头）    Slicer_Store_Name（
 ### 3.2 度量值模型设计（拆分 Current / vsLP）
 
 ```
-[KPI by Platform Current Base Value]  ← 本期基础值（Metric_ID 1/4/7/10/13，不换算汇率）
-[KPI by Platform vsLP Base Value]     ← 同期基础值（Metric_ID 2/5/8/11/14，不换算汇率）
-[KPI by Platform Base Value]          ← 总路由（含 YOY% 计算，Metric_ID 3/6/9/12/15，Day/Week 留空）
+[KPI by Platform Current Base Value]  ← 本期基础值（Metric_ID 1/4/7/10/13/16，不换算汇率）
+[KPI by Platform vsLP Base Value]     ← 同期基础值（Metric_ID 2/5/8/11/14/17，不换算汇率）
+[KPI by Platform Base Value]          ← 总路由（含 YOY% 计算，Metric_ID 3/6/9/12/15/18，Day/Week 留空）
 [KPI by Platform Cell Value]         ← 对外值 = Base Value ÷ 汇率（金额类）
 [KPI by Platform Cell Display]       ← 格式化显示文本（全拓展类型）
 [KPI by Platform Cell Font Color]    ← 字体颜色（总计行 vs 其他行）
@@ -237,6 +241,18 @@ KPI by Platform Current Base Value =
     VAR __Cost_ALL = 
         CALCULATE(
             SUM('a05_e2e_paid_media_summary_d'[cost_amt]),
+            'a05_e2e_paid_media_summary_d'[customer_type] = "ALL",
+            'a05_e2e_paid_media_summary_d'[page_type] = "1",
+            'a05_e2e_paid_media_summary_d'[data_date] >= __TimeMin,
+            'a05_e2e_paid_media_summary_d'[data_date] <= __TimeMax
+        )
+    // Cost (Exclude Refund) = SUM(cost_amt) - SUM(red_packet) - SUM(rebate)，筛选同上
+    // 2026-12-25 新增：用于 Media Cost Rate (Exclude Refund)，不影响 Media Cost Rate / Media Cost 的 __Cost_ALL
+    VAR __Cost_ExRefund = 
+        CALCULATE(
+            SUM('a05_e2e_paid_media_summary_d'[cost_amt])
+                - SUM('a05_e2e_paid_media_summary_d'[red_packet])
+                - SUM('a05_e2e_paid_media_summary_d'[rebate]),
             'a05_e2e_paid_media_summary_d'[customer_type] = "ALL",
             'a05_e2e_paid_media_summary_d'[page_type] = "1",
             'a05_e2e_paid_media_summary_d'[data_date] >= __TimeMin,
@@ -389,6 +405,8 @@ KPI by Platform Current Base Value =
     // ═══════════════════════════════════════
     // Media Cost Rate = Cost / SLS × 1.13 / 1.06（口径文档要求）
     VAR __MediaCostRate = DIVIDE(__Cost_ALL * 1.13, __SLS_ALL * 1.06)
+    // Media Cost Rate (Exclude Refund) = Cost (Exclude Refund) / SLS × 1.13 / 1.06
+    VAR __MediaCostRate_ExRefund = DIVIDE(__Cost_ExRefund * 1.13, __SLS_ALL * 1.06)
     // Acceleration Cost MOB% = Accel Cost / Total Cost
     VAR __AccelCostMOB = DIVIDE(__AccelCost_Num, __AccelCost_Den)
     // Store SLS MOB% = Accel SLS / Total SLS
@@ -404,6 +422,7 @@ KPI by Platform Current Base Value =
         SWITCH(
             __MetricID,
             1,  __MediaCostRate,        // Media Cost Rate（比率，不涉及汇率）
+            16, __MediaCostRate_ExRefund, // Media Cost Rate (Exclude Refund)（比率，不涉及汇率）
             4,  __Cost_ALL,             // Media Cost（金额，汇率在 Cell Value 层处理）
             7,  __AccelCostMOBvsSLS,   // ± Accel cost MOB% vs. store SLS MOB%（比率）
             10, __MediaNewCustContrib,  // Media Contribution to New Cust%（比率）
@@ -441,6 +460,18 @@ KPI by Platform vsLP Base Value =
     VAR __Cost_ALL = 
         CALCULATE(
             SUM('a05_e2e_paid_media_summary_d'[cost_amt]),
+            'a05_e2e_paid_media_summary_d'[customer_type] = "ALL",
+            'a05_e2e_paid_media_summary_d'[page_type] = "1",
+            'a05_e2e_paid_media_summary_d'[data_date] >= __LPTimeMin,
+            'a05_e2e_paid_media_summary_d'[data_date] <= __LPTimeMax
+        )
+    // Cost (Exclude Refund) = SUM(cost_amt) - SUM(red_packet) - SUM(rebate)，筛选同上（去年同期）
+    // 2026-12-25 新增：用于 Media Cost Rate (Exclude Refund) LP，不影响 __Cost_ALL
+    VAR __Cost_ExRefund = 
+        CALCULATE(
+            SUM('a05_e2e_paid_media_summary_d'[cost_amt])
+                - SUM('a05_e2e_paid_media_summary_d'[red_packet])
+                - SUM('a05_e2e_paid_media_summary_d'[rebate]),
             'a05_e2e_paid_media_summary_d'[customer_type] = "ALL",
             'a05_e2e_paid_media_summary_d'[page_type] = "1",
             'a05_e2e_paid_media_summary_d'[data_date] >= __LPTimeMin,
@@ -575,6 +606,7 @@ KPI by Platform vsLP Base Value =
     // 派生指标
     // ═══════════════════════════════════════
     VAR __MediaCostRate = DIVIDE(__Cost_ALL * 1.13, __SLS_ALL * 1.06)
+    VAR __MediaCostRate_ExRefund = DIVIDE(__Cost_ExRefund * 1.13, __SLS_ALL * 1.06)
     VAR __AccelCostMOB = DIVIDE(__AccelCost_Num, __AccelCost_Den)
     VAR __StoreSLSMOB = DIVIDE(__AccelSLS_Num, __AccelSLS_Den)
     VAR __AccelCostMOBvsSLS = __AccelCostMOB - __StoreSLSMOB
@@ -585,6 +617,7 @@ KPI by Platform vsLP Base Value =
         SWITCH(
             __MetricID,
             2,  __MediaCostRate,        // Media Cost Rate vs LP（比率）
+            17, __MediaCostRate_ExRefund, // Media Cost Rate (Exclude Refund) LP（比率）
             5,  __Cost_ALL,             // Media Cost vs LP（金额，汇率在 Cell Value 层处理）
             8,  __AccelCostMOBvsSLS,   // ± Accel cost MOB% vs. store SLS MOB% vs LP（比率）
             11, __MediaNewCustContrib,  // Media Contribution to New Cust% vs LP（比率）
@@ -603,9 +636,9 @@ KPI by Platform Base Value =
 // 用途: 总路由，根据 Metric_ID 分发到 Current / vsLP / YOY%
 // 依赖: [KPI by Platform Current Base Value], [KPI by Platform vsLP Base Value]
 // 说明: 
-//   Metric_ID 1/4/7/10/13 → Current
-//   Metric_ID 2/5/8/11/14 → vsLP
-//   Metric_ID 3/6/9/12/15 → YOY% (6/15 为同比百分比 当期/上期-1，3/9/12 为差值 当期-上期)
+//   Metric_ID 1/4/7/10/13/16 → Current
+//   Metric_ID 2/5/8/11/14/17 → vsLP
+//   Metric_ID 3/6/9/12/15/18 → YOY% (6/15 为同比百分比 当期/上期-1，3/9/12/18 为差值 当期-上期)
 // Day/Week: 涉及 MAX+SUM 聚合的指标（#34/#35 系列 = Metric_ID 10~15）在 Day/Week 时为空
 //   在三个结果变量（__CurrentValue/__LP_Value/__YOY_Result）各自内部判断，不细分到分子分母
 // ========================================
@@ -619,9 +652,9 @@ KPI by Platform Base Value =
     // Day/Week + 涉及 MAX+SUM 聚合 → 该指标无意义，返回 BLANK
     VAR __NeedsBlank = __IsDayOrWeek && __NeedsFullFiscalPeriod
 
-    VAR __IsYOY = __MetricID IN {3, 6, 9, 12, 15}
-    // YOY% 计算方式：9/12 为差值（当期 - 上期），3/6/15 为同比百分比（当期/上期 - 1）
-    VAR __IsDiffYOY = __MetricID IN {3, 9, 12}
+    VAR __IsYOY = __MetricID IN {3, 6, 9, 12, 15, 18}
+    // YOY% 计算方式：3/9/12/18 为差值（当期 - 上期），6/15 为同比百分比（当期/上期 - 1）
+    VAR __IsDiffYOY = __MetricID IN {3, 9, 12, 18}
 
     // ── 本期值（含 YOY% 上下文修复 + Day/Week 留空判断）──
     // 修复上下文冲突：矩阵行标题会保留 Metric_Name 等所有列的筛选器，
@@ -663,8 +696,8 @@ KPI by Platform Base Value =
     // ── YOY 同比计算（含 Day/Week 留空 + 边界判断）──
     //   Day/Week 无意义时 → BLANK
     //   同期为 0 或空 → BLANK
-    //   9/12（差值类）：双方均有值 → 当期 - 上期（不除以上期）
-    //   3/6/15（百分比类）：本期为 0 或空 → -1 (即 -100%)；双方均有值 → (当期 - 上期) / 上期
+    //   3/9/12/18（差值类）：双方均有值 → 当期 - 上期（不除以上期）
+    //   6/15（百分比类）：本期为 0 或空 → -1 (即 -100%)；双方均有值 → (当期 - 上期) / 上期
     VAR __YOY_Result =
         IF(
             __NeedsBlank,
@@ -674,7 +707,7 @@ KPI by Platform Base Value =
                 BLANK(),
                 IF(
                     __IsDiffYOY,
-                    __CurrentValue - __LP_Value,                                          // 当期 - 上期（Metric_ID 3/9/12）
+                    __CurrentValue - __LP_Value,                                          // 当期 - 上期（Metric_ID 3/9/12/18）
                     IF(__CurrIsEmpty, -1, DIVIDE(__CurrentValue - __LP_Value, __LP_Value)) // 当期/上期 - 1（Metric_ID 6/15）
                 )
             )
@@ -685,13 +718,16 @@ KPI by Platform Base Value =
             __MetricID,
             // ─── 本期值 ───
             1,  __CurrentValue,    // Media Cost Rate
+            16, __CurrentValue,    // Media Cost Rate (Exclude Refund)
             4,  __CurrentValue,    // Media Cost
             7,  __CurrentValue,    // ± Accel cost MOB% vs. store SLS MOB%
             10, __CurrentValue,    // Media Contribution to New Cust%
             13, __CurrentValue,    // Cost Per New Acquisition
             // ─── vs LP 值 ───
             2,  __LP_Value,       // Media Cost Rate vs LP
+            17, __LP_Value,       // Media Cost Rate (Exclude Refund) LP
             3,  __YOY_Result,     // YOY% (Media Cost Rate)
+            18, __YOY_Result,     // YOY% (Media Cost Rate Exclude Refund)
             5,  __LP_Value,       // Media Cost vs LP
             8,  __LP_Value,       // ± Accel cost MOB% vs. store SLS MOB% vs LP
             11, __LP_Value,       // Media Contribution to New Cust% vs LP
@@ -901,12 +937,12 @@ KPI by Platform Cell SVG Icon =
 // 用途: 仅 YOY% 指标返回 SVG 圆形图标
 // 依赖: [KPI by Platform Cell Value], 'Dim_ColMetric_KPI by Platform'[Metric_ID]
 // 说明: 需将此度量值的数据类别设为"图像 URL"
-//       YOY% 的 Metric_ID ∈ {3, 6, 9, 12, 15}
+//       YOY% 的 Metric_ID ∈ {3, 6, 9, 12, 15, 18}
 //       正值 → 绿色圆，负值 → 红色圆，零值 → 黄色圆
 // ========================================
     VAR __Value = [KPI by Platform Cell Value]
     VAR __MetricID = SELECTEDVALUE('Dim_ColMetric_KPI by Platform'[Metric_ID])
-    VAR __NeedsIcon = __MetricID IN {3, 6, 9, 12, 15}
+    VAR __NeedsIcon = __MetricID IN {3, 6, 9, 12, 15, 18}
     VAR __GreenSVG =
         "data:image/svg+xml;utf8," &
         "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'>" &
@@ -935,8 +971,8 @@ KPI by Platform Cell SVG Icon =
 
 | 序号 | 度量值名称                            | Display Folder | 用途                                            |
 | ---- | ------------------------------------- | -------------- | ----------------------------------------------- |
-| 1    | KPI by Platform Current Base Value    | Base Metrics   | 本期基础值（Metric_ID 1/4/7/10/13，不换算汇率） |
-| 2    | KPI by Platform vsLP Base Value       | Base Metrics   | 同期基础值（Metric_ID 2/5/8/11/14，不换算汇率） |
+| 1    | KPI by Platform Current Base Value    | Base Metrics   | 本期基础值（Metric_ID 1/4/7/10/13/16，不换算汇率） |
+| 2    | KPI by Platform vsLP Base Value       | Base Metrics   | 同期基础值（Metric_ID 2/5/8/11/14/17，不换算汇率） |
 | 3    | KPI by Platform Base Value            | Base Metrics   | 总路由（含 YOY% 计算，Day/Week 留空）           |
 | 4    | KPI by Platform Cell Value            | Cell Values    | 对外值 = Base Value ÷ 汇率（金额类）           |
 | 5    | KPI by Platform Cell Display          | Formatting     | 格式化显示文本（全拓展类型）                    |
@@ -953,6 +989,9 @@ KPI by Platform Cell SVG Icon =
 | 1         | Media Cost Rate                             | 子模块五 §31 | Cost / SLS × 1.13 / 1.06        | cost_amt / net_sales_amt                            | a05_e2e_paid_media_summary_d      | ALL           | 否       |
 | 2         | Media Cost Rate vs LP                       | 子模块五 §31 | 同上，vs LY                      | 同上                                                | 同上                              | ALL           | 否       |
 | 3         | YOY%                                        | 子模块五 §31 | Current - vsLP（差值）           | -                                                   | -                                 | -             | 否       |
+| 16        | Media Cost Rate (Exclude Refund)           | 待补充       | Cost (Exclude Refund) / SLS × 1.13 / 1.06 | (cost_amt - red_packet - rebate) / net_sales_amt | a05_e2e_paid_media_summary_d      | ALL           | 否       |
+| 17        | Media Cost Rate (Exclude Refund) LP        | 待补充       | 同上，vs LY                      | 同上                                                | 同上                              | ALL           | 否       |
+| 18        | YOY     %                                   | 待补充       | Current - vsLP（差值）           | -                                                   | -                                 | -             | 否       |
 | 4         | Media Cost                                  | 子模块五 §32 | SUM(cost_amt)                    | cost_amt                                            | a05_e2e_paid_media_summary_d      | ALL           | 是       |
 | 5         | Media Cost vs LP                            | 子模块五 §32 | 同上，vs LY                      | 同上                                                | 同上                              | ALL           | 是       |
 | 6         | YOY %                                       | 子模块五 §32 | (Current - vsLP) / vsLP          | -                                                   | -                                 | -             | 否       |
@@ -975,8 +1014,8 @@ KPI by Platform Cell SVG Icon =
 │                        数据源层                                      │
 │  a05_e2e_paid_media_summary_d（汇总指标事实表）                      │
 │  字段: data_date, platform, shop_id, store_name, trans_cycle,        │
-│        customer_type, page_type, cost_amt, net_sales_amt,            │
-│        media_member_cnt, media_cost_amt                              │
+│        customer_type, page_type, cost_amt, red_packet, rebate,       │
+│        net_sales_amt, media_member_cnt, media_cost_amt               │
 │                                                                     │
 │  a05_e2e_paid_media_product_data_d（第二品类事实表）                  │
 │  字段: data_date, platform, framework, mix_msg,                     │
@@ -1017,7 +1056,7 @@ KPI by Platform Cell SVG Icon =
 │  ┌─────────────────────────┐   ┌─────────────────────────┐          │
 │  │ KPI by Platform         │   │ KPI by Platform         │          │
 │  │ Current Base Value      │   │ vsLP Base Value         │          │
-│  │ (Metric_ID 1/4/7/10/13) │   │ (Metric_ID 2/5/8/11/14) │         │
+│  │ (Metric_ID 1/4/7/10/13/16) │ │ (Metric_ID 2/5/8/11/14/17) │         │
 │  │ 不换算汇率              │   │ 不换算汇率              │          │
 │  └───────────┬─────────────┘   └───────────┬─────────────┘          │
 │              │                              │                        │
@@ -1120,9 +1159,9 @@ KPI by Platform Cell SVG Icon =
 
 | 验证项     | 方法                                                                                                            |
 | ---------- | --------------------------------------------------------------------------------------------------------------- |
-| 矩阵形状   | 确认 6 行（5 个 Store + 1 个总计）× 15 列（15 个 Metric）= 90 个单元格                                         |
-| 排序       | 行按 Store_Sort 排序；列按 Metric_Sort 排序（10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150） |
-| YOY% 行名  | 确认 5 个 YOY% 行名后缀空格数不同（YOY% / YOY % / YOY  % / YOY   % / YOY    %）                                 |
+| 矩阵形状   | 确认 6 行（5 个 Store + 1 个总计）× 18 列（18 个 Metric）= 108 个单元格                                         |
+| 排序       | 行按 Store_Sort 排序；列按 Metric_Sort 排序（10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150；新增 35/36/37 排在 30 与 40 之间） |
+| YOY% 行名  | 确认 6 个 YOY% 行名后缀空格数不同（YOY% / YOY % / YOY  % / YOY   % / YOY    % / YOY     %）                                 |
 | 总计行颜色 | 总计行字体黑色#252423，背景中米色 #E6D9C7                                                                       |
 | 其他行颜色 | 其他行字体深灰#5F6165，背景白色 #FFFFFF                                                                         |
 | SVG 图标   | 仅 YOY% 行显示圆形图标（正值绿、负值红、零值黄）                                                                |
@@ -1134,6 +1173,14 @@ KPI by Platform Cell SVG Icon =
 -- Media Cost Rate（#31，比率，不涉及汇率）
 SELECT
   SUM(cost_amt) * 1.13 / (SUM(net_sales_amt) * 1.06) AS MediaCostRate
+FROM a05_e2e_paid_media_summary_d
+WHERE customer_type='ALL' AND page_type='1'
+  AND data_date BETWEEN '__TimeMin' AND '__TimeMax'
+  AND platform='TM';
+
+-- Media Cost Rate (Exclude Refund)（Metric_ID 16，比率，不涉及汇率；筛选同 Media Cost Rate）
+SELECT
+  (SUM(cost_amt) - SUM(red_packet) - SUM(rebate)) * 1.13 / (SUM(net_sales_amt) * 1.06) AS MediaCostRate_ExRefund
 FROM a05_e2e_paid_media_summary_d
 WHERE customer_type='ALL' AND page_type='1'
   AND data_date BETWEEN '__TimeMin' AND '__TimeMax'
@@ -1290,8 +1337,8 @@ GROUP BY platform, shop_id, data_month_name;
 
 | 考量项         | 评估                                                                                       |
 | -------------- | ------------------------------------------------------------------------------------------ |
-| 矩阵规模       | 6 行 × 15 列 = 90 个单元格，规模适中                                                      |
-| CALCULATE 调用 | 每个单元格最多触发 5 次基础聚合（Current/vsLP 各 5 个），总计约 450 次                     |
+| 矩阵规模       | 6 行 × 18 列 = 108 个单元格，规模适中                                                      |
+| CALCULATE 调用 | 每个单元格最多触发 6 次基础聚合（Current/vsLP 各 6 组指标），总计约 540 次                     |
 | 时间筛选       | 使用布尔筛选器`data_date >= __TimeMin`，等价于 `FILTER(ALL(data_date), ...)`，性能良好 |
 | 变量复用       | Current 和 vsLP 的基础聚合在各自度量值内定义为变量，避免重复计算                           |
 | 优化建议       | 如性能不佳，可将基础聚合提取为独立度量值，利用 Power BI 缓存                               |

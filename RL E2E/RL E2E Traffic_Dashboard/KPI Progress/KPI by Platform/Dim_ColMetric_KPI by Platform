@@ -2,9 +2,10 @@ Dim_ColMetric_KPI by Platform =
 // ========================================
 // 表: Dim_ColMetric_KPI by Platform
 // 类型: 断开维度
-// 用途: KPIs by Platform 矩阵列维度（15 个指标行）
+// 用途: KPIs by Platform 矩阵列维度（18 个指标行）
 // 变更: 2026-06-24 扩展为分平台KPI矩阵列维度，包含各项费比、花费及新客指标
 //        2026-07-14 因 vs LP 与 YOY 视作独立指标行，合并原三列格式为单一 Metric_Format，并清洗格式命名
+//        2026-12-25 新增 Media Cost Rate (Exclude Refund) 三列（Metric_ID 16/17/18，Metric_Sort 35/36/37，排在 ID 3 与 4 之间；已有 Metric_ID 不变）
 //
 // 格式类型清单：
 //   currency              → ¥1,000 / $1,000（货币符号由币种切片器决定）
@@ -27,7 +28,7 @@ Dim_ColMetric_KPI by Platform =
 // 14, "Cost Per New Acquisition vs LP", ,新客成本越低越好。所以颜色和其他指标相反，绿色表示健康。
 // ========================================
 DATATABLE(
-    "Metric_ID",              INTEGER,    // 主键 1~15
+    "Metric_ID",              INTEGER,    // 主键 1~18（16/17/18 为后插的剔除红包费比组）
     "Metric_Name",            STRING,     // 列标题显示名称
     "Metric_Sort",            INTEGER,    // 排序值（起始10，步长10，便于插入）
     "Metric_Format",          STRING,     // 行格式（因 vs LP 与 YOY 视作独立指标，统一格式定义）
@@ -40,18 +41,21 @@ DATATABLE(
         // ID  Name                                                        Sort  Metric_Format           IsCurAmt  Pos        Neg        Zero       Default
         { 1,  "Media Cost Rate",                                           10,  "percent_1dp",          FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
         { 2,  "Media Cost Rate vs LP",                                     20,  "percent_1dp",          FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
-        { 3,  "YOY%",                                                      30,  "integer_bp",        FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
+        { 3,  "YOY %",                                                      30,  "integer_bp",        FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
+        { 16, "Media Cost Rate (Exclude Refund)",                          35,  "percent_1dp",          FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
+        { 17, "Media Cost Rate (Exclude Refund) LP",                      36,  "percent_1dp",          FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
+        { 18, "YOY      %",                                                 37,  "integer_bp",        FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
         { 4,  "Media Cost",                                                40,  "currency",             TRUE,     "#1A9018", "#D64550", "#E1C233", "#5f6165" },
         { 5,  "Media Cost vs LP",                                          50,  "currency",             TRUE,     "#1A9018", "#D64550", "#E1C233", "#5f6165" },
-        { 6,  "YOY %",                                                     60,  "percent_1dp",        FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
+        { 6,  "YOY  %",                                                     60,  "percent_1dp",        FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
         { 7,  "± Acceleration cost MOB% vs. store SLS MOB%",               70,  "integer_bp",          FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
         { 8, "± Acceleration cost MOB% vs. store SLS MOB% vs LP",         80,  "percent_1dp",          FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
-        { 9, "YOY  %",                                                    90,  "integer_bp",        FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
+        { 9, "YOY   %",                                                    90,  "integer_bp",        FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
         { 10, "Media Contribution to New Customer Acquisition%",           100,  "percent_1dp",          FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
         { 11, "Media Contribution to New Customer Acquisition% vs LP",     110,  "percent_1dp",          FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
-        { 12, "YOY   %",                                                   120,  "integer_bp",        FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
+        { 12, "YOY    %",                                                   120,  "integer_bp",        FALSE,    "#1A9018", "#D64550", "#E1C233", "#5f6165" },
         { 13, "Cost Per New Acquisition",                                  130,  "currency_decimal_1dp", TRUE,     "#1A9018", "#D64550", "#E1C233", "#5f6165" },
         { 14, "Cost Per New Acquisition vs LP",                            140,  "currency_decimal_1dp", TRUE,     "#1A9018", "#D64550", "#E1C233", "#5f6165" },
-        { 15, "YOY    %",                                                  150,  "percent_1dp",        FALSE,    "#D64550", "#1A9018", "#E1C233", "#5f6165" }
+        { 15, "YOY     %",                                                  150,  "percent_1dp",        FALSE,    "#D64550", "#1A9018", "#E1C233", "#5f6165" }
     }
 )

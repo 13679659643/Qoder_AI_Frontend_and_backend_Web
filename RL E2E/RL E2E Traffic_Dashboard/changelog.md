@@ -20,6 +20,19 @@
 
 ### 子板块：KPIs
 
+## [2026-12-25 00:00] 修改 — KPIs 矩阵子模块一 #1~#4 Cost 口径剔除红包
+
+- **模块**: KPI Progress > KPIs
+- **任务**: 子模块一 Metric_ID 1、2、3、4 的 Cost 实际值与 Cost Target 改为剔除红包口径
+- **操作**: 修改
+- **变更内容**:
+  - `KPIs Current Base Value`：`__Cost_ALL` 由 `SUM(cost_amt)` 改为 `SUM(cost_amt) - SUM(red_packet) - SUM(rebate)`（a05_e2e_paid_media_summary_d），影响 #1 Media Cost Rate、#2 Media Cost、#3 Cost ACH% 分子；#4 Cost vs SLS ACH% 由 #3 派生，同步生效
+  - `KPIs Target Base Value`：`__Target_CostAmt`（#3 Cost Target 分母）Month/Quarter 由 `cost_amt` 改为 `media_cost_amt`，Year 由 `year_cost_amt` 改为 `year_media_cost_amt`（a05_e2e_paid_media_fcst_data_m）
+  - 同步更新 `KPIs_matrix_solution.md` 中 #1~#3 的计算公式说明、8.1 卡片值结构表及数据源字段清单
+  - `KPIs vsLP Base Value`：去年同期 `__Cost_ALL` 仅改名为 `__LP_Cost_ALL` 以作区分，计算逻辑不变（仍为 `SUM(cost_amt)`，#1~#4 无 vs LY 指标引用）；未改动 `Dim_ColMetric_KPIs`（仅名称/格式，无计算逻辑）、#13/#15 的 product_data 表 cost_amt
+- **关联文件**: `KPI Progress/KPIS/KPIs_matrix_solution.md`、`KPI Progress/KPIS/Dim_ColMetric_KPIs`
+- **备注**: 数据字典 `a05_e2e_paid_media_fcst_data_m_数据字典.md` 中 `media_cost_amt` / `year_media_cost_amt` 已回填并同步更新字段说明
+
 ---
 
 ### 子板块：Performance Indicators
@@ -71,6 +84,24 @@
   - 第6组: Total 行专项验证（全表汇总，无 GROUP BY store_name）
 - **关联文件**: `KPI Progress/KPI by Platform_SQL验证.sql`、`KPI Progress/KPI by Platform_matrix_solution.md`、`口径文档/KPI Progress.md` 子模块五
 - **备注**: 测试参数本期 2026-01-01~2026-07-14，同期 2025-01-01~2025-07-14；trans_cycle='T+1'；分组维度 store_name（含 Total 汇总行）
+
+---
+
+## [2026-12-25 00:00] 修改 — KPI by Platform 矩阵新增 Media Cost Rate (Exclude Refund) 三列
+
+- **模块**: KPI Progress > KPI by Platform
+- **任务**: 矩阵新增 Media Cost Rate (Exclude Refund)、Media Cost Rate (Exclude Refund) LP、YOY% 三个指标，口径为剔除红包费比
+- **操作**: 修改
+- **变更内容**:
+  - `Dim_ColMetric_KPI by Platform`：新增 Metric_ID 16（Media Cost Rate (Exclude Refund)，percent_1dp）、17（Media Cost Rate (Exclude Refund) LP，percent_1dp）、18（YOY     %，integer_bp，5 个空格），Metric_Sort 为 35/36/37，排在 ID 3 与 4 之间；已有 Metric_ID 1~15 不变
+  - `KPI by Platform Current Base Value`：新增变量 `__Cost_ExRefund`（SUM(cost_amt) - SUM(red_packet) - SUM(rebate)，customer_type='ALL'，page_type="1"）和 `__MediaCostRate_ExRefund`（Cost (Exclude Refund) / SLS × 1.13 / 1.06），路由新增 16
+  - `KPI by Platform vsLP Base Value`：同上（去年同期），路由新增 17
+  - `KPI by Platform Base Value`：18 加入 YOY 差值类判断；本期/同期仍按 ID-2 / ID-1 取值（18 → 16 / 17）；路由新增 16、17、18
+  - `KPI by Platform Cell SVG Icon`：YOY 行判断加入 18
+  - `KPI by Platform_matrix_solution.md` 同步：需求理解、字段清单、内嵌维度表、模型设计说明、度量值清单、口径对照表（16~18 的口径文档出处待补充）、血缘图、验证方法、性能说明
+  - `KPI by Platform_SQL验证.sql`：新增第1-2组（剔除红包费比，本期/同期/YOY 差值），第6组 Total 验证补充该指标
+- **关联文件**: `KPI Progress/KPI by Platform/KPI by Platform_matrix_solution.md`、`KPI Progress/KPI by Platform/Dim_ColMetric_KPI by Platform`、`KPI Progress/KPI by Platform/KPI by Platform_SQL验证.sql`
+- **备注**: 度量值名称未改动；Media Cost Rate、Media Cost 的 `__Cost_ALL` 口径不变；口径文档 KPI Progress.md 子模块五尚未包含这三个指标
 
 ---
 

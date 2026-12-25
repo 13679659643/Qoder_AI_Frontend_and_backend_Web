@@ -204,10 +204,13 @@ KPIs Current Base Value =
     // ═══════════════════════════════════════
     // 基础聚合：a05_e2e_paid_media_summary_d（ALL 口径）
     // ═══════════════════════════════════════
-    // Cost = SUM(cost_amt)，customer_type='ALL', page_type="1"
+    // Cost = SUM(cost_amt) - SUM(red_packet) - SUM(rebate)，customer_type='ALL', page_type="1"
+    // 2026-12-25 修改：cost_amt 改为 cost_amt - red_packet - rebate（剔除红包、返佣/返货金），应用于 #1 / #2 / #3（#4 由 #3 派生）
     VAR __Cost_ALL = 
         CALCULATE(
-            SUM('a05_e2e_paid_media_summary_d'[cost_amt]),
+            SUM('a05_e2e_paid_media_summary_d'[cost_amt])
+                - SUM('a05_e2e_paid_media_summary_d'[red_packet])
+                - SUM('a05_e2e_paid_media_summary_d'[rebate]),
             'a05_e2e_paid_media_summary_d'[customer_type] = "ALL",
             'a05_e2e_paid_media_summary_d'[page_type] = "1",
             'a05_e2e_paid_media_summary_d'[data_date] >= __TimeMin,
@@ -372,7 +375,7 @@ KPIs Current Base Value =
     // ═══════════════════════════════════════
     // 派生指标
     // ═══════════════════════════════════════
-    // #1 Media Cost Rate = Cost / SLS × 1.13 / 1.06（比率，不涉及汇率）
+    // #1 Media Cost Rate = Cost（剔除红包） / SLS × 1.13 / 1.06（比率，不涉及汇率）
     VAR __MediaCostRate = DIVIDE(DIVIDE(__Cost_ALL, __SLS_ALL) * 1.13, 1.06)
     // #7 Media Contribution% = 媒体新客数 / 全店新客数（比率）
     VAR __MediaNewCustContrib = DIVIDE(__MediaNewCustCnt, __TotalNewCustCnt)
@@ -383,7 +386,8 @@ KPIs Current Base Value =
     // #22 Acceleration SLS MOB% = Accel SLS / TTL SLS
     VAR __AccelSLSMOB = DIVIDE(__AccelSLS_Num, __SLS_Den)
 
-    // #3 Cost ACH% Actual = SUM(cost_amt) / Cost Target
+    // #3 Cost ACH% Actual = (SUM(cost_amt) - SUM(red_packet) - SUM(rebate)) / Cost Target
+    // Cost Target 取 a05_e2e_paid_media_fcst_data_m 的 media_cost_amt（Month/Quarter）/ year_media_cost_amt（Year），见 KPIs Target Base Value
     // #5 SLS ACH% Actual = SUM(net_sales_amt) / SLS Target
     // Target 在 KPIs Target Base Value 中计算，此处返回分子用于 Actual 计算
     // #3/#5 的 Actual = Current Base Value / Target Base Value，在 Base Value 中完成
@@ -442,7 +446,8 @@ KPIs vsLP Base Value =
     // ═══════════════════════════════════════
     // 基础聚合：a05_e2e_paid_media_summary_d（ALL 口径，去年同期）
     // ═══════════════════════════════════════
-    VAR __Cost_ALL = 
+    // Cost = SUM(cost_amt)（去年同期，口径保持不变；改名以区分 Current Base Value 中剔除红包的 __Cost_ALL）
+    VAR __LP_Cost_ALL = 
         CALCULATE(
             SUM('a05_e2e_paid_media_summary_d'[cost_amt]),
             'a05_e2e_paid_media_summary_d'[customer_type] = "ALL",
@@ -1257,8 +1262,9 @@ KPIs Target Base Value =
 
     // ═══════════════════════════════════════
     // #3 Cost ACH% Target 分母（Cost Target 值）
-    // Month/Quarter: SUM(cost_amt) 按 platform/shop_id/data_month_name
-    // Year: SUM(year_cost_amt) 按 platform/shop_id/data_year
+    // 2026-12-25 修改：Target 改为剔除红包口径
+    //   Month/Quarter: 由 SUM(cost_amt) 改为 SUM(media_cost_amt) 按 platform/shop_id/data_month_name
+    //   Year:          由 SUM(year_cost_amt) 改为 SUM(year_media_cost_amt) 按 platform/shop_id/data_year
     // ═══════════════════════════════════════
     VAR __Target_CostAmt = 
         IF(
@@ -1273,7 +1279,7 @@ KPIs Target Base Value =
                             'a05_e2e_paid_media_fcst_data_m'[platform],
                             'a05_e2e_paid_media_fcst_data_m'[shop_id],
                             'a05_e2e_paid_media_fcst_data_m'[data_year],
-                            "__Value", MAX('a05_e2e_paid_media_fcst_data_m'[year_cost_amt])
+                            "__Value", MAX('a05_e2e_paid_media_fcst_data_m'[year_media_cost_amt])
                         ),
                         [__Value]
                     ),
@@ -1287,7 +1293,7 @@ KPIs Target Base Value =
                             'a05_e2e_paid_media_fcst_data_m'[platform],
                             'a05_e2e_paid_media_fcst_data_m'[shop_id],
                             'a05_e2e_paid_media_fcst_data_m'[data_month_name],
-                            "__Value", MAX('a05_e2e_paid_media_fcst_data_m'[cost_amt])
+                            "__Value", MAX('a05_e2e_paid_media_fcst_data_m'[media_cost_amt])
                         ),
                         [__Value]
                     ),
@@ -1760,9 +1766,9 @@ KPIs Cell SVG Icon =
 
 | Metric_ID | Metric_Name                                              | 数据底表（实际值）                                                       | 数据底表（Target）             | 计算公式                                            | customer_type | framework / mix_msg 筛选                           | 数据类型             |
 | --------- | -------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------ | --------------------------------------------------- | ------------- | -------------------------------------------------- | -------------------- |
-| 1         | Media Cost Rate                                          | a05_e2e_paid_media_summary_d                                             | -                              | Cost / SLS × 1.13 / 1.06                           | ALL           | -                                                  | percent_1dp          |
-| 2         | Media Cost                                               | a05_e2e_paid_media_summary_d                                             | -                              | SUM(cost_amt)                                       | ALL           | -                                                  | currency             |
-| 3         | Cost ACH%                                                | 分子：a05_e2e_paid_media_summary_d；分母：a05_e2e_paid_media_fcst_data_m | a05_e2e_paid_media_fcst_data_m | SUM(cost_amt) / Cost Target；Target=100%            | ALL           | -                                                  | percent_1dp          |
+| 1         | Media Cost Rate                                          | a05_e2e_paid_media_summary_d                                             | -                              | (Cost - Red Packet - Rebate) / SLS × 1.13 / 1.06   | ALL           | -                                                  | percent_1dp          |
+| 2         | Media Cost                                               | a05_e2e_paid_media_summary_d                                             | -                              | SUM(cost_amt) - SUM(red_packet) - SUM(rebate)      | ALL           | -                                                  | currency             |
+| 3         | Cost ACH%                                                | 分子：a05_e2e_paid_media_summary_d；分母：a05_e2e_paid_media_fcst_data_m | a05_e2e_paid_media_fcst_data_m | (SUM(cost_amt) - SUM(red_packet) - SUM(rebate)) / Cost Target（Month/Quarter: media_cost_amt；Year: year_media_cost_amt）；Target=100% | ALL           | -                                                  | percent_1dp          |
 | 4         | Cost vs SLS ACH%                                         | 派生                                                                     | -                              | Cost ACH% − SLS ACH%                               | ALL           | -                                                  | delta_bp             |
 | 5         | SLS ACH%                                                 | 分子：a05_e2e_paid_media_summary_d；分母：a05_e2e_paid_media_fcst_data_m | a05_e2e_paid_media_fcst_data_m | SUM(net_sales_amt) / SLS Target；Target=100%        | ALL           | -                                                  | percent_1dp          |
 | 6         | SLS DCom                                                 | a05_e2e_paid_media_summary_d                                             | -                              | SUM(net_sales_amt)                                  | ALL           | -                                                  | currency             |
@@ -1795,8 +1801,8 @@ KPIs Cell SVG Icon =
 │                                                                     │
 │  a05_e2e_paid_media_summary_d（汇总指标事实表）                      │
 │  字段: data_date, platform, shop_id, data_month_name,               │
-│        customer_type, page_type, cost_amt, net_sales_amt,           │
-│        media_member_cnt, media_cost_amt                             │
+│        customer_type, page_type, cost_amt, red_packet, rebate,       │
+│        net_sales_amt, media_member_cnt, media_cost_amt               │
 │                                                                     │
 │  a05_e2e_paid_media_product_data_d（第二品类事实表）                    │
 │  字段: data_date, platform, shop_id, framework, mix_msg,            │
@@ -1808,7 +1814,8 @@ KPIs Cell SVG Icon =
 │                                                                     │
 │  a05_e2e_paid_media_fcst_data_m（预测/目标事实表）                   │
 │  字段: data_date, platform, shop_id, data_month_name, data_year,    │
-│        cost_amt, year_cost_amt, net_sales_amt, year_net_sales_amt,  │
+│        cost_amt, year_cost_amt, media_cost_amt, year_media_cost_amt, │
+│        net_sales_amt, year_net_sales_amt,                           │
 │        media_new_customer_cnt, new_customer_cnt,                    │
 │        media_new_customer_cost_amt, year_media_new_customer_...,    │
 │        year_cost_per_new_acquisition, acceleration_cost_amt,        │
@@ -1904,7 +1911,7 @@ TRA ACH% 类指标的卡片值统一使用 Actual / Target 计算：
 
 | Metric_ID | 指标名                                  | Actual 来源                                | Target 来源            | 卡片值          | DAX 实现               |
 | --------- | --------------------------------------- | ------------------------------------------ | ---------------------- | --------------- | ---------------------- |
-| 3         | Cost ACH%                               | SUM(cost_amt) / Cost Target（fcst 表）     | 100%（固定）           | Actual / Target | DIVIDE(Cur#3, Tgt#3)   |
+| 3         | Cost ACH%                               | (SUM(cost_amt) - SUM(red_packet) - SUM(rebate)) / Cost Target（fcst 表 media_cost_amt / year_media_cost_amt） | 100%（固定）           | Actual / Target | DIVIDE(Cur#3, Tgt#3)   |
 | 5         | SLS ACH%                                | SUM(net_sales_amt) / SLS Target（fcst 表） | 100%（固定）           | Actual / Target | DIVIDE(Cur#5, Tgt#5)   |
 | 9         | Media Contribution% TRA ACH%            | 同#7                                       | fcst 表 SUMX+SUMMARIZE | Actual / Target | DIVIDE(Cur#7, Tgt#9)   |
 | 12        | Media Cost Per New Acquisition TRA ACH% | 同#10                                      | fcst 表 SUMX+SUMMARIZE | Actual / Target | DIVIDE(Cur#10, Tgt#12) |

@@ -289,3 +289,12 @@ D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Traffic_
 综合以上信息，__IsMonthSingleSelection和__IsYearSingleSelection使用字段只有前缀的区别，__IsQuarterOrMonth和__IsYearMultiSelection使用字段仅有前缀的区别。9、12、15、24指标需要这样判断计算，主体逻辑保持不变，都是分组再聚合，只是四种情况所用a05_e2e_paid_media_fcst_data_m字段和计算方法不同。
 3、5、18、21指标不涉及rate，我理解保持原状即可。
 
+# 调整KPIs_matrix_solution.md,第十七轮提示
+D:\gutao\ugu涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Traffic_Dashboard\KPI Progress\KPIS\KPIs_matrix_solution.md
+D:\gutao\辜涛\Project\Qoder_AI_Frontend_and_backend_Web\RL E2E\RL E2E Traffic_Dashboard\KPI Progress\KPIS\Dim_ColMetric_KPIs
+子模块一Metric_ID的1、2、3、4逻辑更改：
+cost_amt改为cost_amt - red_packet - rebate
+Target-改为剔除红包：
+Month/Quarter Target：media_cost_amt
+Year Target：year_media_cost_amt
+只改我提到的部分，对应地方写好注释信息，比如：2026-12-25修改的，cost_amt改为cost_amt - red_packet - rebate
